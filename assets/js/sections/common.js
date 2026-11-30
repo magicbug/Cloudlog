@@ -471,6 +471,19 @@ function appendStylesheetBeforeTheme(href) {
         $('head').append($link);
     }
 }
+function initFancybox(container) {
+    if (typeof $.fn.fancybox !== 'function') {
+        return;
+    }
+    var $targets = container ? $(container).find('[data-fancybox]') : $('[data-fancybox]');
+    $targets.fancybox({
+        toolbar: false,
+        smallBtn: true,
+        iframe: {
+            preload: false
+        }
+    });
+}
 function loadFancyboxAssets(callback) {
     if (typeof $.fn.fancybox === 'function') {
         if (typeof callback === 'function') {
@@ -483,6 +496,7 @@ function loadFancyboxAssets(callback) {
     script.type = 'text/javascript';
     script.src = base_url + 'assets/js/jquery.fancybox.min.js';
     script.onload = function() {
+        initFancybox();
         if (typeof callback === 'function') {
             callback();
         }

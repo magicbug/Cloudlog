@@ -829,15 +829,7 @@ $(document).ready(function() {
 
 <script>
     var $ = jQuery.noConflict();
-    if (typeof $.fn.fancybox === 'function') {
-        $('[data-fancybox]').fancybox({
-            toolbar: false,
-            smallBtn: true,
-            iframe: {
-                preload: false
-            }
-        });
-    }
+    initFancybox();
 
     // Here we capture ALT-L to invoke the Quick lookup
     document.onkeyup = function(e) {
@@ -3231,6 +3223,7 @@ $(document).ready(function() {
                         $('[data-bs-toggle="tooltip"]').tooltip({
                             boundary: 'window'
                         });
+                        initFancybox('.modal-body');
                     }
                     $('.table-responsive .dropdown-toggle').off('mouseenter').on('mouseenter', function() {
                         showQsoActionsMenu($(this).closest('.dropdown'));
@@ -3369,6 +3362,7 @@ $(document).ready(function() {
                                 $('[data-bs-toggle="tooltip"]').tooltip({
                                     boundary: 'window'
                                 });
+                                initFancybox('.modal-body');
                             }
                             $('.table-responsive .dropdown-toggle').off('mouseenter').on('mouseenter', function() {
                                 showQsoActionsMenu($(this).closest('.dropdown'));
@@ -4470,32 +4464,35 @@ $(document).ready(function() {
 
         function displayActivatorsContacts(call, band, leogeo) {
             var baseURL = "<?php echo base_url(); ?>";
-            $.ajax({
-                url: baseURL + 'index.php/activators/details',
-                type: 'post',
-                data: {
-                    'Callsign': call,
-                    'Band': band,
-                    'LeoGeo': leogeo
-                },
-                success: function(html) {
-                    BootstrapDialog.show({
-                        title: lang_general_word_qso_data,
-                        size: BootstrapDialog.SIZE_WIDE,
-                        cssClass: 'qso-was-dialog',
-                        nl2br: false,
-                        message: html,
-                        onshown: function(dialog) {
-                            $('[data-bs-toggle="tooltip"]').tooltip();
-                        },
-                        buttons: [{
-                            label: lang_admin_close,
-                            action: function(dialogItself) {
-                                dialogItself.close();
-                            }
-                        }]
-                    });
-                }
+            loadFancyboxAssets(function() {
+                $.ajax({
+                    url: baseURL + 'index.php/activators/details',
+                    type: 'post',
+                    data: {
+                        'Callsign': call,
+                        'Band': band,
+                        'LeoGeo': leogeo
+                    },
+                    success: function(html) {
+                        BootstrapDialog.show({
+                            title: lang_general_word_qso_data,
+                            size: BootstrapDialog.SIZE_WIDE,
+                            cssClass: 'qso-was-dialog',
+                            nl2br: false,
+                            message: html,
+                            onshown: function(dialog) {
+                                $('[data-bs-toggle="tooltip"]').tooltip();
+                                initFancybox(dialog.getModalBody());
+                            },
+                            buttons: [{
+                                label: lang_admin_close,
+                                action: function(dialogItself) {
+                                    dialogItself.close();
+                                }
+                            }]
+                        });
+                    }
+                });
             });
         }
     </script>
@@ -4803,6 +4800,7 @@ $(document).ready(function() {
                         message: html,
                         onshown: function(dialog) {
                             $('[data-bs-toggle="tooltip"]').tooltip();
+                            initFancybox(dialog.getModalBody());
                             $('.contacttable').DataTable({
                                 "pageLength": 7,
                                 responsive: false,
@@ -4858,6 +4856,7 @@ $(document).ready(function() {
                         message: html,
                         onshown: function(dialog) {
                             $('[data-bs-toggle="tooltip"]').tooltip();
+                            initFancybox(dialog.getModalBody());
                             $('.contacttable').DataTable({
                                 "pageLength": 25,
                                 responsive: false,
