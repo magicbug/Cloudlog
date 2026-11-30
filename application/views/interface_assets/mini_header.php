@@ -16,7 +16,7 @@
 		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/general.css<?php echo $mini_general_ver; ?>">
 		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/<?php echo $mini_theme;?>/overrides.css<?php echo $mini_overrides_ver; ?>">
 	<?php } ?>
-    <link rel="stylesheet" href="<?php echo base_url(); ?>assets/fontawesome/css/all.css">
+    <link rel="stylesheet" href="<?php echo base_url(); ?>assets/fontawesome/css/all.min.css">
 
 	   <link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/jquery.fancybox.min.css" />
 

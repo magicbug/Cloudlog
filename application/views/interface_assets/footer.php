@@ -38,7 +38,7 @@ $load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbooka
     || ($uri_seg1 == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
 $load_datatables = in_array($uri_seg1, ['accumulated', 'activated_gridmap', 'activated_grids', 'activators', 'awards', 'band', 'callhistory', 'contesting', 'distances', 'eqsl', 'gridmap', 'gridsquares', 'logbookadvanced', 'logbooks', 'mode', 'mostworked', 'oqrs', 'plugin_awards', 'qsl', 'qslprint', 'qso', 'search', 'station', 'statistics', 'timeline'], true);
 $load_selectize = in_array($uri_seg1, ['qso', 'station'], true);
-$load_fancybox = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'search', 'eqsl', 'qsl', 'qso', 'awards', 'timeline', 'distances', 'gridmap', 'activated_gridmap', 'gridsquares', 'activated_grids', 'plugin_awards'], true);
+$load_fancybox = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'search', 'activators', 'eqsl', 'qsl', 'qso', 'awards', 'timeline', 'distances', 'gridmap', 'activated_gridmap', 'gridsquares', 'activated_grids', 'plugin_awards'], true);
 ?>
 <!-- General JS Files used across Cloudlog -->
 <script src="<?php echo base_url(); ?>assets/js/jquery-3.3.1.min.js"></script>
@@ -4783,6 +4783,7 @@ $(document).ready(function() {
     function displayContacts(searchphrase, band, mode, type, qsl) {
         var baseURL = "<?php echo base_url(); ?>";
         loadDataTablesAssets(function() {
+          loadFancyboxAssets(function() {
             $.ajax({
                 url: baseURL + 'index.php/awards/qso_details_ajax',
                 type: 'post',
@@ -4831,11 +4832,13 @@ $(document).ready(function() {
                     });
                 }
             });
+          });
         });
     }
 
     function displayContactsOnMap(target, searchphrase, band, mode, type, qsl) {
         loadDataTablesAssets(function() {
+          loadFancyboxAssets(function() {
             $.ajax({
                 url: base_url + 'index.php/awards/qso_details_ajax',
                 type: 'post',
@@ -4887,6 +4890,7 @@ $(document).ready(function() {
                     dialog.open();
                 }
             });
+          });
         });
     }
 

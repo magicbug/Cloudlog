@@ -16,7 +16,7 @@
 		|| ($uri_seg1 == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
 	$load_datatables = in_array($uri_seg1, ['accumulated', 'activated_gridmap', 'activated_grids', 'activators', 'awards', 'band', 'callhistory', 'contesting', 'distances', 'eqsl', 'gridmap', 'gridsquares', 'logbookadvanced', 'logbooks', 'mode', 'mostworked', 'oqrs', 'plugin_awards', 'qsl', 'qslprint', 'qso', 'search', 'station', 'statistics', 'timeline'], true);
 	$load_selectize = in_array($uri_seg1, ['qso', 'station'], true);
-	$load_fancybox = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'search', 'eqsl', 'qsl', 'qso', 'awards', 'timeline', 'distances', 'gridmap', 'activated_gridmap', 'gridsquares', 'activated_grids', 'plugin_awards'], true);
+	$load_fancybox = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'search', 'activators', 'eqsl', 'qsl', 'qso', 'awards', 'timeline', 'distances', 'gridmap', 'activated_gridmap', 'gridsquares', 'activated_grids', 'plugin_awards'], true);
 	?>
 
 	<!-- Bootstrap CSS -->
