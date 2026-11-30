@@ -43,31 +43,70 @@
 *	Dark Maps
 */
 
-.leaflet-tile {
-	filter: invert() hue-rotate(180deg) grayscale(0.8) brightness(1.2) !important;
+.leaflet-tile-pane {
+	filter: invert(100%) hue-rotate(180deg) brightness(86%) contrast(92%) saturate(75%);
 }
 
 path.grid-rectangle {
-	stroke: rgba(200, 200, 200, 0.5);
+	stroke: rgba(200, 200, 200, 0.45);
 }
 
 span.grid-text > font {
-	color: rgba(220, 220, 220, 0.85) !important;
-	-webkit-text-stroke: 1px black !important;
+	color: rgba(226, 232, 240, 0.9) !important;
+	-webkit-text-stroke: 1px rgba(0, 0, 0, 0.85) !important;
 }
 
 path.grid-confirmed {
-	fill: rgba(144, 238, 144, 0.15) !important;
-	stroke: rgba(144, 238, 144, 0.15) !important;
+	fill: rgba(0, 188, 140, 0.22) !important;
+	stroke: rgba(0, 188, 140, 0.45) !important;
 }
 
 path.grid-worked {
-	fill: rgba(220, 50, 50, 0.25) !important;
-	stroke: rgba(220, 50, 50, 0.25) !important;
+	fill: rgba(231, 76, 60, 0.25) !important;
+	stroke: rgba(231, 76, 60, 0.45) !important;
 }
 
-.map-leaflet {
-	background-color: #343d3f!important;
+.map-leaflet,
+.leaflet-container {
+	background-color: #191f26 !important;
+}
+
+.leaflet-bar {
+	border: 1px solid rgba(255, 255, 255, 0.16) !important;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4) !important;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+	background-color: #252525 !important;
+	color: #f1f3f5 !important;
+	border-bottom-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.leaflet-bar a:hover {
+	background-color: #363636 !important;
+}
+
+.leaflet-control-attribution {
+	background-color: rgba(24, 24, 24, 0.78) !important;
+	color: #adb5bd !important;
+}
+
+.leaflet-control-attribution a {
+	color: #7ab3ef !important;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background-color: #252525 !important;
+	color: #f1f3f5 !important;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.leaflet-tooltip {
+	background-color: #252525 !important;
+	color: #f1f3f5 !important;
+	border-color: rgba(255, 255, 255, 0.16) !important;
 }
 
 /* 
@@ -215,4 +254,991 @@ div.alert-danger {
 	background-color: #ffdddd;
 	width: 33%;
 	color: #000;
+}
+
+/* Dark mode semantic tokens (Bootswatch Darkly leaves BS 5.3 tokens at light defaults) */
+:root {
+	color-scheme: dark;
+	--bs-tertiary-bg: #262626;
+	--bs-tertiary-bg-rgb: 38, 38, 38;
+	--bs-secondary-bg: #363636;
+	--bs-secondary-bg-rgb: 54, 54, 54;
+	--bs-light-bg-subtle: #2b2b2b;
+	--bs-border-color: rgba(255, 255, 255, 0.14);
+	--bs-border-color-translucent: rgba(255, 255, 255, 0.14);
+	--bs-emphasis-color: #ffffff;
+	--bs-emphasis-color-rgb: 255, 255, 255;
+	--bs-secondary-color: #adb5bd;
+	--bs-secondary-color-rgb: 173, 181, 189;
+}
+
+/* Fix Bootstrap 5.3 light-subtle surfaces & hardcoded light award/stats cards in Dark Mode */
+.bg-light-subtle {
+	background-color: #2b2b2b !important;
+	color: #f1f3f5 !important;
+}
+
+.stats-card {
+	background-color: #2b2b2b !important;
+	border-color: rgba(255, 255, 255, 0.14) !important;
+	color: #f1f3f5 !important;
+}
+
+.stats-card h4,
+.stats-card h5,
+.stats-card h6 {
+	color: #f1f3f5 !important;
+}
+
+.stats-card.milestone.achieved {
+	background-color: rgba(25, 135, 84, 0.25) !important;
+	border-color: rgba(25, 135, 84, 0.55) !important;
+	color: #d1f7e0 !important;
+}
+
+.stats-card-value,
+.stats-card .stats-value,
+.stats-card .text-primary {
+	color: #7ab3ef !important;
+}
+
+.legend.leaflet-control {
+	background-color: rgba(34, 34, 34, 0.92) !important;
+	color: #f1f3f5 !important;
+	border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+.legend.leaflet-control h4,
+.legend.leaflet-control h5,
+.legend.leaflet-control b,
+.legend.leaflet-control strong {
+	color: #f1f3f5 !important;
+}
+
+/* High-contrast outline buttons, primary accents, kbd, and badges on dark surfaces */
+.btn-outline-secondary {
+	--bs-btn-color: #ced4da;
+	--bs-btn-border-color: #6c757d;
+	--bs-btn-hover-color: #ffffff;
+	--bs-btn-hover-bg: #495057;
+	--bs-btn-hover-border-color: #6c757d;
+	--bs-btn-active-color: #ffffff;
+	--bs-btn-active-bg: #495057;
+	--bs-btn-active-border-color: #6c757d;
+	color: #ced4da;
+	border-color: #6c757d;
+}
+
+.btn-outline-secondary:hover,
+.btn-outline-secondary:focus,
+.btn-outline-secondary.active {
+	color: #ffffff;
+	background-color: #495057;
+	border-color: #6c757d;
+}
+
+.btn-outline-primary {
+	--bs-btn-color: #7ab3ef;
+	--bs-btn-border-color: #4f86c6;
+	--bs-btn-hover-color: #ffffff;
+	--bs-btn-hover-bg: #375a7f;
+	--bs-btn-hover-border-color: #4f86c6;
+	--bs-btn-active-color: #ffffff;
+	--bs-btn-active-bg: #375a7f;
+	--bs-btn-active-border-color: #4f86c6;
+	color: #7ab3ef;
+	border-color: #4f86c6;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary.active {
+	color: #ffffff;
+	background-color: #375a7f;
+	border-color: #4f86c6;
+}
+
+.text-primary {
+	color: #7ab3ef !important;
+}
+
+kbd {
+	background-color: #3a3a3a;
+	color: #f1f3f5;
+	border: 1px solid #555555;
+}
+
+.card-header .badge.text-bg-secondary,
+.card-header .badge.bg-secondary {
+	background-color: #262626 !important;
+	color: #dee2e6 !important;
+	border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.qso-entry-card .form-control-sm,
+.qso-entry-card .form-select-sm,
+.qso-hero-callsign {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Dark mode high-contrast hover & active states (darkly --bs-primary #375a7f is too dark as text) */
+.main-nav .navbar-nav .nav-link:hover,
+.main-nav .navbar-nav .nav-link:focus {
+	background-color: rgba(255, 255, 255, 0.1);
+	color: #ffffff !important;
+}
+
+.main-nav .navbar-nav .nav-link.active {
+	background-color: rgba(55, 90, 127, 0.55);
+	color: #ffffff !important;
+}
+
+.navbar .dropdown-menu {
+	background-color: #2b2b2b;
+	border-color: #444444;
+}
+
+.navbar .dropdown-item {
+	color: #e9ecef;
+}
+
+.navbar .dropdown-item:hover,
+.navbar .dropdown-item:focus {
+	background-color: rgba(255, 255, 255, 0.14);
+	color: #ffffff !important;
+}
+
+.navbar .dropdown-item:hover i,
+.navbar .dropdown-item:focus i {
+	opacity: 1;
+}
+
+.main-nav .dropdown-header {
+	color: #adb5bd;
+}
+
+.qso_panel #myTab .nav-link,
+.qso_panel #qsoRightTabs .nav-link {
+	color: #adb5bd;
+}
+
+.qso_panel #myTab .nav-link:hover,
+.qso_panel #qsoRightTabs .nav-link:hover {
+	color: #ffffff;
+}
+
+.qso_panel #myTab .nav-link.active,
+.qso_panel #qsoRightTabs .nav-link.active {
+	color: #7ab3ef !important;
+	border-bottom-color: #7ab3ef !important;
+}
+
+.notes-cat-pill:hover,
+.notes-cat-pill.is-active {
+	color: #7ab3ef;
+	border-color: #7ab3ef;
+	background-color: rgba(122, 179, 239, 0.16);
+}
+
+.notes-item-title:hover {
+	color: #7ab3ef;
+}
+
+/* VUCC Awards Dark Mode high-contrast accents */
+.vucc-rate-badge,
+.vucc-band-badge,
+.vucc-grid-chip,
+.vucc-empty-icon {
+	background-color: rgba(122, 179, 239, 0.16);
+	color: #7ab3ef;
+	border-color: rgba(122, 179, 239, 0.32);
+}
+
+.vucc-num-link:hover {
+	border-color: #7ab3ef;
+	color: #7ab3ef;
+}
+
+.vucc-num-link.is-confirmed {
+	background-color: rgba(0, 188, 140, 0.18);
+	border-color: rgba(0, 188, 140, 0.4);
+	color: #3dd5a3;
+}
+
+.vucc-progress-worked,
+.vucc-legend-worked {
+	background-color: rgba(122, 179, 239, 0.42);
+}
+
+/* Unified Awards Dark Mode overrides (neutralize inline light styles) */
+.awards-page .nav-tabs .nav-link {
+	color: #adb5bd;
+}
+
+.awards-page .nav-tabs .nav-link:hover {
+	color: #ffffff;
+}
+
+.awards-page .nav-tabs .nav-link.active {
+	color: #7ab3ef !important;
+	border-bottom-color: #7ab3ef !important;
+}
+
+.awards-page .stats-number {
+	color: #7ab3ef !important;
+}
+
+.awards-page .table-iota thead th,
+.awards-page .table thead th {
+	background-color: var(--bs-tertiary-bg, #262626) !important;
+	color: #e9ecef;
+}
+
+.awards-page .info.leaflet-control,
+.info.leaflet-control {
+	background-color: rgba(34, 34, 34, 0.92) !important;
+	color: #f1f3f5 !important;
+	border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+.awards-page .info.leaflet-control h4,
+.info.leaflet-control h4 {
+	color: #f1f3f5 !important;
+}
+
+.counties-tier {
+	background-color: #2b2b2b !important;
+	border-color: rgba(255, 255, 255, 0.14) !important;
+	color: #f1f3f5 !important;
+}
+
+.counties-tier.reached {
+	background-color: rgba(25, 135, 84, 0.25) !important;
+	border-color: rgba(25, 135, 84, 0.55) !important;
+}
+
+.counties-tier-sub {
+	color: #adb5bd !important;
+}
+
+.counties-label-chip {
+	background-color: #363636 !important;
+	color: #e9ecef !important;
+}
+
+#countiesmap .counties-map-info,
+#rdamap .rda-info {
+	background-color: rgba(34, 34, 34, 0.92) !important;
+	color: #f1f3f5 !important;
+	border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+.awards-page .card-header.bg-light {
+	background-color: var(--bs-tertiary-bg, #262626) !important;
+	color: #f1f3f5 !important;
+}
+
+/* Dark Mode high-contrast accents for Counties, SOTA, and WAB */
+.counties-stat-card,
+.counties-table-wrap {
+	background-color: #2b2b2b !important;
+	border-color: rgba(255, 255, 255, 0.14) !important;
+	color: #f1f3f5 !important;
+}
+
+.counties-stat-value {
+	color: #ffffff !important;
+}
+
+.counties-stat-label,
+.counties-stat-sub {
+	color: #adb5bd !important;
+}
+
+.counties-progress {
+	background-color: #3a3a3a !important;
+}
+
+.sota-stats-card {
+	background-color: #2b2b2b !important;
+	border-color: rgba(255, 255, 255, 0.14) !important;
+	border-left-color: #4f86c6 !important;
+	color: #f1f3f5 !important;
+}
+
+.sota-stats-card.first-last {
+	background-color: #2b2b2b !important;
+	border-left-color: #39c0ed !important;
+}
+
+.sota-stats-card h5 {
+	color: #f1f3f5 !important;
+}
+
+.sota-stats-number {
+	color: #7ab3ef !important;
+}
+
+.stat-pill {
+	background-color: #2b2b2b !important;
+	border-color: rgba(255, 255, 255, 0.14) !important;
+	color: #f1f3f5 !important;
+}
+
+.stat-pill .value {
+	color: #7ab3ef !important;
+}
+
+.stat-pill .label {
+	color: #adb5bd !important;
+}
+
+.legend.leaflet-control span,
+#countiesmap .legend span,
+#wab-map .legend span {
+	color: #f1f3f5 !important;
+}
+
+.continent-card:hover {
+	background-color: #363636 !important;
+}
+
+.table-light,
+.table-light > th,
+.table-light > td,
+.table thead.table-light th {
+	--bs-table-bg: #262626;
+	--bs-table-color: #f1f3f5;
+	--bs-table-border-color: rgba(255, 255, 255, 0.14);
+	background-color: #262626 !important;
+	color: #f1f3f5 !important;
+}
+
+/* SimpleFLE Dark Mode accents */
+.sfle-count-badge {
+	background-color: rgba(122, 179, 239, 0.16);
+	color: #7ab3ef;
+}
+
+.sfle-chip:hover {
+	border-color: #7ab3ef;
+	color: #7ab3ef;
+}
+
+.sfle-textarea {
+	background-color: #1f1f1f;
+	color: #f1f3f5;
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+.sfle-cheatsheet code {
+	background-color: #1f1f1f;
+	color: #7ab3ef;
+}
+
+/* Redesigned QSO Data Modal Dark Mode accents */
+.qso-dialog .modal-content {
+	background-color: #252525;
+	color: #f1f3f5;
+	border-color: rgba(255, 255, 255, 0.15);
+	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.qso-dialog .modal-header {
+	background: transparent !important;
+	border: none !important;
+}
+
+.qso-dialog .bootstrap-dialog-close-button .btn-close {
+	filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.qso-dialog .bootstrap-dialog-close-button .close {
+	color: #f1f3f5 !important;
+	text-shadow: none;
+}
+
+.qso-modal-callsign {
+	color: #ffffff;
+}
+
+.qso-modal-submeta,
+.qso-modal-datetime,
+.qso-qsl-tile-name,
+.qso-qsl-tile-date,
+.qso-meta-key {
+	color: #adb5bd;
+}
+
+.qso-modal-submeta strong,
+.qso-meta-val {
+	color: #f1f3f5;
+}
+
+.qso-modal-tabs {
+	background-color: #1e1e1e;
+	border-bottom-color: rgba(255, 255, 255, 0.13);
+}
+
+.qso-lookup-pill,
+.qso-sig-pill,
+.qso-qsl-tile,
+.qso-meta-box {
+	background-color: #1e1e1e;
+	border-color: rgba(255, 255, 255, 0.13);
+	color: #f1f3f5;
+}
+
+.qso-lookup-pill {
+	color: #ced4da;
+}
+
+.qso-map-pill {
+	background-color: rgba(30, 30, 30, 0.94);
+	border-color: rgba(255, 255, 255, 0.16);
+	color: #f1f3f5;
+}
+
+.qso-sig-pill.is-primary,
+.qso-grid-chip {
+	background-color: rgba(122, 179, 239, 0.16);
+	border-color: rgba(122, 179, 239, 0.32);
+	color: #7ab3ef;
+}
+
+.qso-lookup-pill:hover {
+	border-color: #7ab3ef;
+	color: #7ab3ef;
+}
+
+.qso-modal-tabs .nav-link:hover {
+	color: #ffffff;
+}
+
+.qso-modal-tabs .nav-link.active {
+	color: #7ab3ef !important;
+	border-bottom-color: #7ab3ef !important;
+}
+
+.qso-qsl-tile.is-confirmed .qso-qsl-tile-status,
+.qso-ref-chip {
+	color: #3dd5a3;
+}
+
+.qso-qsl-tile.is-sent .qso-qsl-tile-status {
+	color: #fbbf24;
+}
+
+/* Auth Pages Dark Mode polish */
+.auth-card {
+	box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+}
+
+.auth-input-icon {
+	background-color: #262626;
+	color: #adb5bd;
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Upcoming DXpeditions Dark Mode accents */
+.dxped-pill:hover,
+.dxped-pill.is-active,
+.dxped-month-count,
+.dxped-call-chip,
+.dxped-status-confirmed,
+.dxped-timing-tag.is-soon {
+	color: #7ab3ef;
+}
+
+.dxped-pill.is-active,
+.dxped-month-count,
+.dxped-call-chip,
+.dxped-status-confirmed {
+	background-color: rgba(122, 179, 239, 0.16);
+	border-color: rgba(122, 179, 239, 0.32);
+}
+
+.dxped-status-needed {
+	background-color: rgba(231, 76, 60, 0.2);
+	border-color: rgba(231, 76, 60, 0.4);
+	color: #ff8577;
+}
+
+.dxped-status-worked,
+.dxped-timing-tag.is-live {
+	color: #3dd5a3;
+}
+
+.dxped-status-worked {
+	background-color: rgba(0, 188, 140, 0.18);
+	border-color: rgba(0, 188, 140, 0.38);
+}
+
+.dxped-status-sat {
+	background-color: rgba(57, 192, 237, 0.18);
+	border-color: rgba(57, 192, 237, 0.38);
+	color: #6edff6;
+}
+
+/* Global Dark Mode safety overrides for Plugins & third-party Bootstrap 5 light utilities */
+.alert-light {
+	background-color: #262626 !important;
+	border-color: rgba(255, 255, 255, 0.14) !important;
+	color: #f1f3f5 !important;
+}
+
+.badge.bg-light,
+.badge.text-bg-light,
+.badge.bg-light.text-dark {
+	background-color: #363636 !important;
+	color: #e9ecef !important;
+	border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+.plugin-award-page .bg-white,
+.plugin-award-page .bg-light {
+	background-color: #262626 !important;
+	color: #f1f3f5 !important;
+}
+
+.plugin-award-page .text-dark {
+	color: #f1f3f5 !important;
+}
+
+/* Hamsat Dark Mode mode badges */
+.dxped-call-chip.is-worked-call {
+	background-color: rgba(0, 188, 140, 0.18);
+	border-color: rgba(0, 188, 140, 0.38);
+	color: #3dd5a3;
+}
+
+.hamsat-mode-linear {
+	background-color: rgba(122, 179, 239, 0.16);
+	border-color: rgba(122, 179, 239, 0.32);
+	color: #7ab3ef;
+}
+
+.hamsat-mode-fm {
+	background-color: rgba(245, 158, 11, 0.18);
+	border-color: rgba(245, 158, 11, 0.38);
+	color: #fbbf24;
+}
+
+.hamsat-mode-data {
+	background-color: rgba(57, 192, 237, 0.18);
+	border-color: rgba(57, 192, 237, 0.38);
+	color: #6edff6;
+}
+
+/* DX Cluster Dark Mode overrides */
+.dxc-band-pill {
+	background: #2b2b2b;
+	border-color: rgba(255, 255, 255, 0.12);
+	color: #adb5bd;
+}
+
+.dxc-band-pill.has-spots {
+	color: #f1f3f5;
+}
+
+.dxc-band-pill.is-active {
+	background: #375a7f;
+	border-color: #4f79a5;
+	color: #fff;
+}
+
+.dxc-status-pill.is-connected {
+	color: #3dd5a3;
+	background: rgba(0, 188, 140, 0.18);
+	border-color: rgba(0, 188, 140, 0.38);
+}
+
+.dxc-status-pill.is-connecting {
+	color: #fbbf24;
+	background: rgba(245, 158, 11, 0.18);
+	border-color: rgba(245, 158, 11, 0.38);
+}
+
+.dxc-status-pill.is-paused {
+	color: #7ab3ef;
+	background: rgba(122, 179, 239, 0.18);
+	border-color: rgba(122, 179, 239, 0.35);
+}
+
+.dxc-freq-btn {
+	background: rgba(122, 179, 239, 0.14);
+	border-color: rgba(122, 179, 239, 0.3);
+	color: #7ab3ef;
+}
+
+.dxc-freq-btn:hover {
+	background: #375a7f;
+	border-color: #4f79a5;
+	color: #fff;
+}
+
+.dxc-mode-cw {
+	background: rgba(245, 158, 11, 0.2);
+	color: #fbbf24;
+}
+
+.dxc-mode-ssb {
+	background: rgba(0, 188, 140, 0.2);
+	color: #3dd5a3;
+}
+
+.dxc-mode-digi {
+	background: rgba(57, 192, 237, 0.2);
+	color: #6edff6;
+}
+
+.dxc-tag-new-dxcc {
+	background: rgba(245, 158, 11, 0.22);
+	color: #fbbf24;
+	border-color: rgba(245, 158, 11, 0.42);
+}
+
+.dxc-tag-new-band {
+	background: rgba(231, 76, 60, 0.22);
+	color: #ff7b72;
+	border-color: rgba(231, 76, 60, 0.42);
+}
+
+.dxc-tag-rbn {
+	background: rgba(167, 139, 250, 0.2);
+	color: #c4b5fd;
+}
+
+.dxc-tag-kw {
+	background: rgba(122, 179, 239, 0.18);
+	color: #7ab3ef;
+}
+
+.dxc-page .btn-outline-secondary {
+	color: #cfd6de;
+	border-color: rgba(255, 255, 255, 0.24);
+}
+
+.dxc-page .btn-outline-secondary:hover,
+.dxc-page .btn-outline-secondary:focus {
+	color: #fff;
+	background-color: rgba(255, 255, 255, 0.12);
+	border-color: rgba(255, 255, 255, 0.36);
+}
+
+.dxc-page .btn-outline-secondary:disabled,
+.dxc-page .btn-outline-secondary.disabled {
+	color: #adb5bd;
+	border-color: rgba(255, 255, 255, 0.16);
+	opacity: 0.65;
+}
+
+/* Edit QSO Modal Dark Mode */
+.qso-edit-hero,
+.qso-edit-footer {
+	background-color: #2a2e35;
+	border-color: rgba(255, 255, 255, 0.1);
+}
+
+.qso-edit-section,
+.qso-edit-qsl-card {
+	background-color: #2a2e35;
+	border-color: rgba(255, 255, 255, 0.1);
+}
+
+.qso-edit-call-chip {
+	background-color: rgba(122, 179, 239, 0.16);
+	border-color: rgba(122, 179, 239, 0.34);
+	color: #7ab3ef;
+}
+
+.qso-edit-pill {
+	background-color: #1f2228;
+	border-color: rgba(255, 255, 255, 0.14);
+	color: #e9ecef;
+}
+
+.qso-edit-pill.is-ok {
+	background-color: rgba(0, 188, 140, 0.18);
+	color: #3dd5a3;
+}
+
+.qso-edit-pill.is-pending {
+	background-color: rgba(245, 158, 11, 0.18);
+	color: #fbbf24;
+}
+
+.qso-edit-pills .nav-link {
+	color: #adb5bd;
+}
+
+.qso-edit-pills .nav-link:hover {
+	background-color: rgba(255, 255, 255, 0.07);
+	color: #f8f9fa;
+}
+
+.qso-edit-pills .nav-link.active {
+	background-color: rgba(122, 179, 239, 0.18);
+	color: #7ab3ef;
+	border-color: rgba(122, 179, 239, 0.35);
+}
+
+.qso-edit-dot {
+	background-color: #3dd5a3;
+}
+
+.qso-edit-footer .btn-outline-secondary {
+	color: #cfd6de;
+	border-color: rgba(255, 255, 255, 0.24);
+}
+
+.qso-edit-footer .btn-outline-secondary:hover {
+	color: #fff;
+	background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Public Logbook (Visitor) Dark Mode & Leaflet Controls */
+.visitor-brand-icon {
+	background-color: rgba(122, 179, 239, 0.18);
+	color: #7ab3ef;
+}
+
+.visitor-showcase,
+.visitor-kpi-card,
+.visitor-card {
+	background-color: #24282f;
+	border-color: rgba(255, 255, 255, 0.1);
+}
+
+.visitor-hero {
+	background: #2b3038;
+	border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.visitor-find-form {
+	background-color: #1f2228;
+	border-color: rgba(255, 255, 255, 0.14);
+}
+
+.visitor-find-input {
+	background-color: #16181d !important;
+	border-color: rgba(255, 255, 255, 0.2) !important;
+	color: #f8f9fa !important;
+}
+
+.visitor-find-input::placeholder {
+	color: #94a3b8 !important;
+}
+
+.visitor-call-tag {
+	background-color: #1f2228;
+	border-color: rgba(255, 255, 255, 0.14);
+	color: #e9ecef;
+}
+
+.visitor-call-chip {
+	background-color: rgba(122, 179, 239, 0.16);
+	color: #7ab3ef;
+}
+
+.visitor-onair-pill {
+	background-color: rgba(0, 188, 140, 0.18);
+	color: #3dd5a3;
+}
+
+.visitor-mode-ssb {
+	background-color: rgba(0, 188, 140, 0.2);
+	color: #3dd5a3;
+}
+
+.visitor-mode-cw {
+	background-color: rgba(245, 158, 11, 0.2);
+	color: #fbbf24;
+}
+
+.visitor-mode-digi {
+	background-color: rgba(57, 192, 237, 0.2);
+	color: #6edff6;
+}
+
+.visitor-mode-sat,
+.visitor-band-badge.is-sat {
+	background-color: rgba(167, 139, 250, 0.2);
+	color: #c4b5fd;
+	border-color: rgba(167, 139, 250, 0.35);
+}
+
+.visitor-filter-pill {
+	background-color: #2b3038;
+	border-color: rgba(255, 255, 255, 0.14);
+	color: #adb5bd;
+}
+
+.visitor-filter-pill.is-active {
+	background-color: rgba(122, 179, 239, 0.18);
+	border-color: #7ab3ef;
+	color: #7ab3ef;
+}
+
+.visitor-quick-link {
+	background-color: #2b3038;
+	border-color: rgba(255, 255, 255, 0.12);
+	color: #e9ecef;
+}
+
+.visitor-quick-link:hover {
+	border-color: #7ab3ef;
+	color: #7ab3ef;
+}
+
+.visitor-pagination .page-link {
+	background-color: #2b3038;
+	border-color: rgba(255, 255, 255, 0.16);
+	color: #cfd6de;
+}
+
+.visitor-pagination .page-link:hover {
+	background-color: #374151;
+	border-color: rgba(255, 255, 255, 0.28);
+	color: #fff;
+}
+
+.visitor-pagination .page-item.active .page-link {
+	background-color: #375a7f;
+	border-color: #4f79a5;
+	color: #fff;
+}
+
+.visitor-site-footer {
+	border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Dark Mode Leaflet Layers & EasyPrint controls */
+.leaflet-control-layers,
+.leaflet-control-layers-expanded {
+	background-color: #24282f !important;
+	color: #e9ecef !important;
+	border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+
+.leaflet-control-layers-toggle {
+	filter: invert(1) brightness(0.92);
+}
+
+.leaflet-control-easyPrint a,
+.easyPrintHolder a {
+	background-color: #dcd8d1 !important;
+	border-color: rgba(0, 0, 0, 0.25) !important;
+	filter: invert(1) brightness(0.95);
+}
+
+/* Global Dark Mode Pagination, Warning Badges & Selectize Carets */
+.pagination .page-link {
+	background-color: #2b3038;
+	border-color: rgba(255, 255, 255, 0.16);
+	color: #cfd6de;
+}
+
+.pagination .page-link:hover {
+	background-color: #374151;
+	border-color: rgba(255, 255, 255, 0.28);
+	color: #fff;
+}
+
+.pagination .page-item.active .page-link {
+	background-color: #375a7f;
+	border-color: #4f79a5;
+	color: #fff;
+}
+
+.pagination .page-item.disabled .page-link {
+	background-color: #23272e;
+	border-color: rgba(255, 255, 255, 0.1);
+	color: #6c757d;
+}
+
+.badge.text-bg-warning,
+.badge.bg-warning {
+	color: #1a1a1a !important;
+}
+
+.selectize-control.single .selectize-input:after {
+	border-color: #adb5bd transparent transparent transparent !important;
+}
+
+.selectize-control.single .selectize-input.dropdown-active:after {
+	border-color: transparent transparent #adb5bd transparent !important;
+}
+
+/* RAC Canada Award Map Dark Mode */
+.rac-mode-pill {
+	background: #2b3038;
+	border-color: rgba(255, 255, 255, 0.15);
+	color: #adb5bd;
+}
+
+.rac-mode-pill.is-active {
+	background: rgba(122, 179, 239, 0.18);
+	border-color: #7ab3ef;
+	color: #7ab3ef;
+}
+
+.rac-info,
+.rac-legend {
+	background: rgba(30, 34, 41, 0.94);
+	color: #f1f5f9;
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+.rac-info-code {
+	background: rgba(255, 255, 255, 0.12);
+	color: #e2e8f0;
+}
+
+.rac-info-sub,
+.rac-info-stat {
+	color: #cbd5e1;
+}
+
+.rac-info-badge.is-conf {
+	background: rgba(0, 188, 140, 0.22);
+	color: #3dd5a3;
+}
+
+.rac-info-badge.is-work {
+	background: rgba(245, 158, 11, 0.22);
+	color: #fbbf24;
+}
+
+.rac-info-badge.is-none {
+	background: rgba(231, 76, 60, 0.22);
+	color: #ff7b72;
+}
+
+/* WAE Award Dark Mode */
+.wae-code-chip {
+	background: rgba(122, 179, 239, 0.16);
+	color: #7ab3ef;
+}
+
+.wae-missing-chip {
+	background: rgba(231, 76, 60, 0.18);
+	border-color: rgba(231, 76, 60, 0.38);
+	color: #ff7b72;
+}
+
+.wae-band-pill.is-conf {
+	background: rgba(0, 188, 140, 0.2);
+	color: #3dd5a3;
+}
+
+.wae-band-pill.is-work {
+	background: rgba(245, 158, 11, 0.2);
+	color: #fbbf24;
+}
+
+.wae-filter-card .btn-outline-secondary,
+.rac-map-card .btn-outline-secondary {
+	color: #cfd6de;
+	border-color: rgba(255, 255, 255, 0.24);
 }

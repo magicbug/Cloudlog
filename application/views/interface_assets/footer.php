@@ -38,7 +38,7 @@
 <script src="<?php echo base_url(); ?>assets/js/bootstrap.bundle.js"></script>
 <?php
 $load_leaflet = in_array($this->uri->segment(1), [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'map', 'search', 'activators', 'activatorsmap'], true)
-    || ($this->uri->segment(1) == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'waja', 'was', 'sota', 'pota', 'rda'], true));
+    || ($this->uri->segment(1) == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
 ?>
 <?php if ($load_leaflet) { ?>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/leaflet.js"></script>
@@ -57,7 +57,7 @@ $load_leaflet = in_array($this->uri->segment(1), [NULL, '', 'dashboard', 'logboo
 <?php if ($load_leaflet) { ?>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/easyprint.js"></script>
 <?php } ?>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/common.js"></script>
+<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/common.js?v=<?php echo @filemtime(FCPATH . 'assets/js/sections/common.js'); ?>"></script>
 <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/eqslcharcounter.js"></script>
 <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/version_dialog.js"></script>
 
@@ -1042,15 +1042,12 @@ $(document).ready(function() {
                     console.log('[ERROR] ajax get_map_custom() function return error.');
                 },
                 success: function(json_mapinfo) {
-                    console.log(json_mapinfo);
                     if (typeof json_mapinfo.qso !== "undefined") {
                         iconsList = json_mapinfo;
                     }
                 }
             });
         });
-
-        console.log(iconsList);
     </script>
 
     <script type="text/javascript">
@@ -1077,6 +1074,9 @@ $(document).ready(function() {
         });
 
         $(document).ready(function() {
+            if (!document.getElementById('map')) {
+                return;
+            }
             <?php if ($this->config->item('map_gridsquares') != FALSE) { ?>
                 var ShowGrid = "Yes";
             <?php } else { ?>
@@ -1213,7 +1213,11 @@ $(document).ready(function() {
             }
 
             loadMarkers();
-            setInterval(loadMarkers, 5000);
+            setInterval(function() {
+                if (!document.hidden) {
+                    loadMarkers();
+                }
+            }, 15000);
 
         });
     </script>
@@ -3434,7 +3438,7 @@ $(document).ready(function() {
                     message: html,
                     onshown: function(dialog) {
                         var qsoid = $("#qsoid").text();
-                        $(".editButton").html('<a class="btn btn-primary" id="edit_qso" href="javascript:qso_edit(' + qsoid + ')"><i class="fas fa-edit"></i><?php echo lang('general_edit_qso'); ?></a>');
+                        $(".editButton").html('<a class="btn btn-sm btn-primary" id="edit_qso" href="javascript:qso_edit(' + qsoid + ')"><i class="fas fa-edit me-1"></i><?php echo lang('general_edit_qso'); ?></a>');
                         var lat = $("#lat").text();
                         var long = $("#long").text();
                         var callsign = $("#callsign").text();
@@ -3467,7 +3471,7 @@ $(document).ready(function() {
                         if (typeof QraUtils !== 'undefined' && typeof QraUtils.drawLocatorGrids === 'function') {
                             var qsoGrids = $("#qso_map_grids").text();
                             var gridLayer = QraUtils.drawLocatorGrids(mymap, qsoGrids);
-                            if (gridLayer && gridLayer.getLayers().length > 0) {
+                            if (gridLayer && typeof gridLayer.getBounds === 'function' && gridLayer.getLayers().length > 0) {
                                 var gridBounds = gridLayer.getBounds();
                                 if (lat && long) {
                                     gridBounds.extend([lat, long]);
@@ -3571,7 +3575,7 @@ $(document).ready(function() {
             "pageLength": 25,
             responsive: false,
             ordering: false,
-            "scrollY": "400px",
+            "scrollY": "440px",
             "scrollCollapse": true,
             "paging": false,
             "scrollX": true,
@@ -3588,6 +3592,113 @@ $(document).ready(function() {
         if (isDarkModeTheme()) {
             $(".buttons-csv").css("color", "white");
         }
+
+        // Interactive VUCC Band Grid Map
+        (function() {
+            var mapEl = document.getElementById('vucc_band_map');
+            if (!mapEl || typeof L === 'undefined' || !window.vuccBandMapData) {
+                return;
+            }
+
+            var cfg = window.vuccBandMapData;
+            var grids = Array.isArray(cfg.grids) ? cfg.grids : [];
+            var tileUrl = <?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>;
+            var tileAttrib = 'Map data &copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors';
+
+            var map = L.map('vucc_band_map', {
+                center: [30, 0],
+                zoom: 2,
+                minZoom: 2,
+                maxZoom: 12,
+                worldCopyJump: true,
+                fullscreenControl: true,
+                fullscreenControlOptions: {
+                    position: 'topleft'
+                }
+            });
+
+            L.tileLayer(tileUrl, {
+                maxZoom: 12,
+                attribution: tileAttrib
+            }).addTo(map);
+
+            function maidenheadBounds(grid) {
+                if (!grid || grid.length < 4) return null;
+                var g = grid.toUpperCase();
+                if (!/^[A-R]{2}[0-9]{2}$/.test(g.substring(0, 4))) return null;
+                var lonMin = (g.charCodeAt(0) - 65) * 20 - 180 + parseInt(g.charAt(2), 10) * 2;
+                var latMin = (g.charCodeAt(1) - 65) * 10 - 90 + parseInt(g.charAt(3), 10) * 1;
+                return [[latMin, lonMin], [latMin + 1, lonMin + 2]];
+            }
+
+            var gridLayers = {};
+            var boundsList = [];
+
+            grids.forEach(function(item) {
+                var b = maidenheadBounds(item.grid);
+                if (!b) return;
+                boundsList.push(b[0], b[1]);
+
+                var baseStyle = item.confirmed
+                    ? { color: '#157347', weight: 1.2, fillColor: '#198754', fillOpacity: 0.5 }
+                    : { color: '#0b5ed7', weight: 1.2, fillColor: '#3b82f6', fillOpacity: 0.4 };
+
+                var hoverStyle = item.confirmed
+                    ? { color: '#0f5132', weight: 2.2, fillColor: '#20c997', fillOpacity: 0.7 }
+                    : { color: '#084298', weight: 2.2, fillColor: '#60a5fa', fillOpacity: 0.65 };
+
+                var statusParts = [];
+                if (item.qsl) statusParts.push('QSL');
+                if (item.lotw) statusParts.push('LoTW');
+                var statusText = item.confirmed
+                    ? 'Confirmed' + (statusParts.length ? ' (' + statusParts.join(', ') + ')' : '')
+                    : 'Worked (unconfirmed)';
+
+                var rect = L.rectangle(b, baseStyle).addTo(map);
+                rect.bindTooltip(
+                    '<strong>' + item.grid + '</strong><br><span style="font-size:0.85em;">' + statusText + '</span>',
+                    { sticky: true, direction: 'top' }
+                );
+
+                rect.on('mouseover', function() {
+                    rect.setStyle(hoverStyle);
+                    rect.bringToFront();
+                });
+                rect.on('mouseout', function() {
+                    rect.setStyle(baseStyle);
+                });
+                rect.on('click', function() {
+                    displayContacts(item.grid, cfg.band, 'All', 'VUCC');
+                });
+
+                gridLayers[item.grid.toUpperCase()] = { rect: rect, bounds: b, baseStyle: baseStyle, hoverStyle: hoverStyle };
+            });
+
+            function fitAllGrids() {
+                if (boundsList.length > 0) {
+                    map.fitBounds(L.latLngBounds(boundsList), { padding: [24, 24], maxZoom: 7 });
+                }
+            }
+
+            fitAllGrids();
+
+            var fitBtn = document.getElementById('vuccFitMapBtn');
+            if (fitBtn) {
+                fitBtn.addEventListener('click', fitAllGrids);
+            }
+
+            window.vuccFocusGrid = function(grid) {
+                var entry = gridLayers[(grid || '').toUpperCase()];
+                if (!entry) return;
+                map.fitBounds(entry.bounds, { padding: [80, 80], maxZoom: 7 });
+                entry.rect.setStyle(entry.hoverStyle);
+                entry.rect.bringToFront();
+                entry.rect.openTooltip();
+                setTimeout(function() {
+                    entry.rect.setStyle(entry.baseStyle);
+                }, 1600);
+            };
+        })();
     </script>
 <?php } ?>
 
@@ -4455,8 +4566,10 @@ $(document).ready(function() {
             }
         };
         <?php if ($this->uri->segment(1) == "qsl") { ?>
+            if ($('.qsltable').length) {
             $('.qsltable').DataTable({
                     <?php } else if ($this->uri->segment(1) == "eqsl") { ?>
+                        if ($('.eqsltable').length) {
                         $('.eqsltable').DataTable({
                         <?php } ?> "pageLength": 25,
                         responsive: false,
@@ -4468,13 +4581,18 @@ $(document).ready(function() {
                         "language": {
                             url: getDataTablesLanguageUrl(),
                         },
-                        "order": [2, 'desc'],
+                        "order": [<?php echo $this->uri->segment(1) == "qsl" ? "3" : "2"; ?>, 'desc'],
+                        "columnDefs": [{
+                            "orderable": false,
+                            "targets": -1
+                        }],
                         dom: 'Bfrtip',
                         buttons: [{
                             extend: 'clear',
-                            text: 'Clear'
+                            text: 'Clear Filter'
                         }]
                         });
+            }
                         // change color of csv-button if dark mode is chosen
                         if (isDarkModeTheme()) {
                             $('[class*="buttons"]').css("color", "white");
@@ -4962,7 +5080,7 @@ $(document).ready(function() {
         var manual = <?php echo (int) ($_GET['manual'] ?? 0); ?>;
     </script>
     <script src="<?php echo base_url(); ?>assets/js/offline-qso-queue.js?<?php echo filemtime(FCPATH . 'assets/js/offline-qso-queue.js'); ?>"></script>
-    <script src="<?php echo base_url(); ?>assets/js/sections/contesting.js?v2"></script>
+    <script src="<?php echo base_url(); ?>assets/js/sections/contesting.js?<?php echo filemtime(FCPATH . 'assets/js/sections/contesting.js'); ?>"></script>
 <?php } ?>
 
 <?php if ($this->uri->segment(1) == "station") { ?>
@@ -5042,39 +5160,45 @@ $(document).ready(function() {
 
 <?php } ?>
 
-<?php if ($this->uri->segment(2) == "counties" || $this->uri->segment(2) == "counties_details") { ?>
+<?php if ($this->uri->segment(2) == "counties" || $this->uri->segment(2) == "counties_details" || $this->uri->segment(2) == "counties_fix") { ?>
     <script>
-        $('.countiestable').DataTable({
-            "pageLength": 25,
-            responsive: false,
-            ordering: false,
-            "scrollY": "390px",
-            "scrollCollapse": true,
-            "paging": false,
-            "scrollX": true,
-            "language": {
-                url: getDataTablesLanguageUrl(),
-            },
-            dom: 'Bfrtip',
-            buttons: [
-                'csv'
-            ]
-        });
+        if ($('.countiestable').length) {
+            $('.countiestable').DataTable({
+                "pageLength": 25,
+                responsive: false,
+                ordering: false,
+                "scrollY": "390px",
+                "scrollCollapse": true,
+                "paging": false,
+                "scrollX": true,
+                "language": {
+                    url: getDataTablesLanguageUrl(),
+                },
+                dom: 'Bfrtip',
+                buttons: [
+                    'csv'
+                ]
+            });
 
-        // change color of csv-button if dark mode is chosen
-        if (isDarkModeTheme()) {
-            $(".buttons-csv").css("color", "white");
+            // change color of csv-button if dark mode is chosen
+            if (isDarkModeTheme()) {
+                $(".buttons-csv").css("color", "white");
+            }
         }
 
-        function displayCountyContacts(state, county) {
+        function displayCountyContacts(state, county, sat) {
             var baseURL = "<?php echo base_url(); ?>";
+            var request = {
+                'State': state,
+                'County': county
+            };
+            if (sat) {
+                request.Sat = sat;
+            }
             $.ajax({
                 url: baseURL + 'index.php/awards/counties_details_ajax',
-                type: 'post',
-                data: {
-                    'State': state,
-                    'County': county
-                },
+                type: 'get',
+                data: request,
                 success: function(html) {
                     BootstrapDialog.show({
                         title: lang_general_word_qso_data,
@@ -5095,6 +5219,25 @@ $(document).ready(function() {
                 }
             });
         }
+
+        $(document).on('click', '.county-contacts-link', function(e) {
+            e.preventDefault();
+            displayCountyContacts($(this).attr('data-state'), $(this).attr('data-county'));
+        });
+
+        $('.counties-fix-form').on('submit', function(e) {
+            var county = $(this).find('select[name="new_county"]').val();
+            var oldCounty = $(this).find('input[name="old_county"]').val();
+            var state = $(this).find('input[name="state"]').val();
+            if (!county) {
+                e.preventDefault();
+                return false;
+            }
+            if (!confirm('Update all matching QSOs from ' + state + ', ' + oldCounty + ' to ' + state + ', ' + county + '?')) {
+                e.preventDefault();
+                return false;
+            }
+        });
     </script>
 <?php } ?>
 
@@ -5403,15 +5546,19 @@ $(document).ready(function() {
                     $(this).hide();
                 }
             });
-            $('.icon_selectBox_data label').off('click').on('click', function() {
+            $('.icon_selectBox_data label, .icon_selectBox_data .icon_option').off('click').on('click', function() {
                 var boxcontent = $(this).closest('.icon_selectBox_data').attr('data-boxcontent');
-                $('input[name="user_map_' + boxcontent + '_icon"]').attr('value', $(this).attr('data-value'));
+                var $iconInput = $('input[name="user_map_' + boxcontent + '_icon"]');
+                $iconInput.val($(this).attr('data-value'));
+                if ($iconInput[0]) {
+                    $iconInput[0].dispatchEvent(new Event('change', { bubbles: true }));
+                }
                 if ($(this).attr('data-value') != "0") {
                     $('.user_icon_color[data-icon="' + boxcontent + '"]').show();
                     $('.icon_selectBox[data-boxcontent="' + boxcontent + '"] .icon_overSelect').html($(this).html());
                 } else {
                     $('.user_icon_color[data-icon="' + boxcontent + '"]').hide();
-                    $('.icon_selectBox[data-boxcontent="' + boxcontent + '"] .icon_overSelect').html($(this).html().substring(0, 10) + '.');
+                    $('.icon_selectBox[data-boxcontent="' + boxcontent + '"] .icon_overSelect').html($(this).html());
                 }
                 $('.icon_selectBox_data[data-boxcontent="' + boxcontent + '"]').hide();
             });

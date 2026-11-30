@@ -15,9 +15,14 @@ class OptionsLib {
         // Load optional managed config if present (fail gracefully when missing)
         $CI->load->config('managed', FALSE, TRUE);
 
-	// Force Migration to run on every page load
-    	$CI->load->library('Migration');
-	    $CI->migration->current();
+        // Only load CI_Migration when the database schema version differs from
+        // the configured target version. Loading CI_Migration unconditionally on
+        // every request triggers SHOW TABLES, dbforge loading, and globbing
+        // every file in application/migrations/ even when already up to date.
+        if ($this->needs_migration($CI)) {
+            $CI->load->library('Migration');
+            $CI->migration->current();
+        }
 
         //Load the options model
         $CI->load->model('options_model');
@@ -42,6 +47,74 @@ class OptionsLib {
                 }
             }
         }
+    }
+
+    /**
+     * Check whether the database schema version differs from the configured
+     * migration_version without loading CI_Migration.
+     *
+     * Returns true whenever a migration is required or state cannot be
+     * confirmed, safely falling back to CI_Migration::current().
+     */
+    private function needs_migration($CI)
+    {
+        $CI->config->load('migration', TRUE, TRUE);
+        $migration_config = $CI->config->item('migration');
+
+        if (!is_array($migration_config)) {
+            return true;
+        }
+
+        if (empty($migration_config['migration_enabled'])) {
+            return false;
+        }
+
+        if (!empty($migration_config['migration_auto_latest']) || !isset($migration_config['migration_version'])) {
+            return true;
+        }
+
+        if (empty($CI->db)) {
+            return true;
+        }
+
+        $target_version = (string) $migration_config['migration_version'];
+        $migration_table = !empty($migration_config['migration_table'])
+            ? $migration_config['migration_table']
+            : 'migrations';
+        $migration_type = !empty($migration_config['migration_type'])
+            ? $migration_config['migration_type']
+            : 'sequential';
+
+        $saved_db_debug = $CI->db->db_debug;
+        $CI->db->db_debug = FALSE;
+        $query = FALSE;
+
+        try {
+            $query = $CI->db->select('version')->limit(1)->get($migration_table);
+        } catch (\Throwable $e) {
+            $CI->db->reset_query();
+            return true;
+        } finally {
+            $CI->db->db_debug = $saved_db_debug;
+        }
+
+        if ($query === FALSE || $query->num_rows() === 0) {
+            $CI->db->reset_query();
+            return true;
+        }
+
+        $row = $query->row();
+        if (!isset($row->version)) {
+            return true;
+        }
+
+        $current_version = (string) $row->version;
+
+        if ($migration_type === 'sequential') {
+            return (int) $current_version !== (int) $target_version;
+        }
+
+        return $current_version !== $target_version;
     }
 
     // This returns a options value based on its name
@@ -124,6 +197,13 @@ class OptionsLib {
     }
 
 
+    // Normalize any legacy theme name to either Light ('default') or Dark ('darkly').
+    function normalize_theme($theme) {
+        $t = strtolower(trim((string) $theme));
+        $dark_themes = array('dark', 'darkly', 'darkly_wide', 'cyborg', 'cyborg_wide', 'superhero', 'superhero_wide');
+        return in_array($t, $dark_themes, true) ? 'darkly' : 'default';
+    }
+
     // This returns the global theme or the theme stored in the logged in users session data.
     function get_theme() {
         // Make Codeigniter functions available to library
@@ -131,10 +211,10 @@ class OptionsLib {
 
         // If session data for stylesheet is set return choice
         if($CI->session->userdata('user_stylesheet')) {
-            return $CI->session->userdata('user_stylesheet');
+            return $this->normalize_theme($CI->session->userdata('user_stylesheet'));
         } else {
             // Return the global choice.
-            return $CI->config->item('option_theme');
+            return $this->normalize_theme($CI->config->item('option_theme'));
         }
 
     }

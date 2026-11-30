@@ -10,23 +10,20 @@ $csv_query = http_build_query(array(
     'eqsl' => $filters['eqsl'] ? 1 : 0,
 ));
 ?>
-<div class="container">
-        <!-- Award Info Box -->
-        <br>
-        <div id="awardInfoButton">
-            <script>
-            var lang_awards_info_button = "<?php echo lang('awards_info_button'); ?>";
-            var lang_award_info_ln1 = "<?php echo lang('awards_rac_description_ln1'); ?>";
-            var lang_award_info_ln2 = "<?php echo lang('awards_rac_description_ln2'); ?>";
-            var lang_award_info_ln3 = "<?php echo lang('awards_rac_description_ln3'); ?>";
-            var lang_award_info_ln4 = "<?php echo lang('awards_rac_description_ln4'); ?>";
-            </script>
-            <h2><?php echo $page_title; ?></h2>
-            <button type="button" class="btn btn-sm btn-primary me-1" id="displayAwardInfo"><?php echo lang('awards_info_button'); ?></button>
-        </div>
-        <!-- End of Award Info Box -->
+<div class="container awards-page">
+    <?php $this->load->view('awards/components/topbar', array(
+        'title' => $page_title,
+        'subtitle' => 'Radio Amateurs of Canada &middot; Canadian provinces and territories awards',
+        'icon' => 'fas fa-maple-leaf',
+        'info_lines' => array(
+            lang('awards_rac_description_ln1'),
+            lang('awards_rac_description_ln2'),
+            lang('awards_rac_description_ln3'),
+            lang('awards_rac_description_ln4'),
+        ),
+    )); ?>
 
-    <ul class="nav nav-pills mt-3" id="racAwards">
+    <ul class="nav nav-pills mb-3" id="racAwards">
         <?php foreach ($rac_groups as $key => $g) { ?>
         <li class="nav-item">
             <a class="nav-link<?php echo $key === $rac_award ? ' active' : ''; ?>" href="<?php echo site_url('awards/rac') . '?award=' . $e($key); ?>"><?php echo $e($g['name']); ?></a>
@@ -108,6 +105,29 @@ $csv_query = http_build_query(array(
     <?php foreach ($rac['notes'] as $note) { ?>
     <div class="alert alert-info small mb-2"><?php echo $e($note); ?></div>
     <?php } ?>
+
+    <!-- Interactive Canada Provinces & Territories Map -->
+    <div class="card rac-map-card mb-3">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3">
+            <span class="fw-semibold d-inline-flex align-items-center gap-2">
+                <i class="fas fa-map-marked-alt text-primary"></i>
+                <span>Canada Provinces &amp; Territories Map</span>
+            </span>
+            <div class="d-flex flex-wrap align-items-center gap-1" id="racMapModePills" role="group" aria-label="Filter map by mode">
+                <button type="button" class="rac-mode-pill is-active" data-rac-mode="Mixed">Mixed</button>
+                <button type="button" class="rac-mode-pill" data-rac-mode="Phone">Phone</button>
+                <button type="button" class="rac-mode-pill" data-rac-mode="CW">CW</button>
+                <button type="button" class="rac-mode-pill" data-rac-mode="Digital">Digital</button>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div id="racmap" style="width: 100%; height: 430px;"></div>
+        </div>
+    </div>
+    <script>
+        var racMapData = <?php echo json_encode(isset($rac_map_data) ? $rac_map_data : array()); ?>;
+        var racTileUrl = <?php echo json_encode(!empty($tile_url) ? $tile_url : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'); ?>;
+    </script>
 
     <?php foreach ($rac['tables'] as $table) { ?>
     <h5 class="mt-4"><?php echo $e($table['title']); ?></h5>

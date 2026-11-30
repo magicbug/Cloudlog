@@ -8,6 +8,7 @@
 
 class Awards extends CI_Controller
 {
+    private const COUNTIES_FIX_CSRF_SESSION_KEY = 'counties_fix_csrf_token';
 
     function __construct()
     {
@@ -109,6 +110,7 @@ class Awards extends CI_Controller
         $data['worked_bands'] = $this->bands->get_worked_bands('dxcc'); // Used in the view for band select
         $data['modes'] = $this->modes->active(); // Used in the view for mode select
         $data['worked_years'] = $this->dxcc->get_worked_years(); // Used in the view for year select
+        $data['worked_sats'] = $this->dxcc->get_worked_sats(); // Used in the view for satellite select
 
         if ($this->input->method() === 'post' && $this->input->post('bands') != NULL) {
             $bands = array_values(array_unique(array_map(array($this->security, 'xss_clean'), $this->input->post('bands'))));
@@ -136,6 +138,7 @@ class Awards extends CI_Controller
             $postdata['band'] = $bands;
             $postdata['mode'] = $this->security->xss_clean($this->input->post('mode'));
             $postdata['year'] = $this->security->xss_clean($this->input->post('year'));
+            $postdata['sat'] = $this->security->xss_clean($this->input->post('sat')) ?: 'All';
         } else { // Setting default values at first load of page
             $postdata['qsl'] = 1;
             $postdata['lotw'] = 1;
@@ -154,7 +157,11 @@ class Awards extends CI_Controller
             $postdata['band'] = $bands;
             $postdata['mode'] = 'All';
             $postdata['year'] = 'All';
+            $postdata['sat'] = 'All';
         }
+
+        $postdata['sat'] = $this->dxcc->getSatFilter($postdata);
+        $data['selected_sat'] = $postdata['sat'];
 
         $dxcclist = $this->dxcc->fetchdxcc($postdata);
         $data['dxcc_array'] = $this->dxcc->get_dxcc_array($dxcclist, $bands, $postdata);
@@ -831,6 +838,87 @@ class Awards extends CI_Controller
         $this->load->view('interface_assets/footer');
     }
 
+    public function wpx()
+    {
+        $this->load->model('wpx');
+        $this->load->model('modes');
+        $this->load->model('bands');
+        $this->load->library('wpx_award');
+
+        $data['worked_bands'] = array_values(array_intersect(
+            $this->bands->get_worked_bands(),
+            $this->wpx_award->bands
+        ));
+        $data['modes'] = $this->modes->active();
+
+        if ($this->input->method() === 'post') {
+            $filters = array(
+                'band' => $this->security->xss_clean($this->input->post('band')) ?: 'All',
+                'mode' => $this->security->xss_clean($this->input->post('mode')) ?: 'All',
+                'qsl' => (bool) $this->input->post('qsl'),
+                'lotw' => (bool) $this->input->post('lotw'),
+                'eqsl' => (bool) $this->input->post('eqsl'),
+            );
+        } else {
+            $filters = array('band' => 'All', 'mode' => 'All', 'qsl' => true, 'lotw' => true, 'eqsl' => false);
+        }
+        $data['filters'] = $filters;
+        $data['wpx'] = $this->wpx_award->evaluate($this->wpx->get_qsos($filters));
+        $data['wpx_map_entities'] = $this->wpx->get_map_entities($filters);
+        $data['tile_url'] = $this->optionslib->get_option('option_map_tile_server');
+
+        $footerData = array();
+        $wpxmap_path = realpath(__DIR__ . "/../../assets/js/sections/wpxmap.js");
+        $footerData['scripts'] = array(
+            'assets/js/sections/wpxmap.js?' . ($wpxmap_path ? filemtime($wpxmap_path) : time()),
+        );
+
+        $data['page_title'] = "Awards - WPX (Worked All Prefixes)";
+        $this->load->view('interface_assets/header', $data);
+        $this->load->view('awards/wpx/index');
+        $this->load->view('interface_assets/footer', $footerData);
+    }
+
+    public function wae()
+    {
+        $this->load->model('wae');
+        $this->load->model('bands');
+        $this->load->library('wae_award');
+
+        $data['worked_bands'] = $this->bands->get_worked_bands();
+        $data['wae_modes'] = $this->wae_award->modes;
+
+        if ($this->input->method() === 'post') {
+            $mode = $this->security->xss_clean($this->input->post('mode')) ?: 'Mixed';
+            if (!in_array($mode, $this->wae_award->modes, true)) {
+                $mode = 'Mixed';
+            }
+            $filters = array(
+                'band' => $this->security->xss_clean($this->input->post('band')) ?: 'All',
+                'mode' => $mode,
+                'qsl' => (bool) $this->input->post('qsl'),
+                'lotw' => (bool) $this->input->post('lotw'),
+                'eqsl' => (bool) $this->input->post('eqsl'),
+            );
+        } else {
+            $filters = array('band' => 'All', 'mode' => 'Mixed', 'qsl' => true, 'lotw' => true, 'eqsl' => false);
+        }
+        $data['filters'] = $filters;
+        $data['wae'] = $this->wae_award->evaluate($this->wae->get_qsos($filters), $filters['mode']);
+        $data['tile_url'] = $this->optionslib->get_option('option_map_tile_server');
+
+        $footerData = array();
+        $waemap_path = realpath(__DIR__ . "/../../assets/js/sections/waemap.js");
+        $footerData['scripts'] = array(
+            'assets/js/sections/waemap.js?' . ($waemap_path ? filemtime($waemap_path) : time()),
+        );
+
+        $data['page_title'] = "Awards - WAE (Worked All Europe)";
+        $this->load->view('interface_assets/header', $data);
+        $this->load->view('awards/wae/index');
+        $this->load->view('interface_assets/footer', $footerData);
+    }
+
     public function skcc()
     {
         $this->load->model('skcc');
@@ -1066,15 +1154,84 @@ class Awards extends CI_Controller
     {
         list($groups, $award, $filters) = $this->rac_setup();
 
+        $qsos = $this->rac->get_qsos($groups[$award], $filters);
+        $rac_result = $this->rac_awards->evaluate($award, $qsos);
+
+        // Build per-province map data for Canada's 13 provinces & territories
+        $map_data = array();
+        foreach ($this->rac_awards->provinces as $code => $pname) {
+            $map_data[$code] = array(
+                'code' => $code,
+                'name' => $pname,
+                'worked' => 0,
+                'confirmed' => 0,
+                'modes' => array('Mixed' => '', 'Phone' => '', 'CW' => '', 'Digital' => ''),
+                'bands' => array(),
+            );
+        }
+
+        foreach ($rac_result['eligible'] as $idx) {
+            if (!isset($qsos[$idx])) {
+                continue;
+            }
+            $q = $qsos[$idx];
+            $prov = null;
+            if ($award === 'warac') {
+                $slot = $this->rac_awards->warac_slot($q['call']);
+                if ($slot === 'NF' || $slot === 'LB') {
+                    $prov = 'NL';
+                } elseif ($slot !== null && isset($map_data[$slot])) {
+                    $prov = $slot;
+                }
+            }
+            if ($prov === null) {
+                $prov = $this->rac_awards->province($q);
+            }
+            if ($prov === null || !isset($map_data[$prov])) {
+                continue;
+            }
+
+            $is_conf = !empty($q['confirmed']);
+            $map_data[$prov]['worked']++;
+            if ($is_conf) {
+                $map_data[$prov]['confirmed']++;
+            }
+
+            $status_char = $is_conf ? 'C' : 'W';
+            if ($status_char === 'C' || $map_data[$prov]['modes']['Mixed'] === '') {
+                $map_data[$prov]['modes']['Mixed'] = $status_char;
+            }
+
+            $mg = $this->rac_awards->mode_group($q['mode'], $q['submode']);
+            if ($mg !== null && isset($map_data[$prov]['modes'][$mg])) {
+                if ($status_char === 'C' || $map_data[$prov]['modes'][$mg] === '') {
+                    $map_data[$prov]['modes'][$mg] = $status_char;
+                }
+            }
+
+            $band_label = $this->rac_awards->is_satellite($q) ? 'SAT' : (string) $q['band'];
+            if ($band_label !== '' && !in_array($band_label, $map_data[$prov]['bands'], true)) {
+                $map_data[$prov]['bands'][] = $band_label;
+            }
+        }
+
         $data['rac_groups'] = $groups;
         $data['rac_award'] = $award;
         $data['filters'] = $filters;
-        $data['rac'] = $this->rac_awards->evaluate($award, $this->rac->get_qsos($groups[$award], $filters));
+        $data['rac'] = $rac_result;
+        $data['rac_map_data'] = $map_data;
+        $data['tile_url'] = $this->optionslib->get_option('option_map_tile_server');
+
+        $footerData = array();
+        $racmap_path = realpath(__DIR__ . "/../../assets/js/sections/racmap.js");
+        $footerData['scripts'] = array(
+            'assets/js/sections/racmap.js?' . ($racmap_path ? filemtime($racmap_path) : time()),
+        );
 
         $data['page_title'] = "Awards - RAC";
         $this->load->view('interface_assets/header', $data);
         $this->load->view('awards/rac/index');
-        $this->load->view('interface_assets/footer');
+        $this->load->view('interface_assets/footer', $footerData);
     }
 
     /*
@@ -1322,11 +1479,30 @@ class Awards extends CI_Controller
         $this->load->model('counties');
         $data['counties_array'] = $this->counties->get_counties_array();
 
+        $footerData = array();
+        $footerData['scripts'] = array(
+            'assets/js/sections/countiesmap.js?' . filemtime(realpath(__DIR__ . "/../../assets/js/sections/countiesmap.js")),
+        );
+
         // Render Page
         $data['page_title'] = "Awards - US Counties (USA-CA)";
         $this->load->view('interface_assets/header', $data);
         $this->load->view('awards/counties/index');
-        $this->load->view('interface_assets/footer');
+        $this->load->view('interface_assets/footer', $footerData);
+    }
+
+    /*
+     * County and state progress for the USA-CA map: C/W per county and worked/confirmed/total per state.
+     */
+    public function counties_map()
+    {
+        $this->load->model('counties');
+        $sat = trim(str_replace('"', '', (string)$this->input->post('Sat')));
+        if ($sat === '') {
+            $sat = trim(str_replace('"', '', (string)$this->input->get('Sat')));
+        }
+        header('Content-Type: application/json');
+        echo json_encode($this->counties->get_map_data($sat !== '' ? $sat : false));
     }
 
     public function counties_details()
@@ -1334,12 +1510,17 @@ class Awards extends CI_Controller
         $this->load->model('counties');
         $state = str_replace('"', "", $this->security->xss_clean($this->input->get("State")));
         $type = str_replace('"', "", $this->security->xss_clean($this->input->get("Type")));
-        $data['counties_array'] = $this->counties->counties_details($state, $type);
+        $sat = trim(str_replace('"', '', (string)$this->input->get('Sat')));
+        $data['counties_array'] = $this->counties->counties_details($state, $type, $sat !== '' ? $sat : null);
         $data['type'] = $type;
+        $data['sat'] = $sat;
 
         // Render Page
         $data['page_title'] = "US Counties";
         $data['filter'] = $type . " counties in state " . $state;
+        if ($sat !== '') {
+            $data['filter'] .= $sat === 'All' ? ' via satellite' : ' via ' . $sat;
+        }
         $this->load->view('interface_assets/header', $data);
         $this->load->view('awards/counties/details');
         $this->load->view('interface_assets/footer');
@@ -1350,14 +1531,90 @@ class Awards extends CI_Controller
         $this->load->model('logbook_model');
         $this->load->model('counties');
 
-        $state = str_replace('"', "", $this->security->xss_clean($this->input->post("State")));
-        $county = str_replace('"', "", $this->security->xss_clean($this->input->post("County")));
-        $data['results'] = $this->logbook_model->county_qso_details($state, $this->counties->logged_names($state, $county));
+        // Read-only lookup via GET so CSRF-protected installs do not reject the dialog.
+        // Do not xss_clean county text: it URL-decodes and can change the lookup key.
+        $state = strtoupper(trim((string)$this->input->get('State')));
+        $county = trim((string)$this->input->get('County'));
+        $sat = trim(str_replace('"', '', (string)$this->input->get('Sat')));
+        $names = $this->counties->logged_names($state, $county, $sat !== '' ? $sat : false);
+        // Invalid / unknown logged names are not award counties; match the posted name directly.
+        if (empty($names) && $county !== '') {
+            $names = array(strtolower($county));
+        }
+        $data['results'] = $this->logbook_model->county_qso_details($state, $names, $sat !== '' ? $sat : null);
 
         // Render Page
         $data['page_title'] = "Log View - Counties";
         $data['filter'] = "county " . $county . ", " . $state;
         $this->load->view('awards/details', $data);
+    }
+
+    /*
+     * Lists logged county names that do not match a USA-CA county, with suggestions and a bulk fix form.
+     */
+    public function counties_fix()
+    {
+        $this->load->model('counties');
+        $data['unknown'] = $this->counties->unknown_counties();
+        $data['counties_fix_csrf_token'] = $this->get_counties_fix_csrf_token();
+        $data['logbook_id'] = (int)$this->session->userdata('active_station_logbook');
+        $data['page_title'] = "Fix invalid US Counties";
+        $this->load->view('interface_assets/header', $data);
+        $this->load->view('awards/counties/fix');
+        $this->load->view('interface_assets/footer');
+    }
+
+    /*
+     * Applies a county rewrite for all matching QSOs owned by the user in the active logbook.
+     */
+    public function counties_fix_apply()
+    {
+        if (!$this->validate_counties_fix_csrf_token((string)$this->input->post('counties_fix_csrf_token', true))) {
+            $this->session->set_flashdata('counties_fix_error', 'Invalid security token. Reload the page and try again.');
+            redirect('awards/counties_fix');
+            return;
+        }
+
+        $posted_logbook = (int)$this->input->post('logbook_id');
+        $active_logbook = (int)$this->session->userdata('active_station_logbook');
+        if ($posted_logbook <= 0 || $posted_logbook !== $active_logbook) {
+            $this->session->set_flashdata('counties_fix_error', 'Active logbook changed since this page was loaded. Reload and try again.');
+            redirect('awards/counties_fix');
+            return;
+        }
+
+        $this->load->model('counties');
+        // Do not xss_clean old_county: it URL-decodes and can rewrite the wrong QSOs.
+        $state = strtoupper(trim((string)$this->input->post('state')));
+        $old_county = trim((string)$this->input->post('old_county'));
+        $new_county = trim((string)$this->input->post('new_county'));
+
+        $updated = $this->counties->rewrite_county($state, $old_county, $new_county);
+        if ($updated === false) {
+            $this->session->set_flashdata('counties_fix_error', 'Could not update county. Choose a valid USA-CA county for that state.');
+        } else {
+            $this->session->set_flashdata('counties_fix_success', $updated . ' QSO(s) updated from ' . $state . ', ' . $old_county . ' to ' . $state . ', ' . $new_county . '.');
+        }
+        redirect('awards/counties_fix');
+    }
+
+    private function get_counties_fix_csrf_token()
+    {
+        $token = (string)$this->session->userdata(self::COUNTIES_FIX_CSRF_SESSION_KEY);
+        if ($token === '') {
+            $token = bin2hex(random_bytes(32));
+            $this->session->set_userdata(self::COUNTIES_FIX_CSRF_SESSION_KEY, $token);
+        }
+        return $token;
+    }
+
+    private function validate_counties_fix_csrf_token($posted_token)
+    {
+        $session_token = (string)$this->session->userdata(self::COUNTIES_FIX_CSRF_SESSION_KEY);
+        if ($session_token === '' || $posted_token === '') {
+            return false;
+        }
+        return hash_equals($session_token, $posted_token);
     }
 
     public function gridmaster($dxcc)
@@ -1966,6 +2223,8 @@ class Awards extends CI_Controller
         $postdata['band'] = $bands;
         $postdata['mode'] = $this->security->xss_clean($this->input->post('mode'));
         $postdata['year'] = $this->security->xss_clean($this->input->post('year'));
+        $postdata['sat'] = $this->security->xss_clean($this->input->post('sat')) ?: 'All';
+        $postdata['sat'] = $this->dxcc->getSatFilter($postdata);
         $postdata['includedeleted'] = $this->input->post('includedeleted') == 0 ? NULL : 1;
         $postdata['Africa'] = $this->input->post('Africa') == 0 ? NULL : 1;
         $postdata['Asia'] = $this->input->post('Asia') == 0 ? NULL : 1;
@@ -2082,6 +2341,19 @@ class Awards extends CI_Controller
     }
 
     /*
+    * Optional satellite restriction for the DXCC QSO drilldown modals (issue #3501).
+    * Only satellite QSOs are narrowed; terrestrial QSOs are unaffected.
+    */
+    private function dxccDrilldownSatWhere()
+    {
+        $sat = trim((string) $this->security->xss_clean($this->input->post('sat')));
+        if ($sat === '' || $sat === 'All') {
+            return '';
+        }
+        return " AND (COALESCE(col_prop_mode, '') != 'SAT' OR col_sat_name = " . $this->db->escape($sat) . ")";
+    }
+
+    /*
     * Get QSOs for a specific DXCC entity
     */
     public function get_dxcc_qsos()
@@ -2115,6 +2387,7 @@ class Awards extends CI_Controller
                     col_call,
                     col_band,
                     col_mode,
+                    col_sat_name,
                     col_rst_sent,
                     col_rst_rcvd,
                     col_qsl_sent,
@@ -2123,7 +2396,7 @@ class Awards extends CI_Controller
                     COL_LOTW_QSL_RCVD
                 FROM " . $this->config->item('table_name') . "
                 WHERE station_id IN (" . $location_list . ")
-                AND col_dxcc = " . $dxcc_id . "
+                AND col_dxcc = " . $dxcc_id . $this->dxccDrilldownSatWhere() . "
                 ORDER BY col_time_on DESC
                 LIMIT " . intval($limit)
             );
@@ -2187,6 +2460,7 @@ class Awards extends CI_Controller
                     col_call,
                     col_band,
                     col_mode,
+                    col_sat_name,
                     col_rst_sent,
                     col_rst_rcvd,
                     col_qsl_sent,
@@ -2195,7 +2469,7 @@ class Awards extends CI_Controller
                     COL_LOTW_QSL_RCVD
                 FROM " . $this->config->item('table_name') . "
                 WHERE station_id IN (" . $location_list . ")
-                AND col_dxcc = " . $dxcc_id . $status_where . "
+                AND col_dxcc = " . $dxcc_id . $status_where . $this->dxccDrilldownSatWhere() . "
                 ORDER BY col_time_on DESC
                 LIMIT " . intval($limit)
             );
