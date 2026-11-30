@@ -226,9 +226,13 @@ class Dashboard extends CI_Controller
 
 		$logbooks_locations_array = $this->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
 
-		// Use consolidated query instead of individual todays_qsos call
-		$qso_stats = $this->logbook_model->get_qso_statistics_consolidated($logbooks_locations_array);
-		$data['todays_qsos'] = $qso_stats['todays_qsos'];
+		if (empty($logbooks_locations_array)) {
+			$data['todays_qsos'] = 0;
+		} else {
+			// Query only today's date range so MySQL can use the (station_id, COL_TIME_ON)
+			// index rather than scanning the entire logbook via get_qso_statistics_consolidated().
+			$data['todays_qsos'] = (int) $this->logbook_model->todays_qsos($logbooks_locations_array);
+		}
 		$this->load->view('components/dashboard_todays_qsos', $data);
 	}
 
