@@ -124,11 +124,12 @@ function restoreQsoActionsMenus() {
 }
 
 function qso_edit(id) {
-    $.ajax({
-        url: base_url + 'index.php/qso/edit_ajax',
-        type: 'post',
-        data: {'id': id
-        },
+    loadSelectizeAssets(function() {
+        $.ajax({
+            url: base_url + 'index.php/qso/edit_ajax',
+            type: 'post',
+            data: {'id': id
+            },
         success: function(html) {
             // Hide cloned action menus so they do not sit above the dialog
             $('.menuOnBody').remove();
@@ -453,6 +454,76 @@ function qso_edit(id) {
                 },
             });
         }
+        });
+    });
+}
+
+function loadSelectizeAssets(callback) {
+    if (typeof $.fn.selectize === 'function') {
+        if (typeof callback === 'function') {
+            callback();
+        }
+        return;
+    }
+
+    if ($('link[href*="' + base_url + 'assets/css/selectize.bootstrap4.css"]').length === 0) {
+        $('head').append('<link rel="stylesheet" type="text/css" href="' + base_url + 'assets/css/selectize.bootstrap4.css">');
+    }
+
+    var script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.src = base_url + 'assets/js/selectize.js';
+    script.onload = function() {
+        if (typeof callback === 'function') {
+            callback();
+        }
+    };
+    script.onerror = function() {
+        console.error('Failed to load ' + script.src);
+        if (typeof callback === 'function') {
+            callback();
+        }
+    };
+    document.head.appendChild(script);
+}
+
+function loadDataTablesAssets(callback) {
+    if (typeof $.fn.DataTable === 'function') {
+        if (typeof callback === 'function') {
+            callback();
+        }
+        return;
+    }
+
+    if ($('link[href*="' + base_url + 'assets/css/buttons.dataTables.min.css"]').length === 0) {
+        $('head').append('<link rel="stylesheet" type="text/css" href="' + base_url + 'assets/css/buttons.dataTables.min.css">');
+    }
+    if ($('link[href*="' + base_url + 'assets/css/datatables.min.css"]').length === 0) {
+        $('head').append('<link rel="stylesheet" type="text/css" href="' + base_url + 'assets/css/datatables.min.css">');
+    }
+
+    function loadScript(src, next) {
+        var script = document.createElement('script');
+        script.type = 'text/javascript';
+        script.src = src;
+        script.onload = next;
+        script.onerror = function() {
+            console.error('Failed to load ' + src);
+            if (typeof next === 'function') {
+                next();
+            }
+        };
+        document.head.appendChild(script);
+    }
+
+    loadScript(base_url + 'assets/js/datatables.min.js', function() {
+        loadScript(base_url + 'assets/js/dataTables.buttons.min.js', function() {
+            loadScript(base_url + 'assets/js/buttons.html5.min.js', function() {
+                if (typeof callback === 'function') {
+                    callback();
+                }
+            });
+        });
     });
 }
 

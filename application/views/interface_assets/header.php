@@ -10,26 +10,34 @@
 	<meta name="apple-mobile-web-app-status-bar-style" content="default">
 	<link rel="manifest" href="<?php echo base_url(); ?>manifest.json"/>
 
+	<?php
+	$uri_seg1 = $this->uri->segment(1);
+	$load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'map', 'search', 'activators', 'activatorsmap'], true)
+		|| ($uri_seg1 == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
+	$load_datatables = in_array($uri_seg1, ['accumulated', 'activated_gridmap', 'activated_grids', 'activators', 'awards', 'band', 'callhistory', 'contesting', 'distances', 'eqsl', 'gridmap', 'gridsquares', 'logbookadvanced', 'logbooks', 'mode', 'mostworked', 'oqrs', 'plugin_awards', 'qsl', 'qslprint', 'qso', 'search', 'station', 'statistics', 'timeline'], true);
+	$load_selectize = in_array($uri_seg1, ['qso', 'station'], true);
+	$load_fancybox = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'search', 'eqsl', 'qsl', 'qso', 'awards', 'timeline', 'distances', 'gridmap', 'activated_gridmap', 'gridsquares', 'activated_grids', 'plugin_awards'], true);
+	?>
+
 	<!-- Bootstrap CSS -->
 	<?php if ($this->optionslib->get_theme()) { ?>
 		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/<?php echo $this->optionslib->get_theme(); ?>/bootstrap.min.css">
 		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/general.css?v=<?php echo filemtime(FCPATH . 'assets/css/general.css'); ?>">
-		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/selectize.bootstrap4.css" />
+		<?php if ($load_selectize) { ?>
+			<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/selectize.bootstrap4.css" />
+		<?php } ?>
 		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/bootstrap-dialog.css" />
 		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/<?php echo $this->optionslib->get_theme(); ?>/overrides.css?v=<?php echo filemtime(FCPATH . 'assets/css/' . $this->optionslib->get_theme() . '/overrides.css'); ?>">
 	<?php } ?>
 
-	<link rel="stylesheet" href="<?php echo base_url(); ?>assets/fontawesome/css/fontawesome.css">
-	<link href="<?php echo base_url(); ?>assets/fontawesome/css/brands.css" rel="stylesheet" />
-  	<link href="<?php echo base_url(); ?>assets/fontawesome/css/solid.css" rel="stylesheet" />
-  
-	<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/jquery.fancybox.min.css" />
-	<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/flag-icons.min.css" />
+	<link rel="stylesheet" href="<?php echo base_url(); ?>assets/fontawesome/css/fontawesome.min.css">
+	<link href="<?php echo base_url(); ?>assets/fontawesome/css/brands.min.css" rel="stylesheet" />
+	<link href="<?php echo base_url(); ?>assets/fontawesome/css/solid.min.css" rel="stylesheet" />
 
-	<?php
-	$load_leaflet = in_array($this->uri->segment(1), [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'map', 'search', 'activators', 'activatorsmap'], true)
-		|| ($this->uri->segment(1) == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
-	?>
+	<?php if ($load_fancybox) { ?>
+		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/jquery.fancybox.min.css" />
+	<?php } ?>
+	<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/flag-icons.min.css" />
 
 	<!-- Maps -->
 	<?php if ($load_leaflet) { ?>
@@ -52,9 +60,10 @@
 	<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/css/loading.min.css" />
 	<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/css/ldbtn.min.css" />
 
-	<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/css/buttons.dataTables.min.css" />
-
-	<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/css/datatables.min.css" />
+	<?php if ($load_datatables) { ?>
+		<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/css/buttons.dataTables.min.css" />
+		<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/css/datatables.min.css" />
+	<?php } ?>
 
 	<?php if ($this->uri->segment(1) == "sattimers") { ?>
 		<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/css/sattimers.css" />
