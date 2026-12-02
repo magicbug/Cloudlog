@@ -51,6 +51,7 @@ $load_fancybox = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbook
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/Control.FullScreen.js"></script>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Maidenhead.qrb.js"></script>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Terminator.js"></script>
+    <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Moon.js"></script>
     <?php if ($this->uri->segment(1) == "activators") { ?>
         <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Maidenhead.activators.js"></script>
     <?php } ?>
@@ -1147,6 +1148,42 @@ $(document).ready(function() {
                 startGreylineUpdates();
             }
 
+            var moonEnabled = <?php echo (isset($dashboard_map_moon) && $dashboard_map_moon) ? 'true' : 'false'; ?>;
+            var moonLayer = L.moon({
+                color: '#3d7ea6',
+                fillColor: '#9ec9e8',
+                fillOpacity: 0.28,
+                weight: 1.5,
+                interactive: false
+            });
+            var moonIntervalId = null;
+
+            function refreshMoon() {
+                moonLayer.setTime(new Date());
+            }
+
+            function startMoonUpdates() {
+                if (moonIntervalId !== null) {
+                    return;
+                }
+                refreshMoon();
+                moonIntervalId = setInterval(refreshMoon, 60000);
+            }
+
+            function stopMoonUpdates() {
+                if (moonIntervalId !== null) {
+                    clearInterval(moonIntervalId);
+                    moonIntervalId = null;
+                }
+            }
+
+            overlays["Moon"] = moonLayer;
+
+            if (moonEnabled) {
+                moonLayer.addTo(map);
+                startMoonUpdates();
+            }
+
             L.control.layers(baseLayers, overlays, {
                 collapsed: true
             }).addTo(map);
@@ -1155,16 +1192,23 @@ $(document).ready(function() {
                 if (event.layer === greyline) {
                     startGreylineUpdates();
                 }
+                if (event.layer === moonLayer) {
+                    startMoonUpdates();
+                }
             });
 
             map.on('overlayremove', function(event) {
                 if (event.layer === greyline) {
                     stopGreylineUpdates();
                 }
+                if (event.layer === moonLayer) {
+                    stopMoonUpdates();
+                }
             });
 
             map.on('unload', function() {
                 stopGreylineUpdates();
+                stopMoonUpdates();
             });
 
             /*var printer = L.easyPrint({

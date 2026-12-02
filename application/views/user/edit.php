@@ -45,6 +45,7 @@ $dashboard_lotw_card = !empty($dashboard_lotw_card);
 $dashboard_vuccgrids_card = !empty($dashboard_vuccgrids_card);
 $dashboard_hamsat_card = !empty($dashboard_hamsat_card);
 $dashboard_map_greyline = !isset($dashboard_map_greyline) || $dashboard_map_greyline;
+$dashboard_map_moon = !empty($dashboard_map_moon);
 $menu_show_qsl_cards = !isset($menu_show_qsl_cards) || $menu_show_qsl_cards;
 $menu_show_sstv_images = !empty($menu_show_sstv_images);
 
@@ -825,6 +826,13 @@ $submit_label = $is_add ? lang('account_create_account') : lang('account_save_ac
 											<div class="form-check form-switch py-1">
 												<input name="user_dashboard_enable_map_greyline" class="form-check-input" type="checkbox" role="switch" id="DashboardMapGreylineCheck" <?php if ($dashboard_map_greyline) echo 'checked'; ?>>
 												<label class="form-check-label" for="DashboardMapGreylineCheck">Enable Dashboard Map Greyline Layer</label>
+											</div>
+										</div>
+										<div class="col-md-6">
+											<div class="form-check form-switch py-1">
+												<input name="user_dashboard_enable_map_moon" class="form-check-input" type="checkbox" role="switch" id="DashboardMapMoonCheck" <?php if ($dashboard_map_moon) echo 'checked'; ?>>
+												<label class="form-check-label" for="DashboardMapMoonCheck">Enable Dashboard Map Moon Layer</label>
+												<small class="form-text text-muted d-block">Shades where the Moon is above the horizon</small>
 											</div>
 										</div>
 									</div>
