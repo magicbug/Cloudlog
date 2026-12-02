@@ -16,17 +16,25 @@ if ($timeline_array) {
     echo '<th scope="col">'.$ci->lang->line('gen_hamradio_gridsquare').'</th>';
     echo '<th scope="col">'.$ci->lang->line('gen_hamradio_state').'</th>';
     echo '<th scope="col">'.$ci->lang->line('statistics_times_worked').'</th>';
+    echo '<th scope="col" style="width: 60px;">Alias</th>';
     echo '</tr></thead><tbody>';
 
     foreach ($timeline_array as $line) {
         $date_as_timestamp = strtotime($line->date);
+        $escaped_call = htmlspecialchars((string) $line->callsign, ENT_QUOTES, 'UTF-8');
+        $alias_badges = '';
+        if (!empty($line->aliases)) {
+            $escaped_list = htmlspecialchars(implode(', ', $line->aliases), ENT_QUOTES, 'UTF-8');
+            $alias_badges = ' <span class="badge text-bg-secondary ms-1" title="Includes QSOs from: ' . $escaped_list . '">+ ' . $escaped_list . '</span>';
+        }
         echo '<tr>';
         echo '<td>' . $i++ . '</td>';
-        echo '<td>' . $line->callsign . '</td>';
+        echo '<td>' . $escaped_call . $alias_badges . '</td>';
         echo '<td>' . date($custom_date_format, $date_as_timestamp) . '</td>';
-        echo '<td>' . $line->gridsquare . '</td>';
-        echo '<td>' . $line->state . '</td>';
-        echo '<td>' . $line->count . '</td>';
+        echo '<td>' . htmlspecialchars((string) $line->gridsquare, ENT_QUOTES, 'UTF-8') . '</td>';
+        echo '<td>' . htmlspecialchars((string) $line->state, ENT_QUOTES, 'UTF-8') . '</td>';
+        echo '<td>' . (int) $line->count . '</td>';
+        echo '<td><button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 eme-link-alias-btn" data-callsign="' . $escaped_call . '" title="Link ' . $escaped_call . ' as alias of another callsign"><i class="fas fa-link"></i></button></td>';
         echo '</tr>';
     }
 
