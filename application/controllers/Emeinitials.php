@@ -16,14 +16,12 @@ class Emeinitials extends CI_Controller {
         // Render Page
         $data['page_title'] = "EME Initials";
 
-        $this->load->model('modes');
-        $this->load->model('bands');
         $this->load->model('Emeinitials_model');
 
         $user_id = (int) $this->session->userdata('user_id');
 
-        $data['modes'] = $this->modes->active();
-        $data['worked_bands'] = $this->bands->get_worked_bands();
+        $data['worked_modes'] = $this->Emeinitials_model->get_eme_worked_modes();
+        $data['worked_bands'] = $this->Emeinitials_model->get_eme_worked_bands();
         $data['alias_count'] = count($this->Emeinitials_model->get_aliases($user_id));
 
         $this->load->view('interface_assets/header', $data);

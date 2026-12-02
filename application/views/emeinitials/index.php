@@ -1,4 +1,4 @@
-<div class="container awards-page">
+<div class="container-xxl awards-page">
     <?php $this->load->view('awards/components/topbar', array(
         'title' => lang('statistics_emeinitials'),
         'subtitle' => 'Track first EME callsign initials by band and mode.',
@@ -35,15 +35,10 @@
                         <label class="form-label" for="mode"><?php echo lang('gen_hamradio_mode') ?></label>
                         <select id="mode" name="mode" class="form-select">
                             <option value="All"><?php echo lang('general_word_all') ?></option>
-                            <?php
-                            foreach($modes->result() as $mode){
-                                if ($mode->submode == null) {
-                                    echo '<option value="' . $mode->mode . '">' . $mode->mode . '</option>' . "\n";
-                                } else {
-                                    echo '<option value="' . $mode->submode . '">' . $mode->submode . '</option>' . "\n";
-                                }
-                            }
-                            ?>
+                            <?php foreach($worked_modes as $mode) {
+                                $escaped_mode = htmlspecialchars($mode, ENT_QUOTES, 'UTF-8');
+                                echo '<option value="' . $escaped_mode . '">' . $escaped_mode . '</option>' . "\n";
+                            } ?>
                         </select>
                     </div>
 
@@ -88,6 +83,158 @@
 <script>
 (function () {
     const aliasesUrl = <?php echo json_encode(site_url('emeinitials/component_aliases')); ?>;
+    const tileUrl = <?php echo json_encode($this->optionslib->get_option('option_map_tile_server') ?: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'); ?>;
+    const tileAttrib = <?php echo json_encode($this->optionslib->get_option('option_map_tile_server_copyright') ?: '&copy; OpenStreetMap contributors'); ?>;
+
+    let emeMap = null;
+    let emeGridLayers = {};
+    let emeAllBounds = [];
+    let activeGridFilter = '';
+
+    function maidenheadBounds(grid) {
+        if (!grid || grid.length < 4) return null;
+        const g = grid.toUpperCase();
+        if (!/^[A-R]{2}[0-9]{2}$/.test(g.substring(0, 4))) return null;
+        const lonMin = (g.charCodeAt(0) - 65) * 20 - 180 + parseInt(g.charAt(2), 10) * 2;
+        const latMin = (g.charCodeAt(1) - 65) * 10 - 90 + parseInt(g.charAt(3), 10) * 1;
+        return [[latMin, lonMin], [latMin + 1, lonMin + 2]];
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    function applyTableFilters() {
+        const searchInput = document.getElementById('emeTableSearch');
+        const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+        const rows = document.querySelectorAll('#emeInitialsTable tbody tr.eme-initial-row');
+        let visibleCount = 0;
+
+        rows.forEach(function (row) {
+            const matchesGrid = !activeGridFilter || row.getAttribute('data-grid4') === activeGridFilter;
+            const matchesSearch = !query || (row.getAttribute('data-search') || '').indexOf(query) !== -1;
+            const show = matchesGrid && matchesSearch;
+            row.classList.toggle('d-none', !show);
+            if (show) visibleCount++;
+        });
+
+        const countBadge = document.getElementById('emeVisibleCountBadge');
+        if (countBadge) {
+            countBadge.textContent = visibleCount;
+        }
+
+        const gridBadge = document.getElementById('emeGridFilterBadge');
+        if (gridBadge) {
+            if (activeGridFilter) {
+                gridBadge.innerHTML = 'Grid: ' + escapeHtml(activeGridFilter) + ' &times;';
+                gridBadge.classList.remove('d-none');
+                gridBadge.classList.add('d-inline-flex');
+            } else {
+                gridBadge.classList.add('d-none');
+                gridBadge.classList.remove('d-inline-flex');
+            }
+        }
+
+        // Update selected style on map
+        Object.keys(emeGridLayers).forEach(function (g) {
+            const entry = emeGridLayers[g];
+            if (activeGridFilter && g === activeGridFilter) {
+                entry.rect.setStyle(entry.selectedStyle);
+                entry.rect.bringToFront();
+            } else {
+                entry.rect.setStyle(entry.baseStyle);
+            }
+        });
+    }
+
+    function initEmeGridMap() {
+        if (emeMap) {
+            emeMap.remove();
+            emeMap = null;
+        }
+        emeGridLayers = {};
+        emeAllBounds = [];
+        activeGridFilter = '';
+
+        const mapEl = document.getElementById('emeGridMap');
+        const dataEl = document.getElementById('emeGridMapData');
+        if (!mapEl || !dataEl || typeof L === 'undefined') {
+            return;
+        }
+
+        let grids = [];
+        try {
+            grids = JSON.parse(dataEl.textContent || '[]');
+        } catch (e) {
+            grids = [];
+        }
+
+        emeMap = L.map(mapEl, {
+            center: [20, 0],
+            zoom: 2,
+            minZoom: 2,
+            maxZoom: 12,
+            worldCopyJump: true,
+            fullscreenControl: true,
+            fullscreenControlOptions: { position: 'topleft' }
+        });
+
+        L.tileLayer(tileUrl, {
+            maxZoom: 12,
+            attribution: tileAttrib
+        }).addTo(emeMap);
+
+        grids.forEach(function (item) {
+            const b = maidenheadBounds(item.grid);
+            if (!b) return;
+            emeAllBounds.push(b[0], b[1]);
+
+            const baseStyle = { color: '#0b5ed7', weight: 1.2, fillColor: '#3b82f6', fillOpacity: 0.45 };
+            const hoverStyle = { color: '#084298', weight: 2.2, fillColor: '#60a5fa', fillOpacity: 0.72 };
+            const selectedStyle = { color: '#157347', weight: 2.5, fillColor: '#198754', fillOpacity: 0.65 };
+
+            const callPreview = (item.callsigns || []).slice(0, 6).map(escapeHtml).join(', ');
+            const extra = (item.callsigns && item.callsigns.length > 6) ? ' +' + (item.callsigns.length - 6) + ' more' : '';
+            const label = item.count === 1 ? '1 initial' : item.count + ' initials';
+
+            const rect = L.rectangle(b, baseStyle).addTo(emeMap);
+            rect.bindTooltip(
+                '<strong>' + escapeHtml(item.grid) + '</strong> &middot; ' + label +
+                '<br><span style="font-size:0.85em;">' + callPreview + extra + '</span>',
+                { sticky: true, direction: 'top' }
+            );
+
+            rect.on('mouseover', function () {
+                if (activeGridFilter !== item.grid) {
+                    rect.setStyle(hoverStyle);
+                    rect.bringToFront();
+                }
+            });
+            rect.on('mouseout', function () {
+                if (activeGridFilter !== item.grid) {
+                    rect.setStyle(baseStyle);
+                }
+            });
+            rect.on('click', function () {
+                activeGridFilter = (activeGridFilter === item.grid) ? '' : item.grid;
+                applyTableFilters();
+            });
+
+            emeGridLayers[item.grid] = {
+                rect: rect,
+                bounds: b,
+                baseStyle: baseStyle,
+                hoverStyle: hoverStyle,
+                selectedStyle: selectedStyle
+            };
+        });
+
+        if (emeAllBounds.length > 0) {
+            emeMap.fitBounds(emeAllBounds, { padding: [20, 20], maxZoom: 6 });
+        }
+    }
 
     function openEmeAliasesModal(prefillCallsign) {
         const modalEl = document.getElementById('emeAliasesModal');
@@ -121,6 +268,34 @@
             return;
         }
 
+        if (event.target.closest('#emeFitMapBtn')) {
+            if (emeMap) {
+                if (emeAllBounds.length > 0) {
+                    emeMap.fitBounds(emeAllBounds, { padding: [20, 20], maxZoom: 6 });
+                } else {
+                    emeMap.setView([20, 0], 2);
+                }
+            }
+            return;
+        }
+
+        if (event.target.closest('#emeGridFilterBadge')) {
+            activeGridFilter = '';
+            applyTableFilters();
+            return;
+        }
+
+        const panLink = event.target.closest('.eme-grid-pan');
+        if (panLink) {
+            event.preventDefault();
+            const g4 = panLink.getAttribute('data-grid4');
+            if (emeMap && g4 && emeGridLayers[g4]) {
+                emeMap.fitBounds(emeGridLayers[g4].bounds, { padding: [40, 40], maxZoom: 7 });
+                emeGridLayers[g4].rect.openTooltip();
+            }
+            return;
+        }
+
         const openBtn = event.target.closest('#openEmeAliasesBtn');
         if (openBtn) {
             openEmeAliasesModal('');
@@ -133,8 +308,38 @@
         }
     });
 
+    document.addEventListener('input', function (event) {
+        if (event.target && event.target.id === 'emeTableSearch') {
+            applyTableFilters();
+        }
+    });
+
+    document.addEventListener('mouseover', function (event) {
+        const row = event.target.closest('#emeInitialsTable tbody tr.eme-initial-row');
+        if (!row) return;
+        const g4 = row.getAttribute('data-grid4');
+        if (g4 && emeGridLayers[g4] && activeGridFilter !== g4) {
+            emeGridLayers[g4].rect.setStyle(emeGridLayers[g4].hoverStyle);
+            emeGridLayers[g4].rect.bringToFront();
+        }
+    });
+
+    document.addEventListener('mouseout', function (event) {
+        const row = event.target.closest('#emeInitialsTable tbody tr.eme-initial-row');
+        if (!row) return;
+        const g4 = row.getAttribute('data-grid4');
+        if (g4 && emeGridLayers[g4] && activeGridFilter !== g4) {
+            emeGridLayers[g4].rect.setStyle(emeGridLayers[g4].baseStyle);
+        }
+    });
+
     document.addEventListener('htmx:afterSwap', function (event) {
-        if (event.detail && event.detail.target && event.detail.target.id === 'emeAliasesModalBody') {
+        if (!event.detail || !event.detail.target) {
+            return;
+        }
+        if (event.detail.target.id === 'emeResults') {
+            initEmeGridMap();
+        } else if (event.detail.target.id === 'emeAliasesModalBody') {
             const aliasInput = document.getElementById('emeAliasInput');
             const canonicalInput = document.getElementById('emeCanonicalInput');
             if (aliasInput && aliasInput.value.trim() !== '' && canonicalInput) {

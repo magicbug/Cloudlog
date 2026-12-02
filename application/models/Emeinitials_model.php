@@ -136,6 +136,92 @@ class Emeinitials_model extends CI_Model
         return $this->db->affected_rows() > 0;
     }
 
+    public function get_eme_worked_bands() {
+        $CI =& get_instance();
+        $CI->load->model('logbooks_model');
+        $CI->load->model('bands');
+        $logbooks_locations_array = $CI->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
+
+        if (!$logbooks_locations_array) {
+            return [];
+        }
+
+        $escaped_locations = [];
+        foreach ($logbooks_locations_array as $location) {
+            $escaped_locations[] = $this->db->escape($location);
+        }
+        $location_list = implode(', ', $escaped_locations);
+
+        $this->db->distinct();
+        $this->db->select('LOWER(TRIM(COL_BAND)) as col_band', false);
+        $this->db->from($this->config->item('table_name'));
+        $this->db->where('station_id in (' . $location_list . ')', null, false);
+        $this->db->where('col_prop_mode', 'EME');
+        $this->db->where('COL_BAND IS NOT NULL', null, false);
+        $this->db->where("TRIM(COL_BAND) != ''", null, false);
+
+        $worked_slots = [];
+        foreach ($this->db->get()->result() as $row) {
+            if (!empty($row->col_band)) {
+                $worked_slots[] = $row->col_band;
+            }
+        }
+
+        if (empty($worked_slots)) {
+            return [];
+        }
+
+        // Order worked EME bands according to user's configured band order
+        $bandslots = $CI->bands->get_user_bands('None');
+        $ordered = [];
+        foreach ($bandslots as $slot) {
+            if (in_array(strtolower($slot), $worked_slots, true)) {
+                $ordered[] = $slot;
+            }
+        }
+
+        // Include any EME band not present in user's bandslots list
+        foreach ($worked_slots as $slot) {
+            if (!in_array($slot, array_map('strtolower', $ordered), true)) {
+                $ordered[] = $slot;
+            }
+        }
+
+        return $ordered;
+    }
+
+    public function get_eme_worked_modes() {
+        $CI =& get_instance();
+        $CI->load->model('logbooks_model');
+        $logbooks_locations_array = $CI->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
+
+        if (!$logbooks_locations_array) {
+            return [];
+        }
+
+        $escaped_locations = [];
+        foreach ($logbooks_locations_array as $location) {
+            $escaped_locations[] = $this->db->escape($location);
+        }
+        $location_list = implode(', ', $escaped_locations);
+
+        $this->db->distinct();
+        $this->db->select("COALESCE(NULLIF(TRIM(COL_SUBMODE), ''), TRIM(COL_MODE)) as eme_mode", false);
+        $this->db->from($this->config->item('table_name'));
+        $this->db->where('station_id in (' . $location_list . ')', null, false);
+        $this->db->where('col_prop_mode', 'EME');
+        $this->db->order_by('eme_mode', 'ASC');
+
+        $modes = [];
+        foreach ($this->db->get()->result() as $row) {
+            if (!empty($row->eme_mode)) {
+                $modes[] = $row->eme_mode;
+            }
+        }
+
+        return $modes;
+    }
+
     public function get_eme_callsigns() {
         $CI =& get_instance();
         $CI->load->model('logbooks_model');
@@ -214,7 +300,7 @@ class Emeinitials_model extends CI_Model
         }
 
         // Use CodeIgniter's Query Builder for safe parameterized queries
-        $this->db->select('COL_CALL as callsign, date(COL_TIME_ON) as date, upper(COL_GRIDSQUARE) as gridsquare, COL_STATE as state');
+        $this->db->select('COL_PRIMARY_KEY as qso_id, COL_CALL as callsign, date(COL_TIME_ON) as date, upper(COL_GRIDSQUARE) as gridsquare, COL_STATE as state');
         $this->db->from($this->config->item('table_name') . ' thcv');
         $this->db->where('station_id in (' . $location_list . ')', null, false);
         $this->db->where('col_prop_mode', 'EME');
@@ -257,6 +343,7 @@ class Emeinitials_model extends CI_Model
             // Is this a new callsign? If so, add it to the initials array
             if (empty($calls_array)) {
                 $new_init = new stdClass();
+                $new_init->qso_id     = isset($init->qso_id) ? (int) $init->qso_id : 0;
                 $new_init->callsign   = $canonical_call;
                 $new_init->date       = $init->date;
                 $new_init->gridsquare = $init->gridsquare;
@@ -272,6 +359,7 @@ class Emeinitials_model extends CI_Model
                 // Dissimilar locations, we can add this initial to our list, it's new
                 if (empty($dup_init)) {
                     $new_init = new stdClass();
+                    $new_init->qso_id     = isset($init->qso_id) ? (int) $init->qso_id : 0;
                     $new_init->callsign   = $canonical_call;
                     $new_init->date       = $init->date;
                     $new_init->gridsquare = $init->gridsquare;
