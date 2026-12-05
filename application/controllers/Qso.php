@@ -142,9 +142,11 @@ class QSO extends CI_Controller {
 			// ];
 
 			setcookie("radio", $qso_data['radio'], time()+3600*24*99);
-			setcookie("station_profile_id", $qso_data['station_profile_id'], time()+3600*24*99);
 
 			$this->session->set_userdata($qso_data);
+
+			$this->load->model('stations');
+			$this->stations->remember_qso_station($qso_data['station_profile_id']);
 
 			// If SAT name is set make it session set to sat
 			if($this->input->post('sat_name')) {
@@ -242,9 +244,11 @@ class QSO extends CI_Controller {
         }
 
         setcookie("radio", $qso_data['radio'], time() + 3600 * 24 * 99);
-        setcookie("station_profile_id", $qso_data['station_profile_id'], time() + 3600 * 24 * 99);
 
         $this->session->set_userdata($qso_data);
+
+        $this->load->model('stations');
+        $this->stations->remember_qso_station($qso_data['station_profile_id']);
 
         if ($this->input->post('sat_name')) {
             $this->session->set_userdata('prop_mode', 'SAT');
