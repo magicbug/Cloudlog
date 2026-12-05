@@ -280,6 +280,13 @@ class Stations extends CI_Model {
 		$this->db->where('user_id', $this->session->userdata('user_id'));
 		$this->db->where('station_id', $clean_new);
 		$this->db->update('station_profile', $newdefault);
+
+		// QSO entry keeps its own copy of the station id in the session and a
+		// long-lived cookie. Update both here so the form follows Set Active.
+		// $_COOKIE is updated too: update_session() reads it in this same request.
+		$this->session->set_userdata('station_profile_id', $clean_new);
+		$_COOKIE['station_profile_id'] = $clean_new;
+		setcookie('station_profile_id', $clean_new, time() + 3600 * 24 * 99);
 	}
 
 	public function find_active() {
