@@ -353,20 +353,47 @@ class Update extends CI_Controller {
 
         $file = 'https://lotw.arrl.org/lotw-user-activity.csv';
 
-        // First, try to download and validate the file
-        $context = stream_context_create([
-            'http' => [
-                'timeout' => 60, // 60 second timeout
-                'user_agent' => 'Cloudlog LoTW User Updater'
-            ]
-        ]);
+        // Date of the LoTW file we last imported completely. Ask LoTW for the file only if it
+        // has changed since then, and only while the table still holds that import.
+        $last_modified = (int)($this->optionslib->get_option('lotw_users_last_modified') ?? 0);
+        if ($last_modified > 0 && $this->db->limit(1)->get('lotw_users')->num_rows() == 0) {
+            $last_modified = 0;
+        }
 
-        $handle = fopen($file, "r", false, $context);
+        // Download the file once, into a temporary stream. An empty CURLOPT_ENCODING accepts a
+        // compressed transfer, which curl decompresses.
+        $handle = fopen('php://temp', 'w+');
         if ($handle === FALSE) {
-            echo "FAILED: Could not connect to LoTW server";
-            log_message('error', 'Failed to connect to LoTW user activity CSV');
+            echo "FAILED: Could not create a temporary file for the LoTW users list";
             return;
         }
+        $ch = curl_init($file);
+        curl_setopt($ch, CURLOPT_FILE, $handle);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+        curl_setopt($ch, CURLOPT_USERAGENT, 'Cloudlog LoTW User Updater');
+        curl_setopt($ch, CURLOPT_ENCODING, '');
+        curl_setopt($ch, CURLOPT_FILETIME, true);
+        if ($last_modified > 0) {
+            curl_setopt($ch, CURLOPT_TIMECONDITION, CURL_TIMECOND_IFMODSINCE);
+            curl_setopt($ch, CURLOPT_TIMEVALUE, $last_modified);
+        }
+        $ok = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $file_time = curl_getinfo($ch, CURLINFO_FILETIME);
+
+        // 304, or a 200 that curl recognized as not newer: the table is already current
+        if ($ok !== FALSE && ($http_code == 304 || curl_getinfo($ch, CURLINFO_CONDITION_UNMET))) {
+            fclose($handle);
+            echo "LoTW users file unchanged since " . gmdate('Y-m-d H:i', $last_modified) . " UTC; update skipped.";
+            return;
+        }
+        if ($ok === FALSE || $http_code != 200) {
+            fclose($handle);
+            echo "FAILED: Could not connect to LoTW server";
+            log_message('error', 'Failed to download LoTW user activity CSV (HTTP ' . $http_code . ')');
+            return;
+        }
+        rewind($handle);
 
         // Read and validate the first few lines to ensure we have valid data
         $line_count = 0;
@@ -386,13 +413,11 @@ class Update extends CI_Controller {
             return;
         }
 
-        // Reset file pointer to beginning
-        fclose($handle);
-        $handle = fopen($file, "r", false, $context);
-        if ($handle === FALSE) {
-            echo "FAILED: Could not reopen LoTW file";
-            return;
-        }
+        // Back to the start of the downloaded copy (no second request to LoTW)
+        rewind($handle);
+
+        // Forget the stored file date until this import has completed
+        $this->optionslib->update('lotw_users_last_modified', '0', 'no');
 
         // Only truncate table AFTER we've validated the remote file
         $this->db->query("TRUNCATE TABLE lotw_users"); 
@@ -462,6 +487,11 @@ class Update extends CI_Controller {
             echo "WARNING: Only imported " . $i . " records - this seems unusually low";
             log_message('warning', 'LoTW import record count unusually low: ' . $i);
         } 
+
+        // Import complete: remember the file's date for the next conditional request
+        if ($file_time > 0) {
+            $this->optionslib->update('lotw_users_last_modified', (string)$file_time, 'no');
+        }
 
         $mtime = microtime(); 
         $mtime = explode(" ",$mtime); 
