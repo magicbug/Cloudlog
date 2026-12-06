@@ -4439,6 +4439,81 @@ class Logbook_model extends CI_Model
   }
 
   /*
+   * LoTW upload mode (same rules as Lotw::mode_map) for confirmation matching.
+   */
+  private function lotw_export_mode($mode, $submode)
+  {
+    if (!isset($this->lotw_mode_map_controller)) {
+      require_once APPPATH . 'controllers/Lotw.php';
+      $this->lotw_mode_map_controller = new Lotw();
+    }
+    $mode = $mode === null ? '' : strtoupper((string)$mode);
+    $submode = $submode === null ? '' : strtoupper((string)$submode);
+    return strtoupper($this->lotw_mode_map_controller->mode_map($mode, $submode));
+  }
+
+  /*
+   * Modes to try when looking up a logged QSO for a LoTW confirmation mode.
+   */
+  private function lotw_confirmation_lookup_modes($confirmation_mode)
+  {
+    $confirmation_mode = strtoupper(trim((string)$confirmation_mode));
+    $modes = array($confirmation_mode);
+    if ($confirmation_mode === 'MFSK') {
+      $modes[] = 'FT4';
+    } elseif ($confirmation_mode === 'FT4') {
+      $modes[] = 'MFSK';
+    }
+    return array_values(array_unique($modes));
+  }
+
+  private function lotw_logged_mode_keys($col_mode, $col_submode)
+  {
+    $col_mode = strtoupper(trim((string)$col_mode));
+    $col_submode = strtoupper(trim((string)$col_submode));
+    $modes = array($col_mode);
+    $export = $this->lotw_export_mode($col_mode, $col_submode);
+    if ($export !== '' && $export !== $col_mode) {
+      $modes[] = $export;
+    }
+    if ($col_mode === 'MFSK' && $col_submode === 'FT4') {
+      $modes[] = 'FT4';
+    } elseif ($col_mode === 'FT4') {
+      $modes[] = 'MFSK';
+    }
+    return array_values(array_unique($modes));
+  }
+
+  private function lotw_sort_confirmation_candidates(array $candidates, $confirm_time)
+  {
+    usort($candidates, function ($a, $b) use ($confirm_time) {
+      $diff_a = abs((int)$a['time'] - (int)$confirm_time);
+      $diff_b = abs((int)$b['time'] - (int)$confirm_time);
+      if ($diff_a !== $diff_b) {
+        return $diff_a <=> $diff_b;
+      }
+      return $a['COL_PRIMARY_KEY'] <=> $b['COL_PRIMARY_KEY'];
+    });
+    return $candidates;
+  }
+
+  /*
+   * Apply LoTW grid only when the log has none, or LoTW refines a shorter prefix.
+   */
+  private function lotw_should_apply_gridsquare($logged, $incoming)
+  {
+    $logged = strtoupper(trim((string)$logged));
+    $incoming = strtoupper(trim((string)$incoming));
+    if ($incoming === '') {
+      return false;
+    }
+    if ($logged === '') {
+      return true;
+    }
+    return strlen($incoming) > strlen($logged) && strpos($incoming, $logged) === 0;
+  }
+
+  /*
    * Match a LoTW confirmation download to logged QSOs in a few queries.
    * Returns record index => COL_PRIMARY_KEY for confirmations that found a QSO.
    * County-line contacts stay apart: a confirmation is applied to the QSO with
@@ -4489,6 +4564,7 @@ class Logbook_model extends CI_Model
     }
 
     $buckets = array();
+    $data_buckets = array();
     $table = $this->config->item('table_name');
     $call_list = array_keys($calls);
     if ($verbose && function_exists('is_cli') && is_cli()) {
@@ -4496,7 +4572,7 @@ class Logbook_model extends CI_Model
     }
     $loaded_calls = 0;
     foreach (array_chunk($call_list, 400) as $chunk) {
-      $this->db->select('COL_PRIMARY_KEY, COL_TIME_ON, COL_CALL, COL_BAND, COL_MODE, COL_STATION_CALLSIGN, COL_CNTY');
+      $this->db->select('COL_PRIMARY_KEY, COL_TIME_ON, COL_CALL, COL_BAND, COL_MODE, COL_SUBMODE, COL_STATION_CALLSIGN, COL_CNTY');
       $this->db->where_in('COL_CALL', $chunk);
       $query = $this->db->get($table);
       $loaded_calls += count($chunk);
@@ -4504,21 +4580,26 @@ class Logbook_model extends CI_Model
         echo '  checked ' . $loaded_calls . ' of ' . count($call_list) . " calls\n";
       }
       foreach ($query->result() as $row) {
-        $key = strtoupper((string)$row->COL_CALL) . '|' . strtolower((string)$row->COL_BAND) . '|' . strtoupper((string)$row->COL_MODE) . '|' . strtoupper((string)$row->COL_STATION_CALLSIGN);
-        $buckets[$key][] = array(
+        $call = strtoupper((string)$row->COL_CALL);
+        $band = strtolower((string)$row->COL_BAND);
+        $station = strtoupper((string)$row->COL_STATION_CALLSIGN);
+        $col_mode = strtoupper(trim((string)$row->COL_MODE));
+        $col_submode = strtoupper(trim((string)($row->COL_SUBMODE ?? '')));
+        $qso = array(
           'COL_PRIMARY_KEY' => (int)$row->COL_PRIMARY_KEY,
           'COL_CNTY' => $row->COL_CNTY,
           'time' => strtotime((string)$row->COL_TIME_ON),
         );
+        foreach ($this->lotw_logged_mode_keys($col_mode, $col_submode) as $mode_key) {
+          $key = $call . '|' . $band . '|' . $mode_key . '|' . $station;
+          $buckets[$key][] = $qso;
+        }
+        if ($this->lotw_export_mode($col_mode, $col_submode) === 'DATA') {
+          $data_key = $call . '|' . $band . '|' . $station;
+          $data_buckets[$data_key][] = $qso;
+        }
       }
     }
-
-    foreach ($buckets as &$list) {
-      usort($list, function ($a, $b) {
-        return $a['COL_PRIMARY_KEY'] <=> $b['COL_PRIMARY_KEY'];
-      });
-    }
-    unset($list);
 
     if ($verbose && function_exists('is_cli') && is_cli()) {
       echo 'Loaded logged QSOs for ' . count($call_list) . " calls\n";
@@ -4533,19 +4614,33 @@ class Logbook_model extends CI_Model
       if ($verbose && function_exists('is_cli') && is_cli() && $seen % 5000 === 0) {
         echo '  matched ' . $seen . ' of ' . $total . " confirmations\n";
       }
-      $key = $record['call'] . '|' . $record['band'] . '|' . $record['mode'] . '|' . $record['station'];
       $candidates = array();
-      if (isset($buckets[$key])) {
-        foreach ($buckets[$key] as $qso) {
-          if (isset($claimed[$qso['COL_PRIMARY_KEY']])) {
+      $candidate_ids = array();
+      $data_key = $record['call'] . '|' . $record['band'] . '|' . $record['station'];
+      $lists = array();
+      if ($record['mode'] === 'DATA' && isset($data_buckets[$data_key])) {
+        $lists[] = $data_buckets[$data_key];
+      } else {
+        foreach ($this->lotw_confirmation_lookup_modes($record['mode']) as $mode_key) {
+          $key = $record['call'] . '|' . $record['band'] . '|' . $mode_key . '|' . $record['station'];
+          if (isset($buckets[$key])) {
+            $lists[] = $buckets[$key];
+          }
+        }
+      }
+      foreach ($lists as $list) {
+        foreach ($list as $qso) {
+          if (isset($claimed[$qso['COL_PRIMARY_KEY']]) || isset($candidate_ids[$qso['COL_PRIMARY_KEY']])) {
             continue;
           }
           if ($qso['time'] === false || !Logged_county::within_minutes($qso['time'], $record['time'])) {
             continue;
           }
+          $candidate_ids[$qso['COL_PRIMARY_KEY']] = true;
           $candidates[] = $qso;
         }
       }
+      $candidates = $this->lotw_sort_confirmation_candidates($candidates, $record['time']);
       $primary_key = Logged_county::pick_match($candidates, $record['cnty']);
       if ($primary_key !== null) {
         $claimed[$primary_key] = true;
@@ -4774,6 +4869,7 @@ class Logbook_model extends CI_Model
                    COL_LOTW_QSL_RCVD,
                    COL_CNTY,
                    COL_STATE,
+                   COL_GRIDSQUARE,
                    station_profile.station_gridsquare,
                    station_profile.station_id
             FROM {$table_name}
@@ -4872,6 +4968,7 @@ class Logbook_model extends CI_Model
         $gridsquare_updates[] = array(
           'COL_PRIMARY_KEY' => $qso->COL_PRIMARY_KEY,
           'station_gridsquare' => $qso->station_gridsquare,
+          'logged_gridsquare' => $qso->COL_GRIDSQUARE ?? '',
           'qsl_gridsquare' => $record['qsl_gridsquare'] ?? '',
           'qsl_vucc_grids' => $record['qsl_vucc_grids'] ?? ''
         );
@@ -4898,6 +4995,9 @@ class Logbook_model extends CI_Model
         $data = array('COL_PRIMARY_KEY' => $grid_update['COL_PRIMARY_KEY']);
         
         if (!empty($grid_update['qsl_gridsquare'])) {
+          if (!$this->lotw_should_apply_gridsquare($grid_update['logged_gridsquare'] ?? '', $grid_update['qsl_gridsquare'])) {
+            continue;
+          }
           $data['COL_GRIDSQUARE'] = $grid_update['qsl_gridsquare'];
           $data['COL_DISTANCE'] = $this->qra->distance(
             $grid_update['station_gridsquare'], 
