@@ -40,6 +40,7 @@ $cert2 = str_replace("-----END CERTIFICATE-----", "", $cert1);
 <EOR>
 
 <?php foreach ($qsos->result() as $qso) { ?>
+<?php $freq_in_mhz = null; $freq_in_mhz_rx = null; ?>
 <Rec_Type:8>tCONTACT
 <STATION_UID:1>1
 <CALL:<?php echo strlen($qso->COL_CALL); ?>><?php echo $qso->COL_CALL; ?>
@@ -129,7 +130,7 @@ if($qso->COL_CALL) {
 	$sign_string .= strtoupper($qso->COL_CALL);
 }
 
-if($freq_in_mhz) {
+if($qso->COL_FREQ != "" && $qso->COL_FREQ != "0") {
 	$sign_string .= strtoupper($freq_in_mhz);
 }
 
