@@ -162,9 +162,9 @@ class Stations extends CI_Model {
 
 		$data = array(
 			'station_profile_name' => xss_clean($this->input->post('station_profile_name', true)),
-			'station_gridsquare' => xss_clean($this->input->post('gridsquare', true)),
+			'station_gridsquare' => xss_clean(strtoupper($this->input->post('gridsquare', true))),
 			'station_city' => xss_clean($this->input->post('city', true)),
-			'station_iota' => xss_clean($this->input->post('iota', true)),
+			'station_iota' => xss_clean(strtoupper($this->input->post('iota', true))),
 			'station_sota' => xss_clean($this->input->post('sota', true)),
 			'station_wwff' => xss_clean($this->input->post('wwff', true)),
 			'station_pota' => $this->normalize_pota_refs($this->input->post('pota', true)),

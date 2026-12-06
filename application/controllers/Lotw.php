@@ -1,6 +1,9 @@
 <?php if ( ! defined('BASEPATH')) exit('No direct script access allowed');
 
 class Lotw extends CI_Controller {
+
+	const LOTW_UPLOAD_BATCH_SIZE = 500;
+
  /*
 	|--------------------------------------------------------------------------
 	| Controller: Lotw
@@ -116,7 +119,7 @@ class Lotw extends CI_Controller {
 		}
 
 		$config['upload_path']          = './uploads/lotw/certs';
-    	$config['allowed_types']        = 'p12';
+    	$config['allowed_types']        = 'p12|tq8|tq5|adi';
 
 		$this->load->library('upload', $config);
 
@@ -147,8 +150,24 @@ class Lotw extends CI_Controller {
 
         	//Upload of P12 successful
         	$data = array('upload_data' => $this->upload->data());
+        	$uploaded_cert_path = $data['upload_data']['full_path'];
+        	$uploaded_client_name = isset($data['upload_data']['client_name'])
+        		? $data['upload_data']['client_name']
+        		: $data['upload_data']['file_name'];
+        	$cert_import_error = '';
 
-        	$info = $this->decrypt_key($data['upload_data']['full_path']);
+        	$wrong_file_message = $this->validate_lotw_cert_upload_file($uploaded_cert_path, $uploaded_client_name);
+        	if ($wrong_file_message !== false) {
+        		$this->abort_lotw_cert_upload($uploaded_cert_path, $wrong_file_message, $is_htmx);
+        		return;
+        	}
+
+        	$info = $this->decrypt_key($uploaded_cert_path, '', $cert_import_error);
+
+        	if ($info === false) {
+        		$this->abort_lotw_cert_upload($uploaded_cert_path, $cert_import_error, $is_htmx);
+        		return;
+        	}
 
 			// Check to see if certificate is already in the system
 			$new_certificate = $this->LotwCert->find_cert($info['issued_callsign'], $info['dxcc-id'], $this->session->userdata('user_id'));
@@ -171,7 +190,7 @@ class Lotw extends CI_Controller {
         	}
 
         	// p12 certificate processed time to delete the file
-        	unlink($data['upload_data']['full_path']);
+        	$this->remove_uploaded_lotw_cert_file($uploaded_cert_path);
 
 			// If HTMX request, return just the success message
 			if($is_htmx) {
@@ -263,9 +282,9 @@ class Lotw extends CI_Controller {
 		if ($station_profiles->num_rows() >= 1) {
 
 			foreach ($station_profiles->result() as $station_profile) {
-				
-				// Array of QSO IDs being Uploaded for this station profile
-				$qso_id_array = array();
+
+				$had_pending_qsos = false;
+				$upload_batch = 0;
 
 				// Get Certificate Data
 				$this->load->model('LotwCert');
@@ -289,117 +308,144 @@ class Lotw extends CI_Controller {
 					continue;
 				}
 
-				// Get QSOs
-
 				$this->load->model('Logbook_model');
 
-				$data['qsos'] = $this->Logbook_model->get_lotw_qsos_to_upload($data['station_profile']->station_id, $data['lotw_cert_info']->qso_start_date, $data['lotw_cert_info']->qso_end_date);
+				while (true) {
+					$data['lotw_written_qso_ids'] = array();
+					$data['qsos'] = $this->Logbook_model->get_lotw_qsos_to_upload(
+						$data['station_profile']->station_id,
+						$data['lotw_cert_info']->qso_start_date,
+						$data['lotw_cert_info']->qso_end_date,
+						self::LOTW_UPLOAD_BATCH_SIZE
+					);
 
-				// Nothing to upload
-				if(empty($data['qsos']->result())){
+					if (empty($data['qsos']->result())) {
+						break;
+					}
+
+					$had_pending_qsos = true;
+					$upload_batch++;
+
+					// Build File to save
+					$adif_to_save = $this->load->view('lotw_views/adif_views/adif_export', $data, TRUE);
+					$qso_id_array = $data['lotw_written_qso_ids'];
+
+					if (empty($qso_id_array)) {
+						log_message('error', 'LoTW: no signable QSOs in upload batch for station '.$station_profile->station_id.'; stopping uploads for this station this run');
+						break;
+					}
+
+					// create folder to store upload file
+					if (!file_exists('./uploads/lotw')) {
+						mkdir('./uploads/lotw', 0775, true);
+					}
+
+					// Build Filename
+					$filename_for_saving = './uploads/lotw/'.preg_replace('/[^a-z0-9]+/', '-', strtolower($data['lotw_cert_info']->callsign))."-".date("Y-m-d-H-i-s")."-batch-".$upload_batch."-cloudlog.tq8";
+
+					$gzdata = gzencode($adif_to_save, 9);
+					$fp = fopen($filename_for_saving, "w");
+					fwrite($fp, $gzdata);
+					fclose($fp);
+
+					//The URL that accepts the file upload.
+					$url = 'https://lotw.arrl.org/lotw/upload';
+
+					//The name of the field for the uploaded file.
+					$uploadFieldName = 'upfile';
+
+					//The full path to the file that you want to upload
+					$filePath = realpath($filename_for_saving);
+
+					//Initiate cURL
+					$ch = curl_init();
+
+					//Set the URL
+					curl_setopt($ch, CURLOPT_URL, $url);
+
+					//Set the HTTP request to POST
+					curl_setopt($ch, CURLOPT_POST, true);
+
+					//Tell cURL to return the output as a string.
+					curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+					curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
+					curl_setopt($ch, CURLOPT_TIMEOUT, 300);
+
+					//Use the recommended way, creating a CURLFile object.
+					$uploadfile = curl_file_create($filePath);
+					$uploadfile->setPostFilename(basename($filePath));
+
+					//Setup our POST fields
+					$postFields = array(
+						$uploadFieldName => $uploadfile
+					);
+
+					curl_setopt($ch, CURLOPT_POSTFIELDS, $postFields);
+
+					//Execute the request
+					$result = curl_exec($ch);
+
+					if (curl_errno($ch)) {
+						$curl_error = curl_error($ch);
+						log_message('error', 'LoTW upload cURL error for '.$station_profile->station_callsign.': '.$curl_error);
+						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
+						curl_close($ch);
+						if (is_file($filename_for_saving)) {
+							unlink($filename_for_saving);
+						}
+						break;
+					}
+
+					curl_close($ch);
+
+					$pos = strpos($result, "<!-- .UPL. accepted -->");
+
+					if ($pos === false) {
+						// Upload of TQ8 Failed for unknown reason
+						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
+					} else {
+						// Upload of TQ8 was successfull
+
+						echo "Upload Successful - ".$filename_for_saving."<br>";
+
+						// Use transaction for data consistency
+						$this->db->trans_begin();
+
+						try {
+							$this->LotwCert->last_upload($data['lotw_cert_info']->lotw_cert_id);
+
+							// Mark QSOs as Sent (batch update for performance)
+							if (!empty($qso_id_array)) {
+								$affected_rows = $this->Logbook_model->mark_lotw_sent_batch($qso_id_array);
+								if ($this->user_model->authorize(2)) {
+									echo "Marked ".$affected_rows." QSOs as sent to LoTW<br>";
+								}
+							}
+
+							$this->db->trans_commit();
+						} catch (Exception $e) {
+							$this->db->trans_rollback();
+							echo "Database update failed for ".$station_profile->station_callsign.": ".$e->getMessage()."<br>";
+							break;
+						}
+					}
+
+					// Delete TQ8 File - This is done regardless of whether upload was succcessful
+					if (is_file($filename_for_saving)) {
+						unlink($filename_for_saving);
+					}
+
+					if ($pos === false) {
+						break;
+					}
+				}
+
+				if (!$had_pending_qsos) {
 					if ($this->user_model->authorize(2)) {	// Only be verbose if we have a session
 						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") No QSOs to Upload <br>";
 					}
-					continue;
 				}
-
-				foreach ($data['qsos']->result() as $temp_qso) {
-					array_push($qso_id_array, $temp_qso->COL_PRIMARY_KEY);
-				}
-
-				// Build File to save
-				$adif_to_save = $this->load->view('lotw_views/adif_views/adif_export', $data, TRUE);
-
-				// create folder to store upload file
-				if (!file_exists('./uploads/lotw')) {
-					mkdir('./uploads/lotw', 0775, true);
-				}
-
-				// Build Filename
-				$filename_for_saving = './uploads/lotw/'.preg_replace('/[^a-z0-9]+/', '-', strtolower($data['lotw_cert_info']->callsign))."-".date("Y-m-d-H-i-s")."-cloudlog.tq8";
-
-				$gzdata = gzencode($adif_to_save, 9);
-				$fp = fopen($filename_for_saving, "w");
-				fwrite($fp, $gzdata);
-				fclose($fp);
-
-				//The URL that accepts the file upload.
-				$url = 'https://lotw.arrl.org/lotw/upload';
-
-				//The name of the field for the uploaded file.
-				$uploadFieldName = 'upfile';
-
-				//The full path to the file that you want to upload
-				$filePath = realpath($filename_for_saving);
-
-				//Initiate cURL
-				$ch = curl_init();
-
-				//Set the URL
-				curl_setopt($ch, CURLOPT_URL, $url);
-
-				//Set the HTTP request to POST
-				curl_setopt($ch, CURLOPT_POST, true);
-
-				//Tell cURL to return the output as a string.
-				curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-
-				//Use the recommended way, creating a CURLFile object.
-				$uploadfile = curl_file_create($filePath);
-				$uploadfile->setPostFilename(basename($filePath));
-
-				//Setup our POST fields
-				$postFields = array(
-					$uploadFieldName => $uploadfile
-				);
-
-				curl_setopt($ch, CURLOPT_POSTFIELDS, $postFields);
-
-				//Execute the request
-				$result = curl_exec($ch);
-
-				//If an error occured, throw an exception
-				//with the error message.
-				if(curl_errno($ch)){
-					throw new Exception(curl_error($ch));
-
-					// Upload of TQ8 Failed for unknown reason
-					echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
-				}
-
-				$pos = strpos($result, "<!-- .UPL. accepted -->");
-
-				if ($pos === false) {
-					// Upload of TQ8 Failed for unknown reason
-					echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
-				} else {
-					// Upload of TQ8 was successfull
-
-					echo "Upload Successful - ".$filename_for_saving."<br>";
-
-					// Use transaction for data consistency
-					$this->db->trans_begin();
-
-					try {
-						$this->LotwCert->last_upload($data['lotw_cert_info']->lotw_cert_id);
-
-						// Mark QSOs as Sent (batch update for performance)
-						if (!empty($qso_id_array)) {
-							$affected_rows = $this->Logbook_model->mark_lotw_sent_batch($qso_id_array);
-							if ($this->user_model->authorize(2)) {
-								echo "Marked ".$affected_rows." QSOs as sent to LoTW<br>";
-							}
-						}
-
-						$this->db->trans_commit();
-					} catch (Exception $e) {
-						$this->db->trans_rollback();
-						echo "Database update failed for ".$station_profile->station_callsign.": ".$e->getMessage()."<br>";
-					}
-				}
-
-				// Delete TQ8 File - This is done regardless of whether upload was succcessful
-				unlink(realpath($filename_for_saving));
 			}
 		} else {
 			echo "No Station Profiles found to upload to LoTW";
@@ -471,6 +517,126 @@ class Lotw extends CI_Controller {
 
 	/*
 	|--------------------------------------------------------------------------
+	| Function: collect_openssl_errors
+	|--------------------------------------------------------------------------
+	|
+	| Drains the OpenSSL error queue and returns all messages in one string.
+	|
+	*/
+	private function collect_openssl_errors() {
+		$messages = array();
+		while ($message = openssl_error_string()) {
+			$messages[] = $message;
+		}
+		return implode('; ', $messages);
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: remove_uploaded_lotw_cert_file
+	|--------------------------------------------------------------------------
+	|
+	| Deletes a temporary LoTW .p12 upload from disk if it is still present.
+	|
+	*/
+	private function remove_uploaded_lotw_cert_file($path) {
+		if (is_string($path) && $path !== '' && is_file($path)) {
+			@unlink($path);
+		}
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: lotw_cert_upload_wrong_file_message
+	|--------------------------------------------------------------------------
+	|
+	| User-facing text when a log export is uploaded instead of a .p12 cert.
+	|
+	*/
+	private function lotw_cert_upload_wrong_file_message() {
+		return 'This page is for your LoTW callsign certificate (.p12) exported from TQSL (Callsign Certificates, then Save the Callsign Certificate File), not for a .tq8 log file, .tq5 export or ADIF log. Cloudlog signs and uploads your QSOs to LoTW itself once the certificate is added.';
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: file_begins_with_gzip
+	|--------------------------------------------------------------------------
+	*/
+	private function file_begins_with_gzip($path) {
+		$handle = @fopen($path, 'rb');
+		if ($handle === false) {
+			return false;
+		}
+		$bytes = fread($handle, 2);
+		fclose($handle);
+		return ($bytes === "\x1f\x8b");
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: file_looks_like_adif_log
+	|--------------------------------------------------------------------------
+	*/
+	private function file_looks_like_adif_log($path) {
+		$chunk = @file_get_contents($path, false, null, 0, 4096);
+		if ($chunk === false || $chunk === '') {
+			return false;
+		}
+		if (stripos($chunk, 'adif') !== false) {
+			return true;
+		}
+		return (bool) preg_match('/<eor>/i', $chunk);
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: validate_lotw_cert_upload_file
+	|--------------------------------------------------------------------------
+	|
+	| Returns FALSE if the upload may be imported as a .p12, or an error message.
+	|
+	*/
+	private function validate_lotw_cert_upload_file($path, $filename) {
+		$ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+		$log_export_extensions = array('tq8', 'tq5', 'adi', 'adif');
+
+		if (in_array($ext, $log_export_extensions, true)) {
+			return $this->lotw_cert_upload_wrong_file_message();
+		}
+
+		if ($this->file_begins_with_gzip($path)) {
+			return $this->lotw_cert_upload_wrong_file_message();
+		}
+
+		if ($this->file_looks_like_adif_log($path)) {
+			return $this->lotw_cert_upload_wrong_file_message();
+		}
+
+		return false;
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: abort_lotw_cert_upload
+	|--------------------------------------------------------------------------
+	|
+	| Deletes the uploaded file, stores a warning and stops the request.
+	|
+	*/
+	private function abort_lotw_cert_upload($path, $message, $is_htmx) {
+		$this->remove_uploaded_lotw_cert_file($path);
+		$this->session->set_flashdata('Warning', $message);
+
+		if ($is_htmx) {
+			echo '<div class="alert alert-warning" role="alert">' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '</div>';
+			return;
+		}
+
+		redirect('/lotw/');
+	}
+
+	/*
+	|--------------------------------------------------------------------------
 	| Function: decrypt_key
 	|--------------------------------------------------------------------------
 	|
@@ -478,19 +644,29 @@ class Lotw extends CI_Controller {
 	| the required fields for LoTW and the PEM Key
 	|
 	*/
-	public function decrypt_key($file, $password = "") {
+	public function decrypt_key($file, $password = "", &$user_error = null) {
 		$this->load->model('user_model');
-		if(!$this->user_model->authorize(2)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
+		if(!$this->user_model->authorize(2)) {
+			$this->remove_uploaded_lotw_cert_file($file);
+			$this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
+			redirect('dashboard');
+		}
 
 		$results = array();
 		$password = $password; // Only needed if 12 has a password set
 		$filename = file_get_contents('file://'.$file);
+		if ($filename === false) {
+			$user_error = 'Cloudlog could not read the uploaded certificate file from disk. Please try uploading it again.';
+			log_message('error', 'LoTW cert import: failed to read uploaded file at '.$file);
+			$this->session->set_flashdata('Warning', $user_error);
+			return false;
+		}
+
 		$worked = openssl_pkcs12_read($filename, $results, $password);
-
-		$data['general_cert'] = $results['cert'];
-
+		$data = array();
 
 		if($worked) {
+			$data['general_cert'] = $results['cert'];
 			// Reading p12 successful
 		    $new_password = "cloudlog"; // set default password
 			$result = null;
@@ -500,20 +676,26 @@ class Lotw extends CI_Controller {
 				// Store PEM Key in Array
 			    $data['pem_key'] = $result;
 			} else {
-				// Error Log Error Message
-			    log_message('error', openssl_error_string());
-
-			    // Set warning message redirect to LoTW main page
-			    $this->session->set_flashdata('Warning', openssl_error_string());
-				redirect('/lotw/');
+				$openssl_errors = $this->collect_openssl_errors();
+				$user_error = 'Cloudlog could not extract the private key from your LoTW certificate. The file may be damaged or use a format that OpenSSL on this server cannot handle.';
+				if ($openssl_errors !== '') {
+					log_message('error', 'LoTW cert import private key export failed: '.$openssl_errors);
+				} else {
+					log_message('error', 'LoTW cert import private key export failed with no OpenSSL error details');
+				}
+			    $this->session->set_flashdata('Warning', $user_error);
+				return false;
 			}
 		} else {
-			// Reading p12 failed log error message
-			log_message('error', openssl_error_string());
-
-			// Set warning message redirect to LoTW main page
-			$this->session->set_flashdata('Warning', openssl_error_string());
-			redirect('/lotw/');
+			$openssl_errors = $this->collect_openssl_errors();
+			$user_error = 'Cloudlog could not import your LoTW certificate (.p12). Make sure you selected the correct file from LoTW and that it is not password protected (Cloudlog expects an unprotected export). If the file is correct, it may be corrupt or incompatible with this server\'s OpenSSL version.';
+			if ($openssl_errors !== '') {
+				log_message('error', 'LoTW cert import PKCS12 read failed: '.$openssl_errors);
+			} else {
+				log_message('error', 'LoTW cert import PKCS12 read failed with no OpenSSL error details');
+			}
+			$this->session->set_flashdata('Warning', $user_error);
+			return false;
 		}
 
 		// Read Cert Data
@@ -1309,7 +1491,11 @@ class Lotw extends CI_Controller {
 		  return $signature_b64."\n";
 		}
 
+		if (defined('PHP_MAJOR_VERSION') && PHP_MAJOR_VERSION < 8) {
+		  openssl_free_key($pkeyid);
+		}
 
+		return false;
 	}
 
 	/*
@@ -1371,6 +1557,103 @@ class Lotw extends CI_Controller {
 			default:
 				return $ca_prov;
 		endswitch;
+	}
+
+	/*
+	|	Function: lotw_region_fields
+	|	Requires: station profile object, cert/station DXCC id
+	|	Returns: AU_STATE, FI_KUNTA, RU_OBLAST values for LoTW tSTATION / SIGNDATA (empty if omitted)
+	*/
+	function lotw_region_fields($station_profile, $dxcc) {
+		$this->config->load('lotw_region');
+
+		$fields = array(
+			'AU_STATE' => '',
+			'FI_KUNTA' => '',
+			'RU_OBLAST' => '',
+		);
+
+		$dxcc = (string) $dxcc;
+		$state = '';
+		if (isset($station_profile->state)) {
+			$state = trim((string) $station_profile->state);
+		}
+
+		if ($state === '') {
+			return $fields;
+		}
+
+		if ($dxcc === '150') {
+			$au_state = strtoupper($state);
+			$whitelist = $this->config->item('lotw_au_states');
+			if (is_array($whitelist) && in_array($au_state, $whitelist, true)) {
+				$fields['AU_STATE'] = $au_state;
+			}
+		}
+
+		if ($dxcc === '5') {
+			$kunta = ltrim($state, '0');
+			if ($kunta === '') {
+				$kunta = '0';
+			}
+			$whitelist = $this->config->item('lotw_fi_kunta_5');
+			if (is_array($whitelist) && in_array($kunta, $whitelist, true)) {
+				$fields['FI_KUNTA'] = $kunta;
+			}
+		}
+
+		if ($dxcc === '15' || $dxcc === '54') {
+			$code = strtoupper($state);
+			$map = $this->config->item($dxcc === '15' ? 'lotw_ru_oblast_map_15' : 'lotw_ru_oblast_map_54');
+			if (is_array($map) && isset($map[$code])) {
+				$code = $map[$code];
+			}
+			$whitelist = $this->config->item($dxcc === '15' ? 'lotw_ru_oblast_whitelist_15' : 'lotw_ru_oblast_whitelist_54');
+			if (is_array($whitelist) && in_array($code, $whitelist, true)) {
+				$fields['RU_OBLAST'] = $code;
+			}
+		}
+
+		return $fields;
+	}
+
+	/*
+	|	Function: lotw_cn_province_map
+	|	Requires: TQSL CN_PROVINCE code in $province (DXCC 318)
+	*/
+	function lotw_cn_province_map($province) {
+		static $valid = array(
+			'AH', 'BJ', 'CQ', 'FJ', 'GD', 'GS', 'GX', 'GZ', 'HA', 'HB', 'HE', 'HI', 'HL', 'HN',
+			'JL', 'JS', 'JX', 'LN', 'NM', 'NX', 'QH', 'SC', 'SD', 'SH', 'SN', 'SX', 'TJ', 'XJ',
+			'XZ', 'YN', 'ZJ',
+		);
+
+		$province = strtoupper(trim((string) $province));
+		if ($province === '' || !in_array($province, $valid, true)) {
+			return '';
+		}
+
+		return $province;
+	}
+
+	/*
+	|	Function: lotw_ja_prefecture_map
+	|	Requires: TQSL JA_PREFECTURE code in $prefecture (DXCC 339)
+	*/
+	function lotw_ja_prefecture_map($prefecture) {
+		static $valid = array(
+			'01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14',
+			'15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28',
+			'29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42',
+			'43', '44', '45', '46', '47',
+		);
+
+		$prefecture = trim((string) $prefecture);
+		if ($prefecture === '' || !in_array($prefecture, $valid, true)) {
+			return '';
+		}
+
+		return $prefecture;
 	}
 
 	/*
