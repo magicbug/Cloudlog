@@ -68,41 +68,30 @@ if ($station_dxcc === '291' || $station_dxcc === '6' || $station_dxcc === '110')
 
 <EOR>
 
-<?php foreach ($qsos->result() as $qso) { ?>
-<?php $freq_in_mhz = null; $freq_in_mhz_rx = null; ?>
-<Rec_Type:8>tCONTACT
-<STATION_UID:1>1
-<CALL:<?php echo strlen($qso->COL_CALL); ?>><?php echo $qso->COL_CALL; ?>
+<?php
+if (!isset($lotw_written_qso_ids) || !is_array($lotw_written_qso_ids)) {
+	$lotw_written_qso_ids = array();
+}
+foreach ($qsos->result() as $qso) {
+	$freq_in_mhz = null;
+	$freq_in_mhz_rx = null;
+	if ($qso->COL_FREQ != "" && $qso->COL_FREQ != "0") {
+		$freq_in_mhz = $qso->COL_FREQ / 1000000;
+	}
+	if ($qso->COL_FREQ_RX != "" && $qso->COL_FREQ_RX != "0") {
+		$freq_in_mhz_rx = $qso->COL_FREQ_RX / 1000000;
+	}
+	$lotw_mode = strtoupper($CI->mode_map(($qso->COL_MODE == null ? '' : strtoupper($qso->COL_MODE)), ($qso->COL_SUBMODE == null ? '' : strtoupper($qso->COL_SUBMODE))));
+	$date_on = strtotime($qso->COL_TIME_ON);
+	$new_date = date('Y-m-d', $date_on);
+	$time_on = strtotime($qso->COL_TIME_ON);
+	$new_on = date('H:i:s', $time_on);
 
-<BAND:<?php echo strlen($qso->COL_BAND); ?>><?php echo strtoupper($qso->COL_BAND); ?>
-
-<?php $lotw_mode = strtoupper($CI->mode_map(($qso->COL_MODE == null ? '' : strtoupper($qso->COL_MODE)), ($qso->COL_SUBMODE == null ? '' : strtoupper($qso->COL_SUBMODE)))); ?><MODE:<?php echo strlen($lotw_mode); ?>><?php echo $lotw_mode; ?>
-
-<?php if($qso->COL_FREQ != "" && $qso->COL_FREQ != "0") { ?><?php $freq_in_mhz = $qso->COL_FREQ / 1000000; ?><FREQ:<?php echo strlen($freq_in_mhz); ?>><?php echo $freq_in_mhz; ?><?php } ?>
-
-<?php if($qso->COL_FREQ_RX != "" && $qso->COL_FREQ_RX != "0") { ?><?php $freq_in_mhz_rx = $qso->COL_FREQ_RX / 1000000; ?><FREQ_RX:<?php echo strlen($freq_in_mhz_rx); ?>><?php echo $freq_in_mhz_rx; ?><?php } ?>
-
-<?php if($qso->COL_PROP_MODE) { ?><PROP_MODE:<?php echo strlen($qso->COL_PROP_MODE); ?>><?php echo strtoupper($qso->COL_PROP_MODE); ?><?php } ?>
-
-<?php if($qso->COL_SAT_NAME) { $satellite_name_check = $CI->lotw_satellite_map(strtoupper($qso->COL_SAT_NAME)); if($satellite_name_check != FALSE) { $satname = $satellite_name_check; } else { $satname = $qso->COL_SAT_NAME; } ?>
-<SAT_NAME:<?php echo strlen($satname); ?>><?php echo strtoupper($satname); ?><?php } ?>
-
-<?php if($qso->COL_BAND_RX) { ?><BAND_RX:<?php echo strlen($qso->COL_BAND_RX); ?>><?php echo strtoupper($qso->COL_BAND_RX); ?><?php } ?>
-
-<?php $date_on = strtotime($qso->COL_TIME_ON); $new_date = date('Y-m-d', $date_on); ?>
-<QSO_DATE:<?php echo strlen($new_date); ?>><?php echo $new_date; ?>
-
-<?php $time_on = strtotime($qso->COL_TIME_ON); $new_on = date('H:i:s', $time_on); ?>
-<QSO_TIME:<?php echo strlen($new_on."Z"); ?>><?php echo $new_on."Z"; ?>
-
-<?php 
-
-
-$sign_string = "";
+	$sign_string = "";
 
 // Adds CA Prov
-if($lotw_ca_province != '') {
-	$sign_string .= $lotw_ca_province;
+if ($lotw_ca_province != '') {
+	$sign_string .= strtoupper($lotw_ca_province);
 }
 
 // Add CQ Zone
@@ -170,10 +159,36 @@ if($qso->COL_SAT_NAME) {
 	$sign_string .= strtoupper($satname);
 }
 
- ?>
-<?php 
-    $signed_item = $CI->signlog($lotw_cert_info->cert_key, $sign_string);
+	$signed_item = $CI->signlog($lotw_cert_info->cert_key, $sign_string);
+	if ($signed_item === false || $signed_item === null || $signed_item === '') {
+		log_message('error', 'LoTW: skipping QSO '.$qso->COL_PRIMARY_KEY.' ('.$qso->COL_CALL.') signing failed');
+		continue;
+	}
+	$lotw_written_qso_ids[] = $qso->COL_PRIMARY_KEY;
 ?>
+<Rec_Type:8>tCONTACT
+<STATION_UID:1>1
+<CALL:<?php echo strlen($qso->COL_CALL); ?>><?php echo $qso->COL_CALL; ?>
+
+<BAND:<?php echo strlen($qso->COL_BAND); ?>><?php echo strtoupper($qso->COL_BAND); ?>
+
+<MODE:<?php echo strlen($lotw_mode); ?>><?php echo $lotw_mode; ?>
+
+<?php if($qso->COL_FREQ != "" && $qso->COL_FREQ != "0") { ?><FREQ:<?php echo strlen($freq_in_mhz); ?>><?php echo $freq_in_mhz; ?><?php } ?>
+
+<?php if($qso->COL_FREQ_RX != "" && $qso->COL_FREQ_RX != "0") { ?><FREQ_RX:<?php echo strlen($freq_in_mhz_rx); ?>><?php echo $freq_in_mhz_rx; ?><?php } ?>
+
+<?php if($qso->COL_PROP_MODE) { ?><PROP_MODE:<?php echo strlen($qso->COL_PROP_MODE); ?>><?php echo strtoupper($qso->COL_PROP_MODE); ?><?php } ?>
+
+<?php if($qso->COL_SAT_NAME) { $satellite_name_check = $CI->lotw_satellite_map(strtoupper($qso->COL_SAT_NAME)); if($satellite_name_check != FALSE) { $satname = $satellite_name_check; } else { $satname = $qso->COL_SAT_NAME; } ?>
+<SAT_NAME:<?php echo strlen($satname); ?>><?php echo strtoupper($satname); ?><?php } ?>
+
+<?php if($qso->COL_BAND_RX) { ?><BAND_RX:<?php echo strlen($qso->COL_BAND_RX); ?>><?php echo strtoupper($qso->COL_BAND_RX); ?><?php } ?>
+
+<QSO_DATE:<?php echo strlen($new_date); ?>><?php echo $new_date; ?>
+
+<QSO_TIME:<?php echo strlen($new_on."Z"); ?>><?php echo $new_on."Z"; ?>
+
 <SIGN_LOTW_V2.0:<?php echo strlen($signed_item)+1; ?>:6><?php echo $signed_item; ?>
 
 <SIGNDATA:<?php echo strlen($sign_string); ?>><?php echo $sign_string; ?>
