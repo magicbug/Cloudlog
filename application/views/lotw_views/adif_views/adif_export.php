@@ -94,8 +94,8 @@ if ($station_dxcc === '291' || $station_dxcc === '6' || $station_dxcc === '110')
 <EOR>
 
 <?php
-if (!isset($lotw_written_qso_ids) || !is_array($lotw_written_qso_ids)) {
-	$lotw_written_qso_ids = array();
+if (!isset($CI->lotw_written_qso_ids) || !is_array($CI->lotw_written_qso_ids)) {
+	$CI->lotw_written_qso_ids = array();
 }
 foreach ($qsos->result() as $qso) {
 	$freq_in_mhz = null;
@@ -206,7 +206,7 @@ if($qso->COL_SAT_NAME) {
 		log_message('error', 'LoTW: skipping QSO '.$qso->COL_PRIMARY_KEY.' ('.$qso->COL_CALL.') signing failed');
 		continue;
 	}
-	$lotw_written_qso_ids[] = $qso->COL_PRIMARY_KEY;
+	$CI->lotw_written_qso_ids[] = $qso->COL_PRIMARY_KEY;
 ?>
 <Rec_Type:8>tCONTACT
 <STATION_UID:1>1

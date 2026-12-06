@@ -12,8 +12,9 @@ describe("Public signup", () => {
 	after(() => {
 		cy.clearCookies();
 		cy.clearLocalStorage();
-		cy.visit("/index.php/user/logout");
+		cy.visit("/index.php/user/logout", { failOnStatusCode: false });
 		cy.url({ timeout: 15000 }).should("include", "/login");
+		cy.dismissVersionDialogIfOpen();
 		cy.login();
 
 		cy.visit("/index.php/options/registration");

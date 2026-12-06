@@ -57,17 +57,46 @@
 document.addEventListener('DOMContentLoaded', function() {
     const syncBtn = document.getElementById('manual-sync-btn');
     const spinner = document.getElementById('sync-spinner');
-    
+    const resultsDiv = document.getElementById('lotw_manual_results');
+
+    function endSyncRequest() {
+        spinner.style.display = 'none';
+        syncBtn.disabled = false;
+    }
+
     // Show spinner when htmx request starts
     syncBtn.addEventListener('htmx:beforeRequest', function() {
         spinner.style.display = 'inline-block';
         syncBtn.disabled = true;
+        if (resultsDiv) {
+            resultsDiv.textContent = 'Syncing with LoTW. This can take a few minutes.';
+        }
     });
-    
+
+    syncBtn.addEventListener('htmx:sendError', function() {
+        endSyncRequest();
+        if (resultsDiv) {
+            resultsDiv.textContent = 'Could not reach the server. Check your connection and try again.';
+        }
+    });
+
+    syncBtn.addEventListener('htmx:timeout', function() {
+        endSyncRequest();
+        if (resultsDiv) {
+            resultsDiv.textContent = 'The sync request timed out. LoTW may still be processing; try again in a few minutes or check the cron log.';
+        }
+    });
+
+    syncBtn.addEventListener('htmx:responseError', function() {
+        endSyncRequest();
+        if (resultsDiv) {
+            resultsDiv.textContent = 'The server returned an error during sync. Try again or check the application logs.';
+        }
+    });
+
     // Hide spinner when htmx request completes (success or error)
     syncBtn.addEventListener('htmx:afterRequest', function() {
-        spinner.style.display = 'none';
-        syncBtn.disabled = false;
+        endSyncRequest();
     });
 });
 </script>

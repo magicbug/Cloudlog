@@ -1,12 +1,27 @@
+Cypress.Commands.add("dismissVersionDialogIfOpen", () => {
+	cy.get("body").then(($body) => {
+		if ($body.find("#versionDialogModal.show").length) {
+			cy.get("#versionDialogModal").within(() => {
+				cy.get("button")
+					.contains(/Close|Don't show again/)
+					.click({ force: true });
+			});
+			cy.get("#versionDialogModal").should("not.have.class", "show");
+		}
+	});
+});
+
 Cypress.Commands.add("login", () => {
 	// Use environment variables or change these to your actual test credentials
 	const username = Cypress.env('username') || "m0abc";
 	const password = Cypress.env('password') || "demo";
 	cy.visit("/index.php/user/login");
-	cy.get('input[name="user_name"]').clear().type(username);
-	cy.get('input[name="user_password"]').clear().type(password);
+	cy.dismissVersionDialogIfOpen();
+	cy.get('input[name="user_name"]').first().clear({ force: true }).type(username);
+	cy.get("#floatingPassword").clear({ force: true }).type(password);
 	cy.get('button[type="submit"]').click();
 	cy.url({ timeout: 15000 }).should("include", "/dashboard");
+	cy.dismissVersionDialogIfOpen();
 });
 
 // Custom command to wait for select elements to be populated
