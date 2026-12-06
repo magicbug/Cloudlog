@@ -4443,13 +4443,12 @@ class Logbook_model extends CI_Model
    */
   private function lotw_export_mode($mode, $submode)
   {
-    if (!isset($this->lotw_mode_map_controller)) {
-      require_once APPPATH . 'controllers/Lotw.php';
-      $this->lotw_mode_map_controller = new Lotw();
+    if (!isset($this->lotw_modes)) {
+      $this->load->library('lotw_modes');
     }
     $mode = $mode === null ? '' : strtoupper((string)$mode);
     $submode = $submode === null ? '' : strtoupper((string)$submode);
-    return strtoupper($this->lotw_mode_map_controller->mode_map($mode, $submode));
+    return strtoupper($this->lotw_modes->mode_map($mode, $submode));
   }
 
   /*
