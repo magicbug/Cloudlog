@@ -70,3 +70,10 @@ jobs:
 
       - name: Run Cypress tests
         run: npx cypress run
+
+      - name: Dump application logs after failure
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs web --tail=300
+          docker compose logs db --tail=100
