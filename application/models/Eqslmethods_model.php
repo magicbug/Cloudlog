@@ -63,14 +63,25 @@ class Eqslmethods_model extends CI_Model {
         $CI =& get_instance();
         if ($userid == null) {
             $CI->load->model('logbooks_model');
-            $logbooks_locations_array = $CI->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
+            $logbook_id = $this->session->userdata('active_station_logbook');
+            if (empty($logbook_id)) {
+                $logbook_id = $CI->logbooks_model->find_active_station_logbook_from_userid((int) $this->session->userdata('user_id'));
+            }
+            $logbooks_locations_array = $CI->logbooks_model->list_logbook_relationships($logbook_id);
         } else {
             $stations = $this->get_all_user_locations($userid);
             $logbooks_locations_array = array();
-            foreach ($stations->result() as $row) {
-                array_push($logbooks_locations_array, $row->station_id);
+            if ($this->is_query_result($stations)) {
+                foreach ($stations->result() as $row) {
+                    array_push($logbooks_locations_array, $row->station_id);
+                }
             }
-	    array_push($logbooks_locations_array, -9999);
+            array_push($logbooks_locations_array, -9999);
+        }
+
+        if (empty($logbooks_locations_array)) {
+            $this->db->reset_query();
+            return $this->empty_query_result();
         }
 
         $this->db->select('station_profile.*, '.$this->config->item('table_name').'.COL_PRIMARY_KEY, '.$this->config->item('table_name').'.COL_TIME_ON, '.$this->config->item('table_name').'.COL_CALL, '.$this->config->item('table_name').'.COL_MODE, '.$this->config->item('table_name').'.COL_SUBMODE, '.$this->config->item('table_name').'.COL_BAND, '.$this->config->item('table_name').'.COL_COMMENT, '.$this->config->item('table_name').'.COL_RST_SENT, '.$this->config->item('table_name').'.COL_PROP_MODE, '.$this->config->item('table_name').'.COL_SAT_NAME, '.$this->config->item('table_name').'.COL_SAT_MODE, '.$this->config->item('table_name').'.COL_QSLMSG');
@@ -85,11 +96,7 @@ class Eqslmethods_model extends CI_Model {
         $this->db->or_where($this->config->item('table_name').'.COL_EQSL_QSL_SENT', 'Q');
         $this->db->or_where($this->config->item('table_name').'.COL_EQSL_QSL_SENT', 'N');
         $this->db->group_end();
-        if (!empty($logbooks_locations_array)) {
-            $this->db->where_in('station_profile.station_id', $logbooks_locations_array);
-        } else {
-            return $this->empty_query_result();
-        }
+        $this->db->where_in('station_profile.station_id', $logbooks_locations_array);
 
         return $this->safe_select_get('eqsl_not_yet_sent');
     }

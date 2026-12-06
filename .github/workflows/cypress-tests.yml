@@ -68,6 +68,18 @@ jobs:
             fi
           done
 
+      - name: Run database migrations
+        run: |
+          for i in `seq 1 10`; do
+            if curl -sf "http://localhost/index.php/migrate"; then
+              echo "Database migrations applied successfully"
+              break
+            else
+              echo "Failed to run database migrations, retrying in 10 seconds... (attempt $i/10)"
+              sleep 10
+            fi
+          done
+
       - name: Run Cypress tests
         run: npx cypress run
 
@@ -77,3 +89,4 @@ jobs:
           docker compose ps
           docker compose logs web --tail=300
           docker compose logs db --tail=100
+          docker compose exec -T web sh -c 'for f in application/logs/log-*.php; do [ -f "$f" ] && echo "=== $f ===" && tail -n 40 "$f"; done' || true
