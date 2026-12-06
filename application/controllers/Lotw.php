@@ -147,8 +147,21 @@ class Lotw extends CI_Controller {
 
         	//Upload of P12 successful
         	$data = array('upload_data' => $this->upload->data());
+        	$uploaded_cert_path = $data['upload_data']['full_path'];
+        	$cert_import_error = '';
 
-        	$info = $this->decrypt_key($data['upload_data']['full_path']);
+        	$info = $this->decrypt_key($uploaded_cert_path, '', $cert_import_error);
+
+        	if ($info === false) {
+        		$this->remove_uploaded_lotw_cert_file($uploaded_cert_path);
+
+        		if ($is_htmx) {
+        			echo '<div class="alert alert-warning" role="alert">' . htmlspecialchars($cert_import_error, ENT_QUOTES, 'UTF-8') . '</div>';
+        			return;
+        		}
+
+        		redirect('/lotw/');
+        	}
 
 			// Check to see if certificate is already in the system
 			$new_certificate = $this->LotwCert->find_cert($info['issued_callsign'], $info['dxcc-id'], $this->session->userdata('user_id'));
@@ -171,7 +184,7 @@ class Lotw extends CI_Controller {
         	}
 
         	// p12 certificate processed time to delete the file
-        	unlink($data['upload_data']['full_path']);
+        	$this->remove_uploaded_lotw_cert_file($uploaded_cert_path);
 
 			// If HTMX request, return just the success message
 			if($is_htmx) {
@@ -471,6 +484,36 @@ class Lotw extends CI_Controller {
 
 	/*
 	|--------------------------------------------------------------------------
+	| Function: collect_openssl_errors
+	|--------------------------------------------------------------------------
+	|
+	| Drains the OpenSSL error queue and returns all messages in one string.
+	|
+	*/
+	private function collect_openssl_errors() {
+		$messages = array();
+		while ($message = openssl_error_string()) {
+			$messages[] = $message;
+		}
+		return implode('; ', $messages);
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: remove_uploaded_lotw_cert_file
+	|--------------------------------------------------------------------------
+	|
+	| Deletes a temporary LoTW .p12 upload from disk if it is still present.
+	|
+	*/
+	private function remove_uploaded_lotw_cert_file($path) {
+		if (is_string($path) && $path !== '' && is_file($path)) {
+			@unlink($path);
+		}
+	}
+
+	/*
+	|--------------------------------------------------------------------------
 	| Function: decrypt_key
 	|--------------------------------------------------------------------------
 	|
@@ -478,19 +521,29 @@ class Lotw extends CI_Controller {
 	| the required fields for LoTW and the PEM Key
 	|
 	*/
-	public function decrypt_key($file, $password = "") {
+	public function decrypt_key($file, $password = "", &$user_error = null) {
 		$this->load->model('user_model');
-		if(!$this->user_model->authorize(2)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
+		if(!$this->user_model->authorize(2)) {
+			$this->remove_uploaded_lotw_cert_file($file);
+			$this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
+			redirect('dashboard');
+		}
 
 		$results = array();
 		$password = $password; // Only needed if 12 has a password set
 		$filename = file_get_contents('file://'.$file);
+		if ($filename === false) {
+			$user_error = 'Cloudlog could not read the uploaded certificate file from disk. Please try uploading it again.';
+			log_message('error', 'LoTW cert import: failed to read uploaded file at '.$file);
+			$this->session->set_flashdata('Warning', $user_error);
+			return false;
+		}
+
 		$worked = openssl_pkcs12_read($filename, $results, $password);
-
-		$data['general_cert'] = $results['cert'];
-
+		$data = array();
 
 		if($worked) {
+			$data['general_cert'] = $results['cert'];
 			// Reading p12 successful
 		    $new_password = "cloudlog"; // set default password
 			$result = null;
@@ -500,20 +553,26 @@ class Lotw extends CI_Controller {
 				// Store PEM Key in Array
 			    $data['pem_key'] = $result;
 			} else {
-				// Error Log Error Message
-			    log_message('error', openssl_error_string());
-
-			    // Set warning message redirect to LoTW main page
-			    $this->session->set_flashdata('Warning', openssl_error_string());
-				redirect('/lotw/');
+				$openssl_errors = $this->collect_openssl_errors();
+				$user_error = 'Cloudlog could not extract the private key from your LoTW certificate. The file may be damaged or use a format that OpenSSL on this server cannot handle.';
+				if ($openssl_errors !== '') {
+					log_message('error', 'LoTW cert import private key export failed: '.$openssl_errors);
+				} else {
+					log_message('error', 'LoTW cert import private key export failed with no OpenSSL error details');
+				}
+			    $this->session->set_flashdata('Warning', $user_error);
+				return false;
 			}
 		} else {
-			// Reading p12 failed log error message
-			log_message('error', openssl_error_string());
-
-			// Set warning message redirect to LoTW main page
-			$this->session->set_flashdata('Warning', openssl_error_string());
-			redirect('/lotw/');
+			$openssl_errors = $this->collect_openssl_errors();
+			$user_error = 'Cloudlog could not import your LoTW certificate (.p12). Make sure you selected the correct file from LoTW and that it is not password protected (Cloudlog expects an unprotected export). If the file is correct, it may be corrupt or incompatible with this server\'s OpenSSL version.';
+			if ($openssl_errors !== '') {
+				log_message('error', 'LoTW cert import PKCS12 read failed: '.$openssl_errors);
+			} else {
+				log_message('error', 'LoTW cert import PKCS12 read failed with no OpenSSL error details');
+			}
+			$this->session->set_flashdata('Warning', $user_error);
+			return false;
 		}
 
 		// Read Cert Data
