@@ -10,7 +10,10 @@ describe("Public signup", () => {
 	});
 
 	after(() => {
+		cy.clearCookies();
+		cy.clearLocalStorage();
 		cy.visit("/index.php/user/logout");
+		cy.url({ timeout: 15000 }).should("include", "/login");
 		cy.login();
 
 		cy.visit("/index.php/options/registration");
@@ -47,8 +50,11 @@ describe("Public signup", () => {
 		);
 
 		cy.visit("/index.php/user/logout");
+		cy.url({ timeout: 15000 }).should("include", "/login");
 		cy.visit("/index.php/user/login");
-		cy.contains("Don't have an account? Sign up").should("be.visible").click();
+		cy.get(".auth-card-footer a[href*='user/signup']")
+			.should("be.visible")
+			.click();
 		cy.url().should("include", "/signup");
 
 		cy.get('input[name="user_name"]').type(username);

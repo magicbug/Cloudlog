@@ -3,6 +3,7 @@
 class Eqslmethods_model extends CI_Model {
 
     private $eqsl_mappings_table = 'eqsl_mappings';
+    private $last_pending_select_failed = false;
 
 	function mark_all_as_sent() {
 		$data = array(
@@ -62,14 +63,25 @@ class Eqslmethods_model extends CI_Model {
         $CI =& get_instance();
         if ($userid == null) {
             $CI->load->model('logbooks_model');
-            $logbooks_locations_array = $CI->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
+            $logbook_id = $this->session->userdata('active_station_logbook');
+            if (empty($logbook_id)) {
+                $logbook_id = $CI->logbooks_model->find_active_station_logbook_from_userid((int) $this->session->userdata('user_id'));
+            }
+            $logbooks_locations_array = $CI->logbooks_model->list_logbook_relationships($logbook_id);
         } else {
             $stations = $this->get_all_user_locations($userid);
             $logbooks_locations_array = array();
-            foreach ($stations->result() as $row) {
-                array_push($logbooks_locations_array, $row->station_id);
+            if ($this->is_query_result($stations)) {
+                foreach ($stations->result() as $row) {
+                    array_push($logbooks_locations_array, $row->station_id);
+                }
             }
-	    array_push($logbooks_locations_array, -9999);
+            array_push($logbooks_locations_array, -9999);
+        }
+
+        if (empty($logbooks_locations_array)) {
+            $this->db->reset_query();
+            return $this->empty_query_result();
         }
 
         $this->db->select('station_profile.*, '.$this->config->item('table_name').'.COL_PRIMARY_KEY, '.$this->config->item('table_name').'.COL_TIME_ON, '.$this->config->item('table_name').'.COL_CALL, '.$this->config->item('table_name').'.COL_MODE, '.$this->config->item('table_name').'.COL_SUBMODE, '.$this->config->item('table_name').'.COL_BAND, '.$this->config->item('table_name').'.COL_COMMENT, '.$this->config->item('table_name').'.COL_RST_SENT, '.$this->config->item('table_name').'.COL_PROP_MODE, '.$this->config->item('table_name').'.COL_SAT_NAME, '.$this->config->item('table_name').'.COL_SAT_MODE, '.$this->config->item('table_name').'.COL_QSLMSG');
@@ -84,13 +96,9 @@ class Eqslmethods_model extends CI_Model {
         $this->db->or_where($this->config->item('table_name').'.COL_EQSL_QSL_SENT', 'Q');
         $this->db->or_where($this->config->item('table_name').'.COL_EQSL_QSL_SENT', 'N');
         $this->db->group_end();
-        if (!empty($logbooks_locations_array)) {
-            $this->db->where_in('station_profile.station_id', $logbooks_locations_array);
-        } else {
-            return $this->empty_query_result();
-        }
+        $this->db->where_in('station_profile.station_id', $logbooks_locations_array);
 
-        return $this->db->get();
+        return $this->safe_select_get('eqsl_not_yet_sent');
     }
 
     // Show all QSOs for a specific station location that we need to send to eQSL
@@ -115,7 +123,7 @@ class Eqslmethods_model extends CI_Model {
         $this->db->or_where($this->config->item('table_name').'.COL_EQSL_QSL_SENT', 'N');
         $this->db->group_end();
 
-        return $this->db->get();
+        return $this->safe_select_get('eqsl_not_yet_sent_for_station');
     }
 
     // Show all QSOs whose eQSL card images we did not download yet
@@ -401,6 +409,37 @@ class Eqslmethods_model extends CI_Model {
         }
 
         return $affected_rows;
+    }
+
+    public function is_query_result($result)
+    {
+        return is_object($result) && method_exists($result, 'result_array');
+    }
+
+    public function pending_select_failed()
+    {
+        return $this->last_pending_select_failed;
+    }
+
+    private function safe_select_get($context)
+    {
+        $this->last_pending_select_failed = false;
+
+        $previous_debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        $result = $this->db->get();
+        $error = $this->db->error();
+        $this->db->db_debug = $previous_debug;
+
+        if ($result === false) {
+            $this->last_pending_select_failed = true;
+            $message = isset($error['message']) ? $error['message'] : 'unknown database error';
+            log_message('error', $context . ': pending eQSL QSO query failed: ' . $message . ' SQL: ' . $this->db->last_query());
+            $this->db->reset_query();
+            return $this->empty_query_result();
+        }
+
+        return $result;
     }
 
     private function empty_query_result()
