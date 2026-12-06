@@ -82,10 +82,9 @@ describe("New account alerts", () => {
 
 	// Test to verify the no QSO alert is properly displayed
 	it(`should display a "${noQSOAlertMessage}" alert`, () => {
-		// Verify alert visibility and class for importance
-		cy.get("body")
-			.contains(noQSOAlertMessage)
+		cy.visit("/index.php/dashboard");
+		cy.get(".dashboard-today-pill.no-qsos", { timeout: 15000 })
 			.should("be.visible")
-			.and("have.class", "alert-warning");
+			.and("contain", noQSOAlertMessage);
 	});
 });

@@ -52,9 +52,12 @@ jobs:
 
       - name: Wait for services to start
         run: |
-          for i in `seq 1 30`; do
-            curl -s http://localhost:80 > /dev/null && break
-            echo "Waiting for services to start..."
+          for i in `seq 1 60`; do
+            if curl -sf http://localhost/index.php/user/login | grep -qi cloudlog; then
+              echo "Application login page is ready"
+              break
+            fi
+            echo "Waiting for application to be ready... (attempt $i/60)"
             sleep 5
           done
 
