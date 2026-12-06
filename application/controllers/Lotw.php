@@ -265,6 +265,16 @@ class Lotw extends CI_Controller {
 			return;
 		}
 
+		$lotw_sync_cron_error = null;
+		$cron_sync_note_failure = function ($message) use (&$lotw_sync_cron_error, $manual_sync) {
+			if ($manual_sync || $message === null || $message === '') {
+				return;
+			}
+			if ($lotw_sync_cron_error === null) {
+				$lotw_sync_cron_error = $message;
+			}
+		};
+
 		try {
 
 		set_time_limit(0);
@@ -272,6 +282,7 @@ class Lotw extends CI_Controller {
 		// Fire OpenSSL missing error if not found
 		if (!extension_loaded('openssl')) {
 			echo "You must install php OpenSSL for LoTW functions to work";
+			$cron_sync_note_failure('PHP OpenSSL extension is not loaded');
 		}
 
 		// Get Station Profile Data
@@ -339,6 +350,7 @@ class Lotw extends CI_Controller {
 
 					if (empty($qso_id_array)) {
 						log_message('error', 'LoTW: no signable QSOs in upload batch for station '.$station_profile->station_id.'; stopping uploads for this station this run');
+						$cron_sync_note_failure('No signable QSOs in upload batch for station '.$station_profile->station_id);
 						break;
 					}
 
@@ -396,6 +408,7 @@ class Lotw extends CI_Controller {
 					if (curl_errno($ch)) {
 						$curl_error = curl_error($ch);
 						log_message('error', 'LoTW upload cURL error for '.$station_profile->station_callsign.': '.$curl_error);
+						$cron_sync_note_failure('LoTW upload failed for '.$station_profile->station_callsign.': '.$curl_error);
 						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
 						curl_close($ch);
 						if (is_file($filename_for_saving)) {
@@ -410,6 +423,7 @@ class Lotw extends CI_Controller {
 
 					if ($pos === false) {
 						// Upload of TQ8 Failed for unknown reason
+						$cron_sync_note_failure('LoTW rejected upload for '.$station_profile->station_callsign);
 						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
 					} else {
 						// Upload of TQ8 was successfull
@@ -433,6 +447,7 @@ class Lotw extends CI_Controller {
 							$this->db->trans_commit();
 						} catch (Exception $e) {
 							$this->db->trans_rollback();
+							$cron_sync_note_failure('Database update failed for '.$station_profile->station_callsign.': '.$e->getMessage());
 							echo "Database update failed for ".$station_profile->station_callsign.": ".$e->getMessage()."<br>";
 							break;
 						}
@@ -469,10 +484,13 @@ class Lotw extends CI_Controller {
 		}
 		echo $this->lotw_download($sync_user_id);
 
+		} catch (Throwable $e) {
+			$cron_sync_note_failure($e->getMessage());
+			log_message('error', 'LoTW sync: '.$e->getMessage());
 		} finally {
 			$this->cron_runner->release();
 			if (!$manual_sync) {
-				$this->cron_runner->finish('lotw_sync', 'ok');
+				$this->cron_runner->finish('lotw_sync', 'ok', $lotw_sync_cron_error);
 			}
 		}
 	}
