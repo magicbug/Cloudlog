@@ -44,10 +44,10 @@ describe("Create station location", () => {
 		
 		// Wait for the DXCC select to be populated with options before trying to select
 		cy.waitForSelectOptions('select[name="dxcc"]');
-		cy.get('select[name="dxcc"]').select(stationDXCC);
-		
+		cy.get('select#dxcc_select').select(stationDXCC);
+
 		cy.get('input[name="city"]').type(stationCity);
-		cy.get('select[name="station_state"]').select(stationState);
+		cy.get('select[name="station_state"]:visible').first().select(stationState);
 		cy.get("#stationCntyInput-selectized")
 			.type(stationCounty, { force: true }) // force typing if the element isn't initially visible
 			.get(".selectize-dropdown-content > div") // get the dropdown content
