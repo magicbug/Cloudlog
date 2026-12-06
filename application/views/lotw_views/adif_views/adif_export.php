@@ -6,6 +6,14 @@ $cert2 = str_replace("-----END CERTIFICATE-----", "", $cert1);
 
 $station_gridsquare = isset($station_profile->station_gridsquare) ? strtoupper($station_profile->station_gridsquare) : '';
 $station_iota = isset($station_profile->station_iota) ? strtoupper($station_profile->station_iota) : '';
+$station_cq = '';
+if (isset($station_profile->station_cq) && (string) $station_profile->station_cq !== '') {
+	$station_cq = (string) (int) $station_profile->station_cq;
+}
+$station_itu = '';
+if (isset($station_profile->station_itu) && (string) $station_profile->station_itu !== '') {
+	$station_itu = (string) (int) $station_profile->station_itu;
+}
 
 $us_state = '';
 $us_county = '';
@@ -13,17 +21,17 @@ $station_dxcc = (string) $station_profile->station_dxcc;
 if ($station_dxcc === '291' || $station_dxcc === '6' || $station_dxcc === '110') {
 	if ($station_dxcc === '110') {
 		$us_state = 'HI';
-		if ($station_profile->station_cnty !== '') {
-			$us_county = strtoupper($station_profile->station_cnty);
+		if (trim((string) $station_profile->station_cnty) !== '') {
+			$us_county = trim((string) $station_profile->station_cnty);
 		} else {
-			$us_county = 'HAWAII';
+			$us_county = 'Hawaii';
 		}
 	} else {
-		if ($station_profile->state !== '') {
-			$us_state = strtoupper($station_profile->state);
+		if (trim((string) $station_profile->state) !== '') {
+			$us_state = trim((string) $station_profile->state);
 		}
-		if ($station_profile->station_cnty !== '') {
-			$us_county = strtoupper($station_profile->station_cnty);
+		if (trim((string) $station_profile->station_cnty) !== '') {
+			$us_county = trim((string) $station_profile->station_cnty);
 		}
 	}
 }
@@ -45,9 +53,9 @@ if ($station_dxcc === '291' || $station_dxcc === '6' || $station_dxcc === '110')
 
 <?php if($station_gridsquare !== '') { ?><GRIDSQUARE:<?php echo strlen($station_gridsquare); ?>><?php echo $station_gridsquare; ?><?php } ?>
 
-<?php if(isset($station_profile->station_itu)) { ?><ITUZ:<?php echo strlen($station_profile->station_itu); ?>><?php echo $station_profile->station_itu; ?><?php } ?>
+<?php if($station_itu !== '') { ?><ITUZ:<?php echo strlen($station_itu); ?>><?php echo $station_itu; ?><?php } ?>
 
-<?php if(isset($station_profile->station_cq)) { ?><CQZ:<?php echo strlen($station_profile->station_cq); ?>><?php echo $station_profile->station_cq; ?><?php } ?>
+<?php if($station_cq !== '') { ?><CQZ:<?php echo strlen($station_cq); ?>><?php echo $station_cq; ?><?php } ?>
 
 <?php if($station_iota !== '') { ?><IOTA:<?php echo strlen($station_iota); ?>><?php echo $station_iota; ?><?php } ?>
 
@@ -96,8 +104,8 @@ if($station_profile->state != "" && $station_profile->station_country == "CANADA
 }
 
 // Add CQ Zone
-if($station_profile->station_cq) {
-	$sign_string .= $station_profile->station_cq;
+if($station_cq !== '') {
+	$sign_string .= $station_cq;
 }
 
 // Add Gridsquare
@@ -109,16 +117,16 @@ if($station_iota !== '') {
 	$sign_string .= $station_iota;
 }
 
-if($station_profile->station_itu) {
-	$sign_string .= $station_profile->station_itu;
+if($station_itu !== '') {
+	$sign_string .= $station_itu;
 }
 
 if($us_county !== '') {
-	$sign_string .= $us_county;
+	$sign_string .= strtoupper($us_county);
 }
 
 if($us_state !== '') {
-	$sign_string .= $us_state;
+	$sign_string .= strtoupper($us_state);
 }
 
 if($qso->COL_BAND) {
