@@ -4,6 +4,9 @@ class Lotw extends CI_Controller {
 
 	const LOTW_UPLOAD_BATCH_SIZE = 500;
 
+	/** @var int[] QSO primary keys written during the current ADIF export view render */
+	public $lotw_written_qso_ids = array();
+
  /*
 	|--------------------------------------------------------------------------
 	| Controller: Lotw
@@ -262,6 +265,10 @@ class Lotw extends CI_Controller {
 			return;
 		}
 
+		try {
+
+		set_time_limit(0);
+
 		// Fire OpenSSL missing error if not found
 		if (!extension_loaded('openssl')) {
 			echo "You must install php OpenSSL for LoTW functions to work";
@@ -311,7 +318,7 @@ class Lotw extends CI_Controller {
 				$this->load->model('Logbook_model');
 
 				while (true) {
-					$data['lotw_written_qso_ids'] = array();
+					$this->lotw_written_qso_ids = array();
 					$data['qsos'] = $this->Logbook_model->get_lotw_qsos_to_upload(
 						$data['station_profile']->station_id,
 						$data['lotw_cert_info']->qso_start_date,
@@ -328,7 +335,7 @@ class Lotw extends CI_Controller {
 
 					// Build File to save
 					$adif_to_save = $this->load->view('lotw_views/adif_views/adif_export', $data, TRUE);
-					$qso_id_array = $data['lotw_written_qso_ids'];
+					$qso_id_array = $this->lotw_written_qso_ids;
 
 					if (empty($qso_id_array)) {
 						log_message('error', 'LoTW: no signable QSOs in upload batch for station '.$station_profile->station_id.'; stopping uploads for this station this run');
@@ -461,10 +468,12 @@ class Lotw extends CI_Controller {
 			$sync_user_id=null;
 		}
 		echo $this->lotw_download($sync_user_id);
-		if ($manual_sync) {
+
+		} finally {
 			$this->cron_runner->release();
-		} else {
-			$this->cron_runner->finish('lotw_sync', 'ok');
+			if (!$manual_sync) {
+				$this->cron_runner->finish('lotw_sync', 'ok');
+			}
 		}
 	}
 
