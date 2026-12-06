@@ -1374,6 +1374,45 @@ class Lotw extends CI_Controller {
 	}
 
 	/*
+	|	Function: lotw_cn_province_map
+	|	Requires: TQSL CN_PROVINCE code in $province (DXCC 318)
+	*/
+	function lotw_cn_province_map($province) {
+		static $valid = array(
+			'AH', 'BJ', 'CQ', 'FJ', 'GD', 'GS', 'GX', 'GZ', 'HA', 'HB', 'HE', 'HI', 'HL', 'HN',
+			'JL', 'JS', 'JX', 'LN', 'NM', 'NX', 'QH', 'SC', 'SD', 'SH', 'SN', 'SX', 'TJ', 'XJ',
+			'XZ', 'YN', 'ZJ',
+		);
+
+		$province = strtoupper(trim((string) $province));
+		if ($province === '' || !in_array($province, $valid, true)) {
+			return '';
+		}
+
+		return $province;
+	}
+
+	/*
+	|	Function: lotw_ja_prefecture_map
+	|	Requires: TQSL JA_PREFECTURE code in $prefecture (DXCC 339)
+	*/
+	function lotw_ja_prefecture_map($prefecture) {
+		static $valid = array(
+			'01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14',
+			'15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28',
+			'29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42',
+			'43', '44', '45', '46', '47',
+		);
+
+		$prefecture = trim((string) $prefecture);
+		if ($prefecture === '' || !in_array($prefecture, $valid, true)) {
+			return '';
+		}
+
+		return $prefecture;
+	}
+
+	/*
 	|	Function: mode_map
 	|	Requires: mode as $mode, submode as $submode
 	|

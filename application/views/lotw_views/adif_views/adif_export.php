@@ -23,11 +23,15 @@ $cert2 = str_replace("-----END CERTIFICATE-----", "", $cert1);
 
 <?php if(isset($station_profile->station_itu)) { ?><ITUZ:<?php echo strlen($station_profile->station_itu); ?>><?php echo $station_profile->station_itu; ?><?php } ?>
 
+<?php $ja_prefecture = $CI->lotw_ja_prefecture_map($station_profile->state); if($ja_prefecture != "" && $lotw_cert_info->cert_dxcc_id == "339") { ?><JA_PREFECTURE:<?php echo strlen($ja_prefecture); ?>><?php echo $ja_prefecture; ?><?php } ?>
+
 <?php if(isset($station_profile->station_cq)) { ?><CQZ:<?php echo strlen($station_profile->station_cq); ?>><?php echo $station_profile->station_cq; ?><?php } ?>
 
 <?php if(isset($station_profile->station_iota)) { ?><IOTA:<?php echo strlen($station_profile->station_iota); ?>><?php echo $station_profile->station_iota; ?><?php } ?>
 
 <?php if($station_profile->state != "" && $station_profile->station_country == "CANADA") { ?><CA_PROVINCE:<?php echo strlen($CI->lotw_ca_province_map($station_profile->state)); ?>><?php echo $CI->lotw_ca_province_map($station_profile->state); ?><?php } ?>
+
+<?php $cn_province = $CI->lotw_cn_province_map($station_profile->state); if($cn_province != "" && $lotw_cert_info->cert_dxcc_id == "318") { ?><CN_PROVINCE:<?php echo strlen($cn_province); ?>><?php echo $cn_province; ?><?php } ?>
 
 <?php if($station_profile->state != "" && $station_profile->station_country == "UNITED STATES OF AMERICA") { ?><US_STATE:<?php echo strlen($station_profile->state); ?>><?php echo $station_profile->state; ?><?php } ?>
 
@@ -75,6 +79,11 @@ if($station_profile->state != "" && $station_profile->station_country == "CANADA
 	$sign_string .= strtoupper($station_profile->state);
 }
 
+$cn_province = $CI->lotw_cn_province_map($station_profile->state);
+if($cn_province != "" && $lotw_cert_info->cert_dxcc_id == "318") {
+	$sign_string .= strtoupper($cn_province);
+}
+
 // Add CQ Zone
 if($station_profile->station_cq) {
 	$sign_string .= $station_profile->station_cq;
@@ -91,6 +100,11 @@ if($station_profile->station_iota) {
 
 if($station_profile->station_itu) {
 	$sign_string .= $station_profile->station_itu;
+}
+
+$ja_prefecture = $CI->lotw_ja_prefecture_map($station_profile->state);
+if($ja_prefecture != "" && $lotw_cert_info->cert_dxcc_id == "339") {
+	$sign_string .= $ja_prefecture;
 }
 
 if($station_profile->station_cnty != "" && $station_profile->station_country == "UNITED STATES OF AMERICA") {
