@@ -780,6 +780,101 @@
 							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
 						</div>
 
+
+						<div class="mb-3" id="japan_state">
+							<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
+							<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
+								<option value=""></option>
+								<option value="01" <?php if($my_station_profile->state == "01") { echo "selected"; } ?>>01 Hokkaido</option>
+								<option value="02" <?php if($my_station_profile->state == "02") { echo "selected"; } ?>>02 Aomori</option>
+								<option value="03" <?php if($my_station_profile->state == "03") { echo "selected"; } ?>>03 Iwate</option>
+								<option value="04" <?php if($my_station_profile->state == "04") { echo "selected"; } ?>>04 Akita</option>
+								<option value="05" <?php if($my_station_profile->state == "05") { echo "selected"; } ?>>05 Yamagata</option>
+								<option value="06" <?php if($my_station_profile->state == "06") { echo "selected"; } ?>>06 Miyagi</option>
+								<option value="07" <?php if($my_station_profile->state == "07") { echo "selected"; } ?>>07 Fukushima</option>
+								<option value="08" <?php if($my_station_profile->state == "08") { echo "selected"; } ?>>08 Niigata</option>
+								<option value="09" <?php if($my_station_profile->state == "09") { echo "selected"; } ?>>09 Nagano</option>
+								<option value="10" <?php if($my_station_profile->state == "10") { echo "selected"; } ?>>10 Tokyo</option>
+								<option value="11" <?php if($my_station_profile->state == "11") { echo "selected"; } ?>>11 Kanagawa</option>
+								<option value="12" <?php if($my_station_profile->state == "12") { echo "selected"; } ?>>12 Chiba</option>
+								<option value="13" <?php if($my_station_profile->state == "13") { echo "selected"; } ?>>13 Saitama</option>
+								<option value="14" <?php if($my_station_profile->state == "14") { echo "selected"; } ?>>14 Ibaraki</option>
+								<option value="15" <?php if($my_station_profile->state == "15") { echo "selected"; } ?>>15 Tochigi</option>
+								<option value="16" <?php if($my_station_profile->state == "16") { echo "selected"; } ?>>16 Gunma</option>
+								<option value="17" <?php if($my_station_profile->state == "17") { echo "selected"; } ?>>17 Yamanashi</option>
+								<option value="18" <?php if($my_station_profile->state == "18") { echo "selected"; } ?>>18 Shizuoka</option>
+								<option value="19" <?php if($my_station_profile->state == "19") { echo "selected"; } ?>>19 Gifu</option>
+								<option value="20" <?php if($my_station_profile->state == "20") { echo "selected"; } ?>>20 Aichi</option>
+								<option value="21" <?php if($my_station_profile->state == "21") { echo "selected"; } ?>>21 Mie</option>
+								<option value="22" <?php if($my_station_profile->state == "22") { echo "selected"; } ?>>22 Kyoto</option>
+								<option value="23" <?php if($my_station_profile->state == "23") { echo "selected"; } ?>>23 Shiga</option>
+								<option value="24" <?php if($my_station_profile->state == "24") { echo "selected"; } ?>>24 Nara</option>
+								<option value="25" <?php if($my_station_profile->state == "25") { echo "selected"; } ?>>25 Osaka</option>
+								<option value="26" <?php if($my_station_profile->state == "26") { echo "selected"; } ?>>26 Wakayama</option>
+								<option value="27" <?php if($my_station_profile->state == "27") { echo "selected"; } ?>>27 Hyogo</option>
+								<option value="28" <?php if($my_station_profile->state == "28") { echo "selected"; } ?>>28 Toyama</option>
+								<option value="29" <?php if($my_station_profile->state == "29") { echo "selected"; } ?>>29 Fukui</option>
+								<option value="30" <?php if($my_station_profile->state == "30") { echo "selected"; } ?>>30 Ishikawa</option>
+								<option value="31" <?php if($my_station_profile->state == "31") { echo "selected"; } ?>>31 Okayama</option>
+								<option value="32" <?php if($my_station_profile->state == "32") { echo "selected"; } ?>>32 Shimane</option>
+								<option value="33" <?php if($my_station_profile->state == "33") { echo "selected"; } ?>>33 Yamaguchi</option>
+								<option value="34" <?php if($my_station_profile->state == "34") { echo "selected"; } ?>>34 Tottori</option>
+								<option value="35" <?php if($my_station_profile->state == "35") { echo "selected"; } ?>>35 Hiroshima</option>
+								<option value="36" <?php if($my_station_profile->state == "36") { echo "selected"; } ?>>36 Kagawa</option>
+								<option value="37" <?php if($my_station_profile->state == "37") { echo "selected"; } ?>>37 Tokushima</option>
+								<option value="38" <?php if($my_station_profile->state == "38") { echo "selected"; } ?>>38 Ehime</option>
+								<option value="39" <?php if($my_station_profile->state == "39") { echo "selected"; } ?>>39 Kochi</option>
+								<option value="40" <?php if($my_station_profile->state == "40") { echo "selected"; } ?>>40 Fukuoka</option>
+								<option value="41" <?php if($my_station_profile->state == "41") { echo "selected"; } ?>>41 Saga</option>
+								<option value="42" <?php if($my_station_profile->state == "42") { echo "selected"; } ?>>42 Nagasaki</option>
+								<option value="43" <?php if($my_station_profile->state == "43") { echo "selected"; } ?>>43 Kumamoto</option>
+								<option value="44" <?php if($my_station_profile->state == "44") { echo "selected"; } ?>>44 Oita</option>
+								<option value="45" <?php if($my_station_profile->state == "45") { echo "selected"; } ?>>45 Miyazaki</option>
+								<option value="46" <?php if($my_station_profile->state == "46") { echo "selected"; } ?>>46 Kagoshima</option>
+								<option value="47" <?php if($my_station_profile->state == "47") { echo "selected"; } ?>>47 Okinawa</option>
+							</select>
+							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
+						</div>
+
+						<div class="mb-3" id="china_state">
+							<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
+							<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
+								<option value=""></option>
+								<option value="AH" <?php if($my_station_profile->state == "AH") { echo "selected"; } ?>>AH Anhui</option>
+								<option value="BJ" <?php if($my_station_profile->state == "BJ") { echo "selected"; } ?>>BJ Beijing</option>
+								<option value="CQ" <?php if($my_station_profile->state == "CQ") { echo "selected"; } ?>>CQ Chongqing</option>
+								<option value="FJ" <?php if($my_station_profile->state == "FJ") { echo "selected"; } ?>>FJ Fujian</option>
+								<option value="GD" <?php if($my_station_profile->state == "GD") { echo "selected"; } ?>>GD Guangdong</option>
+								<option value="GS" <?php if($my_station_profile->state == "GS") { echo "selected"; } ?>>GS Gansu</option>
+								<option value="GX" <?php if($my_station_profile->state == "GX") { echo "selected"; } ?>>GX Guangxi</option>
+								<option value="GZ" <?php if($my_station_profile->state == "GZ") { echo "selected"; } ?>>GZ Guizhou</option>
+								<option value="HA" <?php if($my_station_profile->state == "HA") { echo "selected"; } ?>>HA Henan</option>
+								<option value="HB" <?php if($my_station_profile->state == "HB") { echo "selected"; } ?>>HB Hubei</option>
+								<option value="HE" <?php if($my_station_profile->state == "HE") { echo "selected"; } ?>>HE Hebei</option>
+								<option value="HI" <?php if($my_station_profile->state == "HI") { echo "selected"; } ?>>HI Hainan</option>
+								<option value="HL" <?php if($my_station_profile->state == "HL") { echo "selected"; } ?>>HL Heilongjiang</option>
+								<option value="HN" <?php if($my_station_profile->state == "HN") { echo "selected"; } ?>>HN Hunan</option>
+								<option value="JL" <?php if($my_station_profile->state == "JL") { echo "selected"; } ?>>JL Jilin</option>
+								<option value="JS" <?php if($my_station_profile->state == "JS") { echo "selected"; } ?>>JS Jiangsu</option>
+								<option value="JX" <?php if($my_station_profile->state == "JX") { echo "selected"; } ?>>JX Jiangxi</option>
+								<option value="LN" <?php if($my_station_profile->state == "LN") { echo "selected"; } ?>>LN Liaoning</option>
+								<option value="NM" <?php if($my_station_profile->state == "NM") { echo "selected"; } ?>>NM Nei Mongol</option>
+								<option value="NX" <?php if($my_station_profile->state == "NX") { echo "selected"; } ?>>NX Ningxia</option>
+								<option value="QH" <?php if($my_station_profile->state == "QH") { echo "selected"; } ?>>QH Qinghai</option>
+								<option value="SC" <?php if($my_station_profile->state == "SC") { echo "selected"; } ?>>SC Sichuan</option>
+								<option value="SD" <?php if($my_station_profile->state == "SD") { echo "selected"; } ?>>SD Shandong</option>
+								<option value="SH" <?php if($my_station_profile->state == "SH") { echo "selected"; } ?>>SH Shanghai</option>
+								<option value="SN" <?php if($my_station_profile->state == "SN") { echo "selected"; } ?>>SN Shaanxi</option>
+								<option value="SX" <?php if($my_station_profile->state == "SX") { echo "selected"; } ?>>SX Shanxi</option>
+								<option value="TJ" <?php if($my_station_profile->state == "TJ") { echo "selected"; } ?>>TJ Tianjin</option>
+								<option value="XJ" <?php if($my_station_profile->state == "XJ") { echo "selected"; } ?>>XJ Xinjiang</option>
+								<option value="XZ" <?php if($my_station_profile->state == "XZ") { echo "selected"; } ?>>XZ Xizang</option>
+								<option value="YN" <?php if($my_station_profile->state == "YN") { echo "selected"; } ?>>YN Yunnan</option>
+								<option value="ZJ" <?php if($my_station_profile->state == "ZJ") { echo "selected"; } ?>>ZJ Zhejiang</option>
+							</select>
+							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
+						</div>
+
 						<!-- US County -->
 						<div class="mb-3">
 							<label for="stationCntyInput"><?php echo lang("station_location_county"); ?></label>

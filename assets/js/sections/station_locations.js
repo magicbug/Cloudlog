@@ -41,6 +41,8 @@ $(document).ready( function () {
 		'209': 'belgium_state',
 		'248': 'italy_state',
         '263': 'netherlands_state',
+        '318': 'china_state',
+        '339': 'japan_state',
         '6': 'us_state' // Alaska
     };
 
@@ -48,7 +50,7 @@ $(document).ready( function () {
      * Helper function to hide and disable all state inputs
      */
     function hideAllStates() {
-        $("#canada_state, #aland_state, #asiatic_russia_state, #belarus_state, #mexico_state, #eu_russia_state, #argentina_state, #brazil_state, #chile_state, #us_state, #paraguay_state, #korea_state, #uruguay_state, #venezuela_state, #australia_state, #png_state, #nz_state, #belgium_state, #italy_state, #netherlands_state")
+        $("#canada_state, #aland_state, #asiatic_russia_state, #belarus_state, #mexico_state, #eu_russia_state, #argentina_state, #brazil_state, #chile_state, #us_state, #paraguay_state, #korea_state, #uruguay_state, #venezuela_state, #australia_state, #png_state, #nz_state, #belgium_state, #italy_state, #netherlands_state, #china_state, #japan_state")
             .hide()
             .find('input, select, textarea')
             .prop('disabled', true);
@@ -76,9 +78,6 @@ $(document).ready( function () {
     if (stateToShow) {
         // Show the selected state and enable its inputs
         showState(stateToShow);
-    } else {
-        // If no state matches the selected value, show 'us_state' by default
-        showState('us_state');
     }
 
     /**
@@ -87,12 +86,14 @@ $(document).ready( function () {
      */
     $('#dxcc_select').change(function(){
         var selectedValue = $(this).val();
-        var stateToShow = stateMap[selectedValue] || 'us_state';
+        var stateToShow = stateMap[selectedValue];
     
         // Hide all states and disable their inputs
         hideAllStates();
     
-        // Show the selected state and enable its inputs
-        showState(stateToShow);
+        if (stateToShow) {
+            // Show the selected state and enable its inputs
+            showState(stateToShow);
+        }
     });
 } );

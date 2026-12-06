@@ -21,6 +21,16 @@ if ($station_profile->state != "" && $station_profile->station_country == "CANAD
 	$lotw_ca_province = strtoupper($CI->lotw_ca_province_map($station_profile->state));
 }
 
+$cn_province = '';
+if ((string) $lotw_cert_info->cert_dxcc_id === '318') {
+	$cn_province = $CI->lotw_cn_province_map($station_profile->state);
+}
+
+$ja_prefecture = '';
+if ((string) $lotw_cert_info->cert_dxcc_id === '339') {
+	$ja_prefecture = $CI->lotw_ja_prefecture_map($station_profile->state);
+}
+
 $us_state = '';
 $us_county = '';
 $station_dxcc = (string) $station_profile->station_dxcc;
@@ -61,6 +71,8 @@ if ($station_dxcc === '291' || $station_dxcc === '6' || $station_dxcc === '110')
 
 <?php if($lotw_ca_province != '') { ?><CA_PROVINCE:<?php echo strlen($lotw_ca_province); ?>><?php echo $lotw_ca_province; ?><?php } ?>
 
+<?php if($cn_province !== '') { ?><CN_PROVINCE:<?php echo strlen($cn_province); ?>><?php echo $cn_province; ?><?php } ?>
+
 <?php if($station_cq !== '') { ?><CQZ:<?php echo strlen($station_cq); ?>><?php echo $station_cq; ?><?php } ?>
 
 <?php if($lotw_region_fields['FI_KUNTA'] !== '') { ?><FI_KUNTA:<?php echo strlen($lotw_region_fields['FI_KUNTA']); ?>><?php echo $lotw_region_fields['FI_KUNTA']; ?><?php } ?>
@@ -70,6 +82,8 @@ if ($station_dxcc === '291' || $station_dxcc === '6' || $station_dxcc === '110')
 <?php if($station_iota !== '') { ?><IOTA:<?php echo strlen($station_iota); ?>><?php echo $station_iota; ?><?php } ?>
 
 <?php if($station_itu !== '') { ?><ITUZ:<?php echo strlen($station_itu); ?>><?php echo $station_itu; ?><?php } ?>
+
+<?php if($ja_prefecture !== '') { ?><JA_PREFECTURE:<?php echo strlen($ja_prefecture); ?>><?php echo $ja_prefecture; ?><?php } ?>
 
 <?php if($lotw_region_fields['RU_OBLAST'] !== '') { ?><RU_OBLAST:<?php echo strlen($lotw_region_fields['RU_OBLAST']); ?>><?php echo $lotw_region_fields['RU_OBLAST']; ?><?php } ?>
 
@@ -108,6 +122,10 @@ if ($lotw_ca_province != '') {
 	$sign_string .= strtoupper($lotw_ca_province);
 }
 
+if ($cn_province !== '') {
+	$sign_string .= strtoupper($cn_province);
+}
+
 if ($station_cq !== '') {
 	$sign_string .= $station_cq;
 }
@@ -126,6 +144,10 @@ if ($station_iota !== '') {
 
 if ($station_itu !== '') {
 	$sign_string .= $station_itu;
+}
+
+if ($ja_prefecture !== '') {
+	$sign_string .= $ja_prefecture;
 }
 
 if ($lotw_region_fields['RU_OBLAST'] !== '') {
