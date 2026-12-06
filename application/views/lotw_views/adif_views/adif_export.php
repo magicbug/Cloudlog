@@ -1,5 +1,6 @@
 <?php
 $CI =& get_instance(); 
+$lotw_region_fields = $CI->lotw_region_fields($station_profile, $lotw_cert_info->cert_dxcc_id);
 $clean_cert = trim($lotw_cert_info->cert);
 $cert1 = str_replace("-----BEGIN CERTIFICATE-----", "", $clean_cert);
 $cert2 = str_replace("-----END CERTIFICATE-----", "", $cert1);
@@ -13,6 +14,11 @@ if (isset($station_profile->station_cq) && (string) $station_profile->station_cq
 $station_itu = '';
 if (isset($station_profile->station_itu) && (string) $station_profile->station_itu !== '') {
 	$station_itu = (string) (int) $station_profile->station_itu;
+}
+
+$lotw_ca_province = '';
+if ($station_profile->state != "" && $station_profile->station_country == "CANADA") {
+	$lotw_ca_province = strtoupper($CI->lotw_ca_province_map($station_profile->state));
 }
 
 $us_state = '';
@@ -51,20 +57,25 @@ if ($station_dxcc === '291' || $station_dxcc === '6' || $station_dxcc === '110')
 
 <DXCC:<?php echo strlen($lotw_cert_info->cert_dxcc_id); ?>><?php echo $lotw_cert_info->cert_dxcc_id; ?>
 
-<?php if($station_gridsquare !== '') { ?><GRIDSQUARE:<?php echo strlen($station_gridsquare); ?>><?php echo $station_gridsquare; ?><?php } ?>
+<?php if($lotw_region_fields['AU_STATE'] !== '') { ?><AU_STATE:<?php echo strlen($lotw_region_fields['AU_STATE']); ?>><?php echo $lotw_region_fields['AU_STATE']; ?><?php } ?>
 
-<?php if($station_itu !== '') { ?><ITUZ:<?php echo strlen($station_itu); ?>><?php echo $station_itu; ?><?php } ?>
+<?php if($lotw_ca_province != '') { ?><CA_PROVINCE:<?php echo strlen($lotw_ca_province); ?>><?php echo $lotw_ca_province; ?><?php } ?>
 
 <?php if($station_cq !== '') { ?><CQZ:<?php echo strlen($station_cq); ?>><?php echo $station_cq; ?><?php } ?>
 
+<?php if($lotw_region_fields['FI_KUNTA'] !== '') { ?><FI_KUNTA:<?php echo strlen($lotw_region_fields['FI_KUNTA']); ?>><?php echo $lotw_region_fields['FI_KUNTA']; ?><?php } ?>
+
+<?php if($station_gridsquare !== '') { ?><GRIDSQUARE:<?php echo strlen($station_gridsquare); ?>><?php echo $station_gridsquare; ?><?php } ?>
+
 <?php if($station_iota !== '') { ?><IOTA:<?php echo strlen($station_iota); ?>><?php echo $station_iota; ?><?php } ?>
 
-<?php $lotw_ca_province = ''; if ($station_profile->state != "" && $station_profile->station_country == "CANADA") { $lotw_ca_province = strtoupper($CI->lotw_ca_province_map($station_profile->state)); } ?>
-<?php if($lotw_ca_province != '') { ?><CA_PROVINCE:<?php echo strlen($lotw_ca_province); ?>><?php echo $lotw_ca_province; ?><?php } ?>
+<?php if($station_itu !== '') { ?><ITUZ:<?php echo strlen($station_itu); ?>><?php echo $station_itu; ?><?php } ?>
 
-<?php if($us_state !== '') { ?><US_STATE:<?php echo strlen($us_state); ?>><?php echo $us_state; ?><?php } ?>
+<?php if($lotw_region_fields['RU_OBLAST'] !== '') { ?><RU_OBLAST:<?php echo strlen($lotw_region_fields['RU_OBLAST']); ?>><?php echo $lotw_region_fields['RU_OBLAST']; ?><?php } ?>
 
 <?php if($us_county !== '') { ?><US_COUNTY:<?php echo strlen($us_county); ?>><?php echo $us_county; ?><?php } ?>
+
+<?php if($us_state !== '') { ?><US_STATE:<?php echo strlen($us_state); ?>><?php echo $us_state; ?><?php } ?>
 
 <EOR>
 
@@ -89,34 +100,43 @@ foreach ($qsos->result() as $qso) {
 
 	$sign_string = "";
 
-// Adds CA Prov
+if ($lotw_region_fields['AU_STATE'] !== '') {
+	$sign_string .= strtoupper($lotw_region_fields['AU_STATE']);
+}
+
 if ($lotw_ca_province != '') {
 	$sign_string .= strtoupper($lotw_ca_province);
 }
 
-// Add CQ Zone
-if($station_cq !== '') {
+if ($station_cq !== '') {
 	$sign_string .= $station_cq;
 }
 
-// Add Gridsquare
-if($station_gridsquare !== '') {
+if ($lotw_region_fields['FI_KUNTA'] !== '') {
+	$sign_string .= strtoupper($lotw_region_fields['FI_KUNTA']);
+}
+
+if ($station_gridsquare !== '') {
 	$sign_string .= $station_gridsquare;
 }
 
-if($station_iota !== '') {
+if ($station_iota !== '') {
 	$sign_string .= $station_iota;
 }
 
-if($station_itu !== '') {
+if ($station_itu !== '') {
 	$sign_string .= $station_itu;
 }
 
-if($us_county !== '') {
+if ($lotw_region_fields['RU_OBLAST'] !== '') {
+	$sign_string .= strtoupper($lotw_region_fields['RU_OBLAST']);
+}
+
+if ($us_county !== '') {
 	$sign_string .= strtoupper($us_county);
 }
 
-if($us_state !== '') {
+if ($us_state !== '') {
 	$sign_string .= strtoupper($us_state);
 }
 
@@ -132,15 +152,15 @@ if($qso->COL_CALL) {
 	$sign_string .= strtoupper($qso->COL_CALL);
 }
 
-if($qso->COL_FREQ != "" && $qso->COL_FREQ != "0") {
+if ($qso->COL_FREQ != "" && $qso->COL_FREQ != "0") {
 	$sign_string .= strtoupper($freq_in_mhz);
 }
 
-if($qso->COL_FREQ_RX != "" && $qso->COL_FREQ_RX != "0") {
+if ($qso->COL_FREQ_RX != "" && $qso->COL_FREQ_RX != "0") {
 	$sign_string .= strtoupper($freq_in_mhz_rx);
 }
 
-if($qso->COL_MODE) {
+if ($qso->COL_MODE) {
 	$sign_string .= $lotw_mode;
 }
 

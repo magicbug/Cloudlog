@@ -1560,6 +1560,64 @@ class Lotw extends CI_Controller {
 	}
 
 	/*
+	|	Function: lotw_region_fields
+	|	Requires: station profile object, cert/station DXCC id
+	|	Returns: AU_STATE, FI_KUNTA, RU_OBLAST values for LoTW tSTATION / SIGNDATA (empty if omitted)
+	*/
+	function lotw_region_fields($station_profile, $dxcc) {
+		$this->config->load('lotw_region');
+
+		$fields = array(
+			'AU_STATE' => '',
+			'FI_KUNTA' => '',
+			'RU_OBLAST' => '',
+		);
+
+		$dxcc = (string) $dxcc;
+		$state = '';
+		if (isset($station_profile->state)) {
+			$state = trim((string) $station_profile->state);
+		}
+
+		if ($state === '') {
+			return $fields;
+		}
+
+		if ($dxcc === '150') {
+			$au_state = strtoupper($state);
+			$whitelist = $this->config->item('lotw_au_states');
+			if (is_array($whitelist) && in_array($au_state, $whitelist, true)) {
+				$fields['AU_STATE'] = $au_state;
+			}
+		}
+
+		if ($dxcc === '5') {
+			$kunta = ltrim($state, '0');
+			if ($kunta === '') {
+				$kunta = '0';
+			}
+			$whitelist = $this->config->item('lotw_fi_kunta_5');
+			if (is_array($whitelist) && in_array($kunta, $whitelist, true)) {
+				$fields['FI_KUNTA'] = $kunta;
+			}
+		}
+
+		if ($dxcc === '15' || $dxcc === '54') {
+			$code = strtoupper($state);
+			$map = $this->config->item($dxcc === '15' ? 'lotw_ru_oblast_map_15' : 'lotw_ru_oblast_map_54');
+			if (is_array($map) && isset($map[$code])) {
+				$code = $map[$code];
+			}
+			$whitelist = $this->config->item($dxcc === '15' ? 'lotw_ru_oblast_whitelist_15' : 'lotw_ru_oblast_whitelist_54');
+			if (is_array($whitelist) && in_array($code, $whitelist, true)) {
+				$fields['RU_OBLAST'] = $code;
+			}
+		}
+
+		return $fields;
+	}
+
+	/*
 	|	Function: mode_map
 	|	Requires: mode as $mode, submode as $submode
 	|
