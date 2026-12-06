@@ -6529,7 +6529,10 @@ class Logbook_model extends CI_Model
     $this->db->where('COL_LOTW_QSL_SENT', NULL);
     $this->db->or_where('COL_LOTW_QSL_SENT !=', "Y");
     $this->db->group_end();
-    $this->db->where_not_in('COL_PROP_MODE', $lotw_unsupported_modes);
+    $this->db->group_start();
+    $this->db->where('COL_PROP_MODE IS NULL', null, false);
+    $this->db->or_where_not_in('COL_PROP_MODE', $lotw_unsupported_modes);
+    $this->db->group_end();
     $this->db->where('COL_TIME_ON >=', $start_date);
     $this->db->where('COL_TIME_ON <=', $end_date);
     $this->db->order_by("COL_TIME_ON", "desc");
