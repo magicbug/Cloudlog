@@ -281,41 +281,6 @@ class eqsl extends CI_Controller
 			if ($rows != '') {
 				$data['eqsl_table'] = $this->generateResultTable($custom_date_format, $rows);
 			}
-		} else {
-			try {
-				if ($use_mapping_mode) {
-					$processed_qso_ids = array();
-					$pending_qsos = array();
-					foreach ($active_mappings as $mapping) {
-						$qslsnotsent = $this->eqslmethods_model->eqsl_not_yet_sent_for_station($mapping['station_id'], $mapping['eqsl_qth_nickname']);
-						if (!is_object($qslsnotsent) || !method_exists($qslsnotsent, 'result_array')) {
-							continue;
-						}
-						foreach ($qslsnotsent->result_array() as $qsl) {
-							$qso_id = (int) $qsl['COL_PRIMARY_KEY'];
-							if (isset($processed_qso_ids[$qso_id])) {
-								continue;
-							}
-							$processed_qso_ids[$qso_id] = true;
-							$qsl['eqslqthnickname'] = $mapping['eqsl_qth_nickname'];
-							$pending_qsos[] = $qsl;
-						}
-					}
-
-					if (!empty($pending_qsos)) {
-						$data['eqsl_table'] = $this->writeEqslNotSent($pending_qsos, $custom_date_format);
-					}
-				} else {
-					$qslsnotsent = $this->eqslmethods_model->eqsl_not_yet_sent();
-					if (is_object($qslsnotsent) && method_exists($qslsnotsent, 'num_rows') && $qslsnotsent->num_rows() > 0) {
-						$data['eqsl_table'] = $this->writeEqslNotSent($qslsnotsent->result_array(), $custom_date_format);
-					} elseif (!is_object($qslsnotsent)) {
-						log_message('error', 'eQSL export: pending QSO query failed: ' . json_encode($this->db->error()));
-					}
-				}
-			} catch (Throwable $e) {
-				log_message('error', 'eQSL export: unable to build pending upload table: ' . $e->getMessage());
-			}
 		}
 
 		$this->load->view('interface_assets/header', $data);
