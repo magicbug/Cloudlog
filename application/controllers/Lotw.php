@@ -1,6 +1,9 @@
 <?php if ( ! defined('BASEPATH')) exit('No direct script access allowed');
 
 class Lotw extends CI_Controller {
+
+	const LOTW_UPLOAD_BATCH_SIZE = 500;
+
  /*
 	|--------------------------------------------------------------------------
 	| Controller: Lotw
@@ -263,9 +266,9 @@ class Lotw extends CI_Controller {
 		if ($station_profiles->num_rows() >= 1) {
 
 			foreach ($station_profiles->result() as $station_profile) {
-				
-				// Array of QSO IDs being Uploaded for this station profile
-				$qso_id_array = array();
+
+				$had_pending_qsos = false;
+				$upload_batch = 0;
 
 				// Get Certificate Data
 				$this->load->model('LotwCert');
@@ -289,117 +292,144 @@ class Lotw extends CI_Controller {
 					continue;
 				}
 
-				// Get QSOs
-
 				$this->load->model('Logbook_model');
 
-				$data['qsos'] = $this->Logbook_model->get_lotw_qsos_to_upload($data['station_profile']->station_id, $data['lotw_cert_info']->qso_start_date, $data['lotw_cert_info']->qso_end_date);
+				while (true) {
+					$data['lotw_written_qso_ids'] = array();
+					$data['qsos'] = $this->Logbook_model->get_lotw_qsos_to_upload(
+						$data['station_profile']->station_id,
+						$data['lotw_cert_info']->qso_start_date,
+						$data['lotw_cert_info']->qso_end_date,
+						self::LOTW_UPLOAD_BATCH_SIZE
+					);
 
-				// Nothing to upload
-				if(empty($data['qsos']->result())){
+					if (empty($data['qsos']->result())) {
+						break;
+					}
+
+					$had_pending_qsos = true;
+					$upload_batch++;
+
+					// Build File to save
+					$adif_to_save = $this->load->view('lotw_views/adif_views/adif_export', $data, TRUE);
+					$qso_id_array = $data['lotw_written_qso_ids'];
+
+					if (empty($qso_id_array)) {
+						log_message('error', 'LoTW: no signable QSOs in upload batch for station '.$station_profile->station_id.'; stopping uploads for this station this run');
+						break;
+					}
+
+					// create folder to store upload file
+					if (!file_exists('./uploads/lotw')) {
+						mkdir('./uploads/lotw', 0775, true);
+					}
+
+					// Build Filename
+					$filename_for_saving = './uploads/lotw/'.preg_replace('/[^a-z0-9]+/', '-', strtolower($data['lotw_cert_info']->callsign))."-".date("Y-m-d-H-i-s")."-batch-".$upload_batch."-cloudlog.tq8";
+
+					$gzdata = gzencode($adif_to_save, 9);
+					$fp = fopen($filename_for_saving, "w");
+					fwrite($fp, $gzdata);
+					fclose($fp);
+
+					//The URL that accepts the file upload.
+					$url = 'https://lotw.arrl.org/lotw/upload';
+
+					//The name of the field for the uploaded file.
+					$uploadFieldName = 'upfile';
+
+					//The full path to the file that you want to upload
+					$filePath = realpath($filename_for_saving);
+
+					//Initiate cURL
+					$ch = curl_init();
+
+					//Set the URL
+					curl_setopt($ch, CURLOPT_URL, $url);
+
+					//Set the HTTP request to POST
+					curl_setopt($ch, CURLOPT_POST, true);
+
+					//Tell cURL to return the output as a string.
+					curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+					curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
+					curl_setopt($ch, CURLOPT_TIMEOUT, 300);
+
+					//Use the recommended way, creating a CURLFile object.
+					$uploadfile = curl_file_create($filePath);
+					$uploadfile->setPostFilename(basename($filePath));
+
+					//Setup our POST fields
+					$postFields = array(
+						$uploadFieldName => $uploadfile
+					);
+
+					curl_setopt($ch, CURLOPT_POSTFIELDS, $postFields);
+
+					//Execute the request
+					$result = curl_exec($ch);
+
+					if (curl_errno($ch)) {
+						$curl_error = curl_error($ch);
+						log_message('error', 'LoTW upload cURL error for '.$station_profile->station_callsign.': '.$curl_error);
+						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
+						curl_close($ch);
+						if (is_file($filename_for_saving)) {
+							unlink($filename_for_saving);
+						}
+						break;
+					}
+
+					curl_close($ch);
+
+					$pos = strpos($result, "<!-- .UPL. accepted -->");
+
+					if ($pos === false) {
+						// Upload of TQ8 Failed for unknown reason
+						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
+					} else {
+						// Upload of TQ8 was successfull
+
+						echo "Upload Successful - ".$filename_for_saving."<br>";
+
+						// Use transaction for data consistency
+						$this->db->trans_begin();
+
+						try {
+							$this->LotwCert->last_upload($data['lotw_cert_info']->lotw_cert_id);
+
+							// Mark QSOs as Sent (batch update for performance)
+							if (!empty($qso_id_array)) {
+								$affected_rows = $this->Logbook_model->mark_lotw_sent_batch($qso_id_array);
+								if ($this->user_model->authorize(2)) {
+									echo "Marked ".$affected_rows." QSOs as sent to LoTW<br>";
+								}
+							}
+
+							$this->db->trans_commit();
+						} catch (Exception $e) {
+							$this->db->trans_rollback();
+							echo "Database update failed for ".$station_profile->station_callsign.": ".$e->getMessage()."<br>";
+							break;
+						}
+					}
+
+					// Delete TQ8 File - This is done regardless of whether upload was succcessful
+					if (is_file($filename_for_saving)) {
+						unlink($filename_for_saving);
+					}
+
+					if ($pos === false) {
+						break;
+					}
+				}
+
+				if (!$had_pending_qsos) {
 					if ($this->user_model->authorize(2)) {	// Only be verbose if we have a session
 						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") No QSOs to Upload <br>";
 					}
-					continue;
 				}
-
-				foreach ($data['qsos']->result() as $temp_qso) {
-					array_push($qso_id_array, $temp_qso->COL_PRIMARY_KEY);
-				}
-
-				// Build File to save
-				$adif_to_save = $this->load->view('lotw_views/adif_views/adif_export', $data, TRUE);
-
-				// create folder to store upload file
-				if (!file_exists('./uploads/lotw')) {
-					mkdir('./uploads/lotw', 0775, true);
-				}
-
-				// Build Filename
-				$filename_for_saving = './uploads/lotw/'.preg_replace('/[^a-z0-9]+/', '-', strtolower($data['lotw_cert_info']->callsign))."-".date("Y-m-d-H-i-s")."-cloudlog.tq8";
-
-				$gzdata = gzencode($adif_to_save, 9);
-				$fp = fopen($filename_for_saving, "w");
-				fwrite($fp, $gzdata);
-				fclose($fp);
-
-				//The URL that accepts the file upload.
-				$url = 'https://lotw.arrl.org/lotw/upload';
-
-				//The name of the field for the uploaded file.
-				$uploadFieldName = 'upfile';
-
-				//The full path to the file that you want to upload
-				$filePath = realpath($filename_for_saving);
-
-				//Initiate cURL
-				$ch = curl_init();
-
-				//Set the URL
-				curl_setopt($ch, CURLOPT_URL, $url);
-
-				//Set the HTTP request to POST
-				curl_setopt($ch, CURLOPT_POST, true);
-
-				//Tell cURL to return the output as a string.
-				curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-
-				//Use the recommended way, creating a CURLFile object.
-				$uploadfile = curl_file_create($filePath);
-				$uploadfile->setPostFilename(basename($filePath));
-
-				//Setup our POST fields
-				$postFields = array(
-					$uploadFieldName => $uploadfile
-				);
-
-				curl_setopt($ch, CURLOPT_POSTFIELDS, $postFields);
-
-				//Execute the request
-				$result = curl_exec($ch);
-
-				//If an error occured, throw an exception
-				//with the error message.
-				if(curl_errno($ch)){
-					throw new Exception(curl_error($ch));
-
-					// Upload of TQ8 Failed for unknown reason
-					echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
-				}
-
-				$pos = strpos($result, "<!-- .UPL. accepted -->");
-
-				if ($pos === false) {
-					// Upload of TQ8 Failed for unknown reason
-					echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
-				} else {
-					// Upload of TQ8 was successfull
-
-					echo "Upload Successful - ".$filename_for_saving."<br>";
-
-					// Use transaction for data consistency
-					$this->db->trans_begin();
-
-					try {
-						$this->LotwCert->last_upload($data['lotw_cert_info']->lotw_cert_id);
-
-						// Mark QSOs as Sent (batch update for performance)
-						if (!empty($qso_id_array)) {
-							$affected_rows = $this->Logbook_model->mark_lotw_sent_batch($qso_id_array);
-							if ($this->user_model->authorize(2)) {
-								echo "Marked ".$affected_rows." QSOs as sent to LoTW<br>";
-							}
-						}
-
-						$this->db->trans_commit();
-					} catch (Exception $e) {
-						$this->db->trans_rollback();
-						echo "Database update failed for ".$station_profile->station_callsign.": ".$e->getMessage()."<br>";
-					}
-				}
-
-				// Delete TQ8 File - This is done regardless of whether upload was succcessful
-				unlink(realpath($filename_for_saving));
 			}
 		} else {
 			echo "No Station Profiles found to upload to LoTW";
@@ -1309,7 +1339,11 @@ class Lotw extends CI_Controller {
 		  return $signature_b64."\n";
 		}
 
+		if (defined('PHP_MAJOR_VERSION') && PHP_MAJOR_VERSION < 8) {
+		  openssl_free_key($pkeyid);
+		}
 
+		return false;
 	}
 
 	/*

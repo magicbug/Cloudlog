@@ -6516,7 +6516,7 @@ class Logbook_model extends CI_Model
     return $query->result();
   }
 
-  function get_lotw_qsos_to_upload($station_id, $start_date, $end_date)
+  function get_lotw_qsos_to_upload($station_id, $start_date, $end_date, $limit = null)
   {
 
     // Missing in tqsl 2.7.3 config.xml
@@ -6533,6 +6533,10 @@ class Logbook_model extends CI_Model
     $this->db->where('COL_TIME_ON >=', $start_date);
     $this->db->where('COL_TIME_ON <=', $end_date);
     $this->db->order_by("COL_TIME_ON", "desc");
+
+    if ($limit !== null) {
+      $this->db->limit((int) $limit);
+    }
 
     $query = $this->db->get($this->config->item('table_name'));
 
