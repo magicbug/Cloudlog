@@ -1,5 +1,6 @@
 <?php
 $CI =& get_instance(); 
+$lotw_region_fields = $CI->lotw_region_fields($station_profile, $lotw_cert_info->cert_dxcc_id);
 $clean_cert = trim($lotw_cert_info->cert);
 $cert1 = str_replace("-----BEGIN CERTIFICATE-----", "", $clean_cert);
 $cert2 = str_replace("-----END CERTIFICATE-----", "", $cert1);
@@ -25,7 +26,13 @@ $cert2 = str_replace("-----END CERTIFICATE-----", "", $cert1);
 
 <?php if(isset($station_profile->station_cq)) { ?><CQZ:<?php echo strlen($station_profile->station_cq); ?>><?php echo $station_profile->station_cq; ?><?php } ?>
 
+<?php if($lotw_region_fields['FI_KUNTA'] !== '') { ?><FI_KUNTA:<?php echo strlen($lotw_region_fields['FI_KUNTA']); ?>><?php echo $lotw_region_fields['FI_KUNTA']; ?><?php } ?>
+
 <?php if(isset($station_profile->station_iota)) { ?><IOTA:<?php echo strlen($station_profile->station_iota); ?>><?php echo $station_profile->station_iota; ?><?php } ?>
+
+<?php if($lotw_region_fields['RU_OBLAST'] !== '') { ?><RU_OBLAST:<?php echo strlen($lotw_region_fields['RU_OBLAST']); ?>><?php echo $lotw_region_fields['RU_OBLAST']; ?><?php } ?>
+
+<?php if($lotw_region_fields['AU_STATE'] !== '') { ?><AU_STATE:<?php echo strlen($lotw_region_fields['AU_STATE']); ?>><?php echo $lotw_region_fields['AU_STATE']; ?><?php } ?>
 
 <?php if($station_profile->state != "" && $station_profile->station_country == "CANADA") { ?><CA_PROVINCE:<?php echo strlen($CI->lotw_ca_province_map($station_profile->state)); ?>><?php echo $CI->lotw_ca_province_map($station_profile->state); ?><?php } ?>
 
@@ -70,6 +77,10 @@ $cert2 = str_replace("-----END CERTIFICATE-----", "", $cert1);
 
 $sign_string = "";
 
+if($lotw_region_fields['AU_STATE'] !== '') {
+	$sign_string .= strtoupper($lotw_region_fields['AU_STATE']);
+}
+
 // Adds CA Prov
 if($station_profile->state != "" && $station_profile->station_country == "CANADA") {
 	$sign_string .= strtoupper($station_profile->state);
@@ -78,6 +89,10 @@ if($station_profile->state != "" && $station_profile->station_country == "CANADA
 // Add CQ Zone
 if($station_profile->station_cq) {
 	$sign_string .= $station_profile->station_cq;
+}
+
+if($lotw_region_fields['FI_KUNTA'] !== '') {
+	$sign_string .= strtoupper($lotw_region_fields['FI_KUNTA']);
 }
 
 // Add Gridsquare
@@ -91,6 +106,10 @@ if($station_profile->station_iota) {
 
 if($station_profile->station_itu) {
 	$sign_string .= $station_profile->station_itu;
+}
+
+if($lotw_region_fields['RU_OBLAST'] !== '') {
+	$sign_string .= strtoupper($lotw_region_fields['RU_OBLAST']);
 }
 
 if($station_profile->station_cnty != "" && $station_profile->station_country == "UNITED STATES OF AMERICA") {
