@@ -116,7 +116,7 @@ class Lotw extends CI_Controller {
 		}
 
 		$config['upload_path']          = './uploads/lotw/certs';
-    	$config['allowed_types']        = 'p12';
+    	$config['allowed_types']        = 'p12|tq8|tq5|adi';
 
 		$this->load->library('upload', $config);
 
@@ -148,19 +148,22 @@ class Lotw extends CI_Controller {
         	//Upload of P12 successful
         	$data = array('upload_data' => $this->upload->data());
         	$uploaded_cert_path = $data['upload_data']['full_path'];
+        	$uploaded_client_name = isset($data['upload_data']['client_name'])
+        		? $data['upload_data']['client_name']
+        		: $data['upload_data']['file_name'];
         	$cert_import_error = '';
+
+        	$wrong_file_message = $this->validate_lotw_cert_upload_file($uploaded_cert_path, $uploaded_client_name);
+        	if ($wrong_file_message !== false) {
+        		$this->abort_lotw_cert_upload($uploaded_cert_path, $wrong_file_message, $is_htmx);
+        		return;
+        	}
 
         	$info = $this->decrypt_key($uploaded_cert_path, '', $cert_import_error);
 
         	if ($info === false) {
-        		$this->remove_uploaded_lotw_cert_file($uploaded_cert_path);
-
-        		if ($is_htmx) {
-        			echo '<div class="alert alert-warning" role="alert">' . htmlspecialchars($cert_import_error, ENT_QUOTES, 'UTF-8') . '</div>';
-        			return;
-        		}
-
-        		redirect('/lotw/');
+        		$this->abort_lotw_cert_upload($uploaded_cert_path, $cert_import_error, $is_htmx);
+        		return;
         	}
 
 			// Check to see if certificate is already in the system
@@ -510,6 +513,96 @@ class Lotw extends CI_Controller {
 		if (is_string($path) && $path !== '' && is_file($path)) {
 			@unlink($path);
 		}
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: lotw_cert_upload_wrong_file_message
+	|--------------------------------------------------------------------------
+	|
+	| User-facing text when a log export is uploaded instead of a .p12 cert.
+	|
+	*/
+	private function lotw_cert_upload_wrong_file_message() {
+		return 'This page is for your LoTW callsign certificate (.p12) exported from TQSL (Callsign Certificates, then Save the Callsign Certificate File), not for a .tq8 log file, .tq5 export or ADIF log. Cloudlog signs and uploads your QSOs to LoTW itself once the certificate is added.';
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: file_begins_with_gzip
+	|--------------------------------------------------------------------------
+	*/
+	private function file_begins_with_gzip($path) {
+		$handle = @fopen($path, 'rb');
+		if ($handle === false) {
+			return false;
+		}
+		$bytes = fread($handle, 2);
+		fclose($handle);
+		return ($bytes === "\x1f\x8b");
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: file_looks_like_adif_log
+	|--------------------------------------------------------------------------
+	*/
+	private function file_looks_like_adif_log($path) {
+		$chunk = @file_get_contents($path, false, null, 0, 4096);
+		if ($chunk === false || $chunk === '') {
+			return false;
+		}
+		if (stripos($chunk, 'adif') !== false) {
+			return true;
+		}
+		return (bool) preg_match('/<eor>/i', $chunk);
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: validate_lotw_cert_upload_file
+	|--------------------------------------------------------------------------
+	|
+	| Returns FALSE if the upload may be imported as a .p12, or an error message.
+	|
+	*/
+	private function validate_lotw_cert_upload_file($path, $filename) {
+		$ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+		$log_export_extensions = array('tq8', 'tq5', 'adi', 'adif');
+
+		if (in_array($ext, $log_export_extensions, true)) {
+			return $this->lotw_cert_upload_wrong_file_message();
+		}
+
+		if ($this->file_begins_with_gzip($path)) {
+			return $this->lotw_cert_upload_wrong_file_message();
+		}
+
+		if ($this->file_looks_like_adif_log($path)) {
+			return $this->lotw_cert_upload_wrong_file_message();
+		}
+
+		return false;
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: abort_lotw_cert_upload
+	|--------------------------------------------------------------------------
+	|
+	| Deletes the uploaded file, stores a warning and stops the request.
+	|
+	*/
+	private function abort_lotw_cert_upload($path, $message, $is_htmx) {
+		$this->remove_uploaded_lotw_cert_file($path);
+		$this->session->set_flashdata('Warning', $message);
+
+		if ($is_htmx) {
+			echo '<div class="alert alert-warning" role="alert">' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '</div>';
+			return;
+		}
+
+		redirect('/lotw/');
 	}
 
 	/*
