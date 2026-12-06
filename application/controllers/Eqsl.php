@@ -204,6 +204,9 @@ class eqsl extends CI_Controller
 					);
 
 					$qslsnotsent = $this->eqslmethods_model->eqsl_not_yet_sent_for_station($mapping['station_id'], $mapping['eqsl_qth_nickname']);
+					if (!$this->eqslmethods_model->is_query_result($qslsnotsent)) {
+						continue;
+					}
 					foreach ($qslsnotsent->result_array() as $qsl) {
 						$qso_id = (int) $qsl['COL_PRIMARY_KEY'];
 						if (isset($processed_qso_ids[$qso_id])) {
@@ -248,6 +251,9 @@ class eqsl extends CI_Controller
 				}
 
 				$qslsnotsent = $this->eqslmethods_model->eqsl_not_yet_sent();
+				if ($this->eqslmethods_model->pending_select_failed()) {
+					$this->session->set_flashdata('error', 'Unable to load pending eQSL QSOs. Check application logs for details.');
+				}
 				foreach ($qslsnotsent->result_array() as $qsl) {
 					$rows .= "<tr>";
 					$adif = $this->generateAdif($qsl, $credentials);
@@ -280,6 +286,43 @@ class eqsl extends CI_Controller
 
 			if ($rows != '') {
 				$data['eqsl_table'] = $this->generateResultTable($custom_date_format, $rows);
+			}
+		} else {
+			if ($use_mapping_mode) {
+				$processed_qso_ids = array();
+				$pending_qsos = array();
+				$pending_query_failed = false;
+				foreach ($active_mappings as $mapping) {
+					$qslsnotsent = $this->eqslmethods_model->eqsl_not_yet_sent_for_station($mapping['station_id'], $mapping['eqsl_qth_nickname']);
+					if ($this->eqslmethods_model->pending_select_failed()) {
+						$pending_query_failed = true;
+						continue;
+					}
+					foreach ($qslsnotsent->result_array() as $qsl) {
+						$qso_id = (int) $qsl['COL_PRIMARY_KEY'];
+						if (isset($processed_qso_ids[$qso_id])) {
+							continue;
+						}
+						$processed_qso_ids[$qso_id] = true;
+						$qsl['eqslqthnickname'] = $mapping['eqsl_qth_nickname'];
+						$pending_qsos[] = $qsl;
+					}
+				}
+
+				if ($pending_query_failed) {
+					$this->session->set_flashdata('error', 'Unable to load pending eQSL QSOs. Check application logs for details.');
+				}
+
+				if (!empty($pending_qsos)) {
+					$data['eqsl_table'] = $this->writeEqslNotSent($pending_qsos, $custom_date_format);
+				}
+			} else {
+				$qslsnotsent = $this->eqslmethods_model->eqsl_not_yet_sent();
+				if ($this->eqslmethods_model->pending_select_failed()) {
+					$this->session->set_flashdata('error', 'Unable to load pending eQSL QSOs. Check application logs for details.');
+				} elseif ($qslsnotsent->num_rows() > 0) {
+					$data['eqsl_table'] = $this->writeEqslNotSent($qslsnotsent->result_array(), $custom_date_format);
+				}
 			}
 		}
 
@@ -545,7 +588,7 @@ class eqsl extends CI_Controller
 			$adif .= "%20";
 		}
 
-		if ($qsl['eqslqthnickname'] != '') {
+		if (($qsl['eqslqthnickname'] ?? '') != '') {
 			$adif .= "%3C";
 			$adif .= "APP%5FEQSL%5FQTH%5FNICKNAME";
 			$adif .= "%3A";
@@ -596,13 +639,10 @@ class eqsl extends CI_Controller
 
 		foreach ($qslsnotsent as $qsl) {
 			$table .= "<tr>";
-			$timestamp = strtotime($qsl['COL_TIME_ON'] ?? '');
-			if ($timestamp === false) {
-				$timestamp = 0;
-			}
-			$table .= "<td>" . date($custom_date_format, $timestamp) . "</td>";
-			$table .= "<td>" . date('H:i', $timestamp) . "</td>";
-			$table .= "<td><a href=\"javascript:displayQso(" . $qsl['COL_PRIMARY_KEY'] . ")\">" . str_replace("0", "&Oslash;", strtoupper($qsl['COL_CALL'])) . "</a></td>";
+			$table .= "<td>" . $this->format_eqsl_qso_date($custom_date_format, $qsl['COL_TIME_ON'] ?? '') . "</td>";
+			$table .= "<td>" . $this->format_eqsl_qso_time($qsl['COL_TIME_ON'] ?? '') . "</td>";
+			$callsign = strtoupper((string) ($qsl['COL_CALL'] ?? ''));
+			$table .= "<td><a href=\"javascript:displayQso(" . (int) $qsl['COL_PRIMARY_KEY'] . ")\">" . str_replace("0", "&Oslash;", $callsign) . "</a></td>";
 			$table .= "<td>" . $qsl['COL_MODE'] . "</td>";
 
 			if (isset($qsl['COL_SUBMODE'])) {
@@ -622,12 +662,36 @@ class eqsl extends CI_Controller
 	private function resolve_user_date_format()
 	{
 		$custom_date_format = $this->session->userdata('user_date_format');
-		if (!empty($custom_date_format)) {
+		if (!empty($custom_date_format) && is_string($custom_date_format)) {
 			return $custom_date_format;
 		}
 
 		$fallback = $this->config->item('qso_date_format');
-		return !empty($fallback) ? $fallback : 'd/m/y';
+		return (!empty($fallback) && is_string($fallback)) ? $fallback : 'd/m/y';
+	}
+
+	private function format_eqsl_qso_timestamp($time_on)
+	{
+		$timestamp = strtotime((string) $time_on);
+		if ($timestamp === false) {
+			return 0;
+		}
+
+		return (int) $timestamp;
+	}
+
+	private function format_eqsl_qso_date($custom_date_format, $time_on)
+	{
+		if (empty($custom_date_format)) {
+			$custom_date_format = $this->resolve_user_date_format();
+		}
+
+		return date((string) $custom_date_format, $this->format_eqsl_qso_timestamp($time_on));
+	}
+
+	private function format_eqsl_qso_time($time_on)
+	{
+		return date('H:i', $this->format_eqsl_qso_timestamp($time_on));
 	}
 
 	function image($id)

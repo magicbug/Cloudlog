@@ -3,6 +3,7 @@
 class Eqslmethods_model extends CI_Model {
 
     private $eqsl_mappings_table = 'eqsl_mappings';
+    private $last_pending_select_failed = false;
 
 	function mark_all_as_sent() {
 		$data = array(
@@ -90,7 +91,7 @@ class Eqslmethods_model extends CI_Model {
             return $this->empty_query_result();
         }
 
-        return $this->db->get();
+        return $this->safe_select_get('eqsl_not_yet_sent');
     }
 
     // Show all QSOs for a specific station location that we need to send to eQSL
@@ -115,7 +116,7 @@ class Eqslmethods_model extends CI_Model {
         $this->db->or_where($this->config->item('table_name').'.COL_EQSL_QSL_SENT', 'N');
         $this->db->group_end();
 
-        return $this->db->get();
+        return $this->safe_select_get('eqsl_not_yet_sent_for_station');
     }
 
     // Show all QSOs whose eQSL card images we did not download yet
@@ -401,6 +402,37 @@ class Eqslmethods_model extends CI_Model {
         }
 
         return $affected_rows;
+    }
+
+    public function is_query_result($result)
+    {
+        return is_object($result) && method_exists($result, 'result_array');
+    }
+
+    public function pending_select_failed()
+    {
+        return $this->last_pending_select_failed;
+    }
+
+    private function safe_select_get($context)
+    {
+        $this->last_pending_select_failed = false;
+
+        $previous_debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        $result = $this->db->get();
+        $error = $this->db->error();
+        $this->db->db_debug = $previous_debug;
+
+        if ($result === false) {
+            $this->last_pending_select_failed = true;
+            $message = isset($error['message']) ? $error['message'] : 'unknown database error';
+            log_message('error', $context . ': pending eQSL QSO query failed: ' . $message . ' SQL: ' . $this->db->last_query());
+            $this->db->reset_query();
+            return $this->empty_query_result();
+        }
+
+        return $result;
     }
 
     private function empty_query_result()
