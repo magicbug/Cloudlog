@@ -956,19 +956,81 @@ class Lotw extends CI_Controller {
 
 				$file = './uploads/lotwreport_download.adi';
 				$lotw_last_qsl_date = date('Y-m-d', strtotime($this->logbook_model->lotw_last_qsl_date($user->user_id)));
+				$saved_since = $this->lotw_saved_since($user->user_id, $user->user_lotw_name);
+				if ($saved_since !== null && $saved_since > $lotw_last_qsl_date) {
+					$lotw_last_qsl_date = $saved_since;
+				}
 				$fetched = $this->fetch_lotw_report($user->user_lotw_name, $user->user_lotw_password, $lotw_last_qsl_date, $file, 300);
 				if (!$fetched['ok']) {
 					$result = $fetched['message'];
 					continue;
 				}
 
+				// loadFromFile() deletes the file, so read the report time first.
+				$next_since = $this->lotw_report_next_since($file);
 				ini_set('memory_limit', '-1');
 				$result = $this->loadFromFile($file, false);
+				if ($next_since !== null) {
+					$this->lotw_save_since($user->user_id, $user->user_lotw_name, $next_since);
+				}
 			}
 			return $result;
 		} else {
 			return "No LoTW User details found to carry out matches.";
 		}
+	}
+
+	/*
+	 * Where the next scheduled download should start.
+	 *
+	 * Without this, the sync asks for confirmations since the newest LoTW QSL date in
+	 * the log. A log with no LoTW confirmations yet sends 1970-01-01, so every run
+	 * downloads the account's whole history until a confirmation is matched; and the
+	 * date has no time, so every run also downloads the whole of that day again.
+	 *
+	 * Instead, after a download is imported, keep the time LoTW generated the report
+	 * (UTC, from its "Generated at" line) less an hour, and start the next download
+	 * there. The hour covers confirmations LoTW was still saving when it built the
+	 * report. The value is kept with the LoTW username, so a changed username starts
+	 * again from the log.
+	 */
+	private function lotw_report_next_since($file)
+	{
+		$head = @file_get_contents($file, false, null, 0, 200);
+		if ($head === false || !preg_match('/^Generated at (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s*$/m', $head, $m)) {
+			return null;
+		}
+		$generated = strtotime($m[1] . ' UTC');
+		if ($generated === false) {
+			return null;
+		}
+		return gmdate('Y-m-d H:i:s', $generated - 3600);
+	}
+
+	private function lotw_saved_since($user_id, $login)
+	{
+		$this->load->model('user_options_model');
+		$saved = array();
+		$rows = $this->user_options_model->get_options('lotw', array('option_name' => 'download_since'), $user_id)->result();
+		foreach ($rows as $row) {
+			$saved[$row->option_key] = $row->option_value;
+		}
+		if (!isset($saved['login'], $saved['since']) || $saved['login'] !== substr(strtolower($login), 0, 45)) {
+			return null;
+		}
+		if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $saved['since'])) {
+			return null;
+		}
+		return $saved['since'];
+	}
+
+	private function lotw_save_since($user_id, $login, $since)
+	{
+		$this->load->model('user_options_model');
+		$this->user_options_model->set_option('lotw', 'download_since', array(
+			'login' => substr(strtolower($login), 0, 45),
+			'since' => $since,
+		), $user_id);
 	}
 
 	/*
