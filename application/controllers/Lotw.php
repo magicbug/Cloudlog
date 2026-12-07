@@ -763,6 +763,7 @@ class Lotw extends CI_Controller {
 		set_time_limit(0);
 
 		$this->load->library('adif_parser');
+		$this->load->library('lotw_region');
 
 		$this->adif_parser->load_from_file($filepath);
 
@@ -812,6 +813,8 @@ class Lotw extends CI_Controller {
 					$record['qsl_rcvd'] = $config['lotw_rcvd_mark'];
 				}
 
+				$cloudlog_state = $this->lotw_region->cloudlog_state_from_lotw_adif($record);
+
 				$parsed[] = array(
 					'datetime' => $time_on,
 					'call' => $record['call'],
@@ -819,7 +822,7 @@ class Lotw extends CI_Controller {
 					'mode' => isset($record['mode']) ? $record['mode'] : '',
 					'qsl_date' => $qsl_date,
 					'qsl_rcvd' => isset($record['qsl_rcvd']) ? $record['qsl_rcvd'] : '',
-					'state' => isset($record['state']) ? $record['state'] : '',
+					'state' => $cloudlog_state,
 					'gridsquare' => isset($record['gridsquare']) ? $record['gridsquare'] : '',
 					'vucc_grids' => isset($record['vucc_grids']) ? $record['vucc_grids'] : '',
 					'iota' => isset($record['iota']) ? $record['iota'] : '',

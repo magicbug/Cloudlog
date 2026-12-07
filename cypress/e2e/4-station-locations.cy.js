@@ -22,6 +22,14 @@ describe("Create station location", () => {
 		cy.url().should("include", "/station/create");
 	});
 
+	it("shows the Australia state select on create when DXCC 150 is chosen", () => {
+		cy.visit("/index.php/station/create");
+		cy.waitForSelectOptions('select[name="dxcc"]');
+		cy.get("#dxcc_select").select("150");
+		cy.get("#australia_state").should("be.visible");
+		cy.get("#australia_state select[name='station_state']").should("be.visible");
+	});
+
 	it("should create a new station location", () => {
 		cy.visit("/index.php/station/create");
 
