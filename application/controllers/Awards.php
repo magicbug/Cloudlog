@@ -2447,10 +2447,10 @@ class Awards extends CI_Controller
             $status_where = '';
             if ($status === 'C') {
                 // Confirmed: either QSL received or LoTW received
-                $status_where = " AND (col_qsl_rcvd = 1 OR COL_LOTW_QSL_RCVD = 'Y')";
+                $status_where = " AND (col_qsl_rcvd = 'Y' OR COL_LOTW_QSL_RCVD = 'Y')";
             } elseif ($status === 'W') {
                 // Worked but not confirmed: neither QSL nor LoTW received
-                $status_where = " AND (col_qsl_rcvd IS NULL OR col_qsl_rcvd != 1) AND (COL_LOTW_QSL_RCVD IS NULL OR COL_LOTW_QSL_RCVD != 'Y')";
+                $status_where = " AND (col_qsl_rcvd IS NULL OR col_qsl_rcvd != 'Y') AND (COL_LOTW_QSL_RCVD IS NULL OR COL_LOTW_QSL_RCVD != 'Y')";
             }
 
             // Get QSOs for this DXCC filtered by status
@@ -2522,7 +2522,7 @@ class Awards extends CI_Controller
                     d.prefix,
                     d.cont,
                     CASE 
-                        WHEN MAX(CASE WHEN (c.col_qsl_rcvd = 1 OR c.COL_LOTW_QSL_RCVD = 'Y') THEN 1 ELSE 0 END) = 1 THEN 'confirmed'
+                        WHEN MAX(CASE WHEN (c.col_qsl_rcvd = 'Y' OR c.COL_LOTW_QSL_RCVD = 'Y') THEN 1 ELSE 0 END) = 1 THEN 'confirmed'
                         WHEN COUNT(c.col_dxcc) > 0 THEN 'worked'
                         ELSE 'unworked'
                     END as status
