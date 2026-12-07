@@ -216,6 +216,22 @@
 						<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
 					</div>
 
+					<div class="mb-3 col-sm-6">
+						<?php $this->load->view('station_profile/state_selects/aland_state'); ?>
+					</div>
+
+					<div class="mb-3 col-sm-6">
+						<?php $this->load->view('station_profile/state_selects/asiatic_russia_state'); ?>
+					</div>
+
+					<div class="mb-3 col-sm-6">
+						<?php $this->load->view('station_profile/state_selects/eu_russia_state'); ?>
+					</div>
+
+					<div class="mb-3 col-sm-6">
+						<?php $this->load->view('station_profile/state_selects/australia_state'); ?>
+					</div>
+
 					<div class="mb-3 col-sm-6" id="china_state">
 						<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
 						<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
