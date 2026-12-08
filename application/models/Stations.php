@@ -162,9 +162,9 @@ class Stations extends CI_Model {
 
 		$data = array(
 			'station_profile_name' => xss_clean($this->input->post('station_profile_name', true)),
-			'station_gridsquare' => xss_clean($this->input->post('gridsquare', true)),
+			'station_gridsquare' => xss_clean(strtoupper($this->input->post('gridsquare', true))),
 			'station_city' => xss_clean($this->input->post('city', true)),
-			'station_iota' => xss_clean($this->input->post('iota', true)),
+			'station_iota' => xss_clean(strtoupper($this->input->post('iota', true))),
 			'station_sota' => xss_clean($this->input->post('sota', true)),
 			'station_wwff' => xss_clean($this->input->post('wwff', true)),
 			'station_pota' => $this->normalize_pota_refs($this->input->post('pota', true)),
@@ -280,6 +280,77 @@ class Stations extends CI_Model {
 		$this->db->where('user_id', $this->session->userdata('user_id'));
 		$this->db->where('station_id', $clean_new);
 		$this->db->update('station_profile', $newdefault);
+
+		// QSO entry remembers the last station it saved. Set Active replaces that.
+		$this->remember_qso_station($clean_new);
+	}
+
+	/**
+	 * Remember which station QSO entry should open on.
+	 * The id lives in the session and in a cookie. Login refreshes the session
+	 * from that cookie on every request, and older saves stored the cookie on
+	 * the QSO URL only, so a write from Station Locations never replaced it.
+	 */
+	public function remember_qso_station($station_id) {
+		$station_id = (string) $station_id;
+		if ($station_id === '' || $station_id === '0') {
+			return;
+		}
+
+		$this->session->set_userdata('station_profile_id', $station_id);
+		$_COOKIE['station_profile_id'] = $station_id;
+
+		$expires = time() + 3600 * 24 * 99;
+		foreach ($this->qso_station_cookie_paths() as $path) {
+			setcookie('station_profile_id', $station_id, $expires, $path);
+		}
+	}
+
+	/**
+	 * Paths a station_profile_id cookie may already exist on.
+	 * setcookie() with no path uses the request directory, so a save from
+	 * /index.php/qso and a save from /index.php/qso/ajax_saveqso are different cookies.
+	 */
+	private function qso_station_cookie_paths() {
+		$paths = array('/');
+
+		$configured = $this->config->item('cookie_path');
+		if (is_string($configured) && $configured !== '') {
+			$paths[] = $configured;
+		}
+
+		$script = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\', '/', (string) $_SERVER['SCRIPT_NAME']) : '';
+		if ($script !== '' && $script !== '/') {
+			$paths[] = $script;
+			$paths[] = rtrim($script, '/') . '/qso';
+		}
+
+		$base = parse_url((string) $this->config->item('base_url'), PHP_URL_PATH);
+		$base = is_string($base) ? rtrim($base, '/') : '';
+		$index = trim((string) $this->config->item('index_page'), '/');
+		if ($base !== '' && $base !== '/') {
+			$paths[] = $base . '/qso';
+			if ($index !== '') {
+				$paths[] = $base . '/' . $index;
+				$paths[] = $base . '/' . $index . '/qso';
+			}
+		} else {
+			$paths[] = '/qso';
+			if ($index !== '') {
+				$paths[] = '/' . $index;
+				$paths[] = '/' . $index . '/qso';
+			}
+		}
+
+		$clean = array();
+		foreach ($paths as $path) {
+			if (!is_string($path) || $path === '' || $path[0] !== '/') {
+				continue;
+			}
+			$clean[$path] = true;
+		}
+
+		return array_keys($clean);
 	}
 
 	public function find_active() {

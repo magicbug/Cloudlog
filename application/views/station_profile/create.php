@@ -160,6 +160,117 @@
 						<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
 					</div>
 
+
+					<div class="mb-3 col-sm-6" id="japan_state">
+						<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
+						<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
+							<option value="" selected></option>
+							<option value="01">01 Hokkaido</option>
+							<option value="02">02 Aomori</option>
+							<option value="03">03 Iwate</option>
+							<option value="04">04 Akita</option>
+							<option value="05">05 Yamagata</option>
+							<option value="06">06 Miyagi</option>
+							<option value="07">07 Fukushima</option>
+							<option value="08">08 Niigata</option>
+							<option value="09">09 Nagano</option>
+							<option value="10">10 Tokyo</option>
+							<option value="11">11 Kanagawa</option>
+							<option value="12">12 Chiba</option>
+							<option value="13">13 Saitama</option>
+							<option value="14">14 Ibaraki</option>
+							<option value="15">15 Tochigi</option>
+							<option value="16">16 Gunma</option>
+							<option value="17">17 Yamanashi</option>
+							<option value="18">18 Shizuoka</option>
+							<option value="19">19 Gifu</option>
+							<option value="20">20 Aichi</option>
+							<option value="21">21 Mie</option>
+							<option value="22">22 Kyoto</option>
+							<option value="23">23 Shiga</option>
+							<option value="24">24 Nara</option>
+							<option value="25">25 Osaka</option>
+							<option value="26">26 Wakayama</option>
+							<option value="27">27 Hyogo</option>
+							<option value="28">28 Toyama</option>
+							<option value="29">29 Fukui</option>
+							<option value="30">30 Ishikawa</option>
+							<option value="31">31 Okayama</option>
+							<option value="32">32 Shimane</option>
+							<option value="33">33 Yamaguchi</option>
+							<option value="34">34 Tottori</option>
+							<option value="35">35 Hiroshima</option>
+							<option value="36">36 Kagawa</option>
+							<option value="37">37 Tokushima</option>
+							<option value="38">38 Ehime</option>
+							<option value="39">39 Kochi</option>
+							<option value="40">40 Fukuoka</option>
+							<option value="41">41 Saga</option>
+							<option value="42">42 Nagasaki</option>
+							<option value="43">43 Kumamoto</option>
+							<option value="44">44 Oita</option>
+							<option value="45">45 Miyazaki</option>
+							<option value="46">46 Kagoshima</option>
+							<option value="47">47 Okinawa</option>
+						</select>
+						<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
+					</div>
+
+					<div class="mb-3 col-sm-6">
+						<?php $this->load->view('station_profile/state_selects/aland_state'); ?>
+					</div>
+
+					<div class="mb-3 col-sm-6">
+						<?php $this->load->view('station_profile/state_selects/asiatic_russia_state'); ?>
+					</div>
+
+					<div class="mb-3 col-sm-6">
+						<?php $this->load->view('station_profile/state_selects/eu_russia_state'); ?>
+					</div>
+
+					<div class="mb-3 col-sm-6">
+						<?php $this->load->view('station_profile/state_selects/australia_state'); ?>
+					</div>
+
+					<div class="mb-3 col-sm-6" id="china_state">
+						<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
+						<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
+							<option value="" selected></option>
+							<option value="AH">AH Anhui</option>
+							<option value="BJ">BJ Beijing</option>
+							<option value="CQ">CQ Chongqing</option>
+							<option value="FJ">FJ Fujian</option>
+							<option value="GD">GD Guangdong</option>
+							<option value="GS">GS Gansu</option>
+							<option value="GX">GX Guangxi</option>
+							<option value="GZ">GZ Guizhou</option>
+							<option value="HA">HA Henan</option>
+							<option value="HB">HB Hubei</option>
+							<option value="HE">HE Hebei</option>
+							<option value="HI">HI Hainan</option>
+							<option value="HL">HL Heilongjiang</option>
+							<option value="HN">HN Hunan</option>
+							<option value="JL">JL Jilin</option>
+							<option value="JS">JS Jiangsu</option>
+							<option value="JX">JX Jiangxi</option>
+							<option value="LN">LN Liaoning</option>
+							<option value="NM">NM Nei Mongol</option>
+							<option value="NX">NX Ningxia</option>
+							<option value="QH">QH Qinghai</option>
+							<option value="SC">SC Sichuan</option>
+							<option value="SD">SD Shandong</option>
+							<option value="SH">SH Shanghai</option>
+							<option value="SN">SN Shaanxi</option>
+							<option value="SX">SX Shanxi</option>
+							<option value="TJ">TJ Tianjin</option>
+							<option value="XJ">XJ Xinjiang</option>
+							<option value="XZ">XZ Xizang</option>
+							<option value="YN">YN Yunnan</option>
+							<option value="ZJ">ZJ Zhejiang</option>
+						</select>
+						<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
+					</div>
+
 					<div class="mb-3 col-sm-6">
 						<label for="stationCntyInput"><?php echo lang("station_location_county"); ?></label>
 						<input disabled="disabled" type="text" class="form-control" name="station_cnty" id="stationCntyInput" aria-describedby="stationCntyInputHelp">

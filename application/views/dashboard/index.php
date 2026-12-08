@@ -453,6 +453,9 @@ $kpi_col_class = ($kpi_count === 4) ? 'col-6 col-xl-3' : (($kpi_count === 3) ? '
 					<?php if (!empty($dashboard_map_greyline)) { ?>
 						<span class="badge text-bg-secondary fw-normal ms-1">Greyline</span>
 					<?php } ?>
+					<?php if (!empty($dashboard_map_moon)) { ?>
+						<span class="badge text-bg-secondary fw-normal ms-1">Moon</span>
+					<?php } ?>
 				</span>
 				<a href="<?php echo site_url('gridmap'); ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">
 					<i class="fas fa-layer-group me-1"></i> Gridmap

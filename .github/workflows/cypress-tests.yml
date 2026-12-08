@@ -42,19 +42,17 @@ jobs:
             cp .env.sample .env
           fi
 
-      - name: Install Docker Compose
-        run: |
-          sudo curl -L "https://github.com/docker/compose/releases/download/$(curl -s https://api.github.com/repos/docker/compose/releases/latest | jq -r .tag_name)/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-          sudo chmod +x /usr/local/bin/docker-compose
-
       - name: Build Docker services
-        run: docker-compose up -d
+        run: docker compose up -d
 
       - name: Wait for services to start
         run: |
-          for i in `seq 1 30`; do
-            curl -s http://localhost:80 > /dev/null && break
-            echo "Waiting for services to start..."
+          for i in `seq 1 60`; do
+            if curl -sf http://localhost/index.php/user/login | grep -qi cloudlog; then
+              echo "Application login page is ready"
+              break
+            fi
+            echo "Waiting for application to be ready... (attempt $i/60)"
             sleep 5
           done
 
@@ -70,5 +68,25 @@ jobs:
             fi
           done
 
+      - name: Run database migrations
+        run: |
+          for i in `seq 1 10`; do
+            if curl -sf "http://localhost/index.php/migrate"; then
+              echo "Database migrations applied successfully"
+              break
+            else
+              echo "Failed to run database migrations, retrying in 10 seconds... (attempt $i/10)"
+              sleep 10
+            fi
+          done
+
       - name: Run Cypress tests
         run: npx cypress run
+
+      - name: Dump application logs after failure
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs web --tail=300
+          docker compose logs db --tail=100
+          docker compose exec -T web sh -c 'for f in application/logs/log-*.php; do [ -f "$f" ] && echo "=== $f ===" && tail -n 40 "$f"; done' || true

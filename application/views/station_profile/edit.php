@@ -175,76 +175,9 @@
 		    				<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
 						</div>
 
-						<div class="mb-3" id="aland_state">
-							<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
-							<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
-								<option value=""></option>
-								<option value="001" <?php if($my_station_profile->state == "001") { echo "selected"; } ?>>Brändö</option>
-								<option value="002" <?php if($my_station_profile->state == "002") { echo "selected"; } ?>>Eckerö</option>
-								<option value="003" <?php if($my_station_profile->state == "003") { echo "selected"; } ?>>Finström</option>
-								<option value="004" <?php if($my_station_profile->state == "004") { echo "selected"; } ?>>Föglö</option>
-								<option value="005" <?php if($my_station_profile->state == "005") { echo "selected"; } ?>>Geta</option>
-								<option value="006" <?php if($my_station_profile->state == "006") { echo "selected"; } ?>>Hammarland</option>
-								<option value="007" <?php if($my_station_profile->state == "007") { echo "selected"; } ?>>Jomala</option>
-								<option value="008" <?php if($my_station_profile->state == "008") { echo "selected"; } ?>>Kumlinge</option>
-								<option value="009" <?php if($my_station_profile->state == "009") { echo "selected"; } ?>>Kökar</option>
-								<option value="010" <?php if($my_station_profile->state == "010") { echo "selected"; } ?>>Lemland</option>
-								<option value="011" <?php if($my_station_profile->state == "011") { echo "selected"; } ?>>Lumparland</option>
-								<option value="012" <?php if($my_station_profile->state == "012") { echo "selected"; } ?>>Maarianhamina</option>
-								<option value="013" <?php if($my_station_profile->state == "013") { echo "selected"; } ?>>Saltvik</option>
-								<option value="014" <?php if($my_station_profile->state == "014") { echo "selected"; } ?>>Sottunga</option>
-								<option value="015" <?php if($my_station_profile->state == "015") { echo "selected"; } ?>>Sund</option>
-								<option value="016" <?php if($my_station_profile->state == "016") { echo "selected"; } ?>>Vårdö</option>
-								<option value="051" <?php if($my_station_profile->state == "051") { echo "selected"; } ?>>Märket (Deleted)</option>
-							</select>
-							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
-						</div>
+<?php $this->load->view('station_profile/state_selects/aland_state', array('station_state' => $my_station_profile->state)); ?>
 
-						<div class="mb-3" id="asiatic_russia_state">
-							<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
-							<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
-								<option value=""></option>
-								<option value="UO" <?php if($my_station_profile->state == "UO") { echo "selected"; } ?>>Ust’-Ordynsky Autonomous Okrug - for contacts made before 2008-01-01</option>
-								<option value="AB" <?php if($my_station_profile->state == "AB") { echo "selected"; } ?>>Aginsky Buryatsky Autonomous Okrug - for contacts made before 2008-03-01</option>
-								<option value="CB" <?php if($my_station_profile->state == "CB") { echo "selected"; } ?>>Chelyabinsk (Chelyabinskaya oblast)</option>
-								<option value="SV" <?php if($my_station_profile->state == "SV") { echo "selected"; } ?>>Sverdlovskaya oblast</option>
-								<option value="PM" <?php if($my_station_profile->state == "PM") { echo "selected"; } ?>>Perm` (Permskaya oblast) - for contacts made on or after 2005-12-01</option>
-								<option value="PM" <?php if($my_station_profile->state == "PM") { echo "selected"; } ?>>Permskaya Kraj - for contacts made before 2005-12-01</option>
-								<option value="KP" <?php if($my_station_profile->state == "KP") { echo "selected"; } ?>>Komi-Permyatsky Autonomous Okrug - for contacts made before 2005-12-01</option>
-								<option value="TO" <?php if($my_station_profile->state == "TO") { echo "selected"; } ?>>Tomsk (Tomskaya oblast)</option>
-								<option value="HM" <?php if($my_station_profile->state == "HM") { echo "selected"; } ?>>Khanty-Mansyisky Autonomous Okrug</option>
-								<option value="YN" <?php if($my_station_profile->state == "YN") { echo "selected"; } ?>>Yamalo-Nenetsky Autonomous Okrug</option>
-								<option value="TN" <?php if($my_station_profile->state == "TN") { echo "selected"; } ?>>Tyumen' (Tyumenskaya oblast)</option>
-								<option value="OM" <?php if($my_station_profile->state == "OM") { echo "selected"; } ?>>Omsk (Omskaya oblast)</option>
-								<option value="NS" <?php if($my_station_profile->state == "NS") { echo "selected"; } ?>>Novosibirsk (Novosibirskaya oblast)</option>
-								<option value="KN" <?php if($my_station_profile->state == "KN") { echo "selected"; } ?>>Kurgan (Kurganskaya oblast)</option>
-								<option value="OB" <?php if($my_station_profile->state == "OB") { echo "selected"; } ?>>Orenburg (Orenburgskaya oblast)</option>
-								<option value="KE" <?php if($my_station_profile->state == "KE") { echo "selected"; } ?>>Kemerovo (Kemerovskaya oblast)</option>
-								<option value="BA" <?php if($my_station_profile->state == "BA") { echo "selected"; } ?>>Republic of Bashkortostan</option>
-								<option value="KO" <?php if($my_station_profile->state == "KO") { echo "selected"; } ?>>Republic of Komi</option>
-								<option value="AL" <?php if($my_station_profile->state == "AL") { echo "selected"; } ?>>Altaysky Kraj</option>
-								<option value="GA" <?php if($my_station_profile->state == "GA") { echo "selected"; } ?>>Republic Gorny Altay</option>
-								<option value="KK" <?php if($my_station_profile->state == "KK") { echo "selected"; } ?>>Krasnoyarsk (Krasnoyarsk Kraj)</option>
-								<option value="TM" <?php if($my_station_profile->state == "TM") { echo "selected"; } ?>>Taymyr Autonomous Okrug - for contacts made before 2007-01-01</option>
-								<option value="HK" <?php if($my_station_profile->state == "HK") { echo "selected"; } ?>>Khabarovsk (Khabarovsky Kraj)</option>
-								<option value="EA" <?php if($my_station_profile->state == "EA") { echo "selected"; } ?>>Yevreyskaya Autonomous Oblast</option>
-								<option value="SL" <?php if($my_station_profile->state == "SL") { echo "selected"; } ?>>Sakhalin (Sakhalinskaya oblast)</option>
-								<option value="EV" <?php if($my_station_profile->state == "EV") { echo "selected"; } ?>>Evenkiysky Autonomous Okrug - for contacts made before 2007-01-01</option>
-								<option value="MG" <?php if($my_station_profile->state == "MG") { echo "selected"; } ?>>Magadan (Magadanskaya oblast)</option>
-								<option value="AM" <?php if($my_station_profile->state == "AM") { echo "selected"; } ?>>Amurskaya oblast</option>
-								<option value="CK" <?php if($my_station_profile->state == "CK") { echo "selected"; } ?>>Chukotka Autonomous Okrug</option>
-								<option value="PK" <?php if($my_station_profile->state == "PK") { echo "selected"; } ?>>Primorsky Kraj</option>
-								<option value="BU" <?php if($my_station_profile->state == "BU") { echo "selected"; } ?>>Republic of Buryatia</option>
-								<option value="YA" <?php if($my_station_profile->state == "YA") { echo "selected"; } ?>>Sakha (Yakut) Republic</option>
-								<option value="IR" <?php if($my_station_profile->state == "IR") { echo "selected"; } ?>>Irkutsk (Irkutskaya oblast)</option>
-								<option value="CT" <?php if($my_station_profile->state == "CT") { echo "selected"; } ?>>Zabaykalsky Kraj - referred to as Chita (Chitinskaya oblast) before 2008-03-01</option>
-								<option value="HA" <?php if($my_station_profile->state == "HA") { echo "selected"; } ?>>Republic of Khakassia</option>
-								<option value="KY" <?php if($my_station_profile->state == "KY") { echo "selected"; } ?>>Koryaksky Autonomous Okrug - for contacts made before 2007-01-01</option>
-								<option value="TU" <?php if($my_station_profile->state == "TU") { echo "selected"; } ?>>Republic of Tuva</option>
-								<option value="KT" <?php if($my_station_profile->state == "KT") { echo "selected"; } ?>>Kamchatka (Kamchatskaya oblast)</option>
-							</select>
-							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
-						</div>
+<?php $this->load->view('station_profile/state_selects/asiatic_russia_state', array('station_state' => $my_station_profile->state)); ?>
 
 						<div class="mb-3" id="belarus_state">
 							<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
@@ -301,64 +234,7 @@
 							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
 						</div>
 
-						<div class="mb-3" id="eu_russia_state">
-							<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
-							<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
-								<option value=""></option>
-								<option value="SP" <?php if($my_station_profile->state == "SP") { echo "selected"; } ?>>City of St. Petersburg</option>
-								<option value="LO" <?php if($my_station_profile->state == "LO") { echo "selected"; } ?>>Leningradskaya oblast</option>
-								<option value="KL" <?php if($my_station_profile->state == "KL") { echo "selected"; } ?>>Republic of Karelia</option>
-								<option value="AR" <?php if($my_station_profile->state == "AR") { echo "selected"; } ?>>Arkhangelsk (Arkhangelskaya oblast)</option>
-								<option value="NO" <?php if($my_station_profile->state == "NO") { echo "selected"; } ?>>Nenetsky Autonomous Okrug</option>
-								<option value="VO" <?php if($my_station_profile->state == "VO") { echo "selected"; } ?>>Vologda (Vologodskaya oblast)</option>
-								<option value="NV" <?php if($my_station_profile->state == "NV") { echo "selected"; } ?>>Novgorodskaya oblast</option>
-								<option value="PS" <?php if($my_station_profile->state == "PS") { echo "selected"; } ?>>Pskov (Pskovskaya oblast)</option>
-								<option value="MU" <?php if($my_station_profile->state == "MU") { echo "selected"; } ?>>Murmansk (Murmanskaya oblast)</option>
-								<option value="MA" <?php if($my_station_profile->state == "MA") { echo "selected"; } ?>>City of Moscow</option>
-								<option value="MO" <?php if($my_station_profile->state == "MO") { echo "selected"; } ?>>Moscowskaya oblast</option>
-								<option value="OR" <?php if($my_station_profile->state == "OR") { echo "selected"; } ?>>Oryel (Orlovskaya oblast)</option>
-								<option value="LP" <?php if($my_station_profile->state == "LP") { echo "selected"; } ?>>Lipetsk (Lipetskaya oblast)</option>
-								<option value="TV" <?php if($my_station_profile->state == "TV") { echo "selected"; } ?>>Tver' (Tverskaya oblast)</option>
-								<option value="SM" <?php if($my_station_profile->state == "SM") { echo "selected"; } ?>>Smolensk (Smolenskaya oblast)</option>
-								<option value="YR" <?php if($my_station_profile->state == "YR") { echo "selected"; } ?>>Yaroslavl (Yaroslavskaya oblast)</option>
-								<option value="KS" <?php if($my_station_profile->state == "KS") { echo "selected"; } ?>>Kostroma (Kostromskaya oblast)</option>
-								<option value="TL" <?php if($my_station_profile->state == "TL") { echo "selected"; } ?>>Tula (Tul'skaya oblast)</option>
-								<option value="VR" <?php if($my_station_profile->state == "VR") { echo "selected"; } ?>>Voronezh (Voronezhskaya oblast)</option>
-								<option value="TB" <?php if($my_station_profile->state == "TB") { echo "selected"; } ?>>Tambov (Tambovskaya oblast)</option>
-								<option value="RA" <?php if($my_station_profile->state == "RA") { echo "selected"; } ?>>Ryazan' (Ryazanskaya oblast)</option>
-								<option value="NN" <?php if($my_station_profile->state == "NN") { echo "selected"; } ?>>Nizhni Novgorod (Nizhegorodskaya oblast)</option>
-								<option value="IV" <?php if($my_station_profile->state == "IV") { echo "selected"; } ?>>Ivanovo (Ivanovskaya oblast)</option>
-								<option value="VL" <?php if($my_station_profile->state == "VL") { echo "selected"; } ?>>Vladimir (Vladimirskaya oblast)</option>
-								<option value="KU" <?php if($my_station_profile->state == "KU") { echo "selected"; } ?>>Kursk (Kurskaya oblast)</option>
-								<option value="KG" <?php if($my_station_profile->state == "KG") { echo "selected"; } ?>>Kaluga (Kaluzhskaya oblast)</option>
-								<option value="BR" <?php if($my_station_profile->state == "BR") { echo "selected"; } ?>>Bryansk (Bryanskaya oblast)</option>
-								<option value="BO" <?php if($my_station_profile->state == "BO") { echo "selected"; } ?>>Belgorod (Belgorodskaya oblast)</option>
-								<option value="VG" <?php if($my_station_profile->state == "VG") { echo "selected"; } ?>>Volgograd (Volgogradskaya oblast)</option>
-								<option value="SA" <?php if($my_station_profile->state == "SA") { echo "selected"; } ?>>Saratov (Saratovskaya oblast)</option>
-								<option value="PE" <?php if($my_station_profile->state == "PE") { echo "selected"; } ?>>Penza (Penzenskaya oblast)</option>
-								<option value="SR" <?php if($my_station_profile->state == "SR") { echo "selected"; } ?>>Samara (Samarskaya oblast)</option>
-								<option value="UL" <?php if($my_station_profile->state == "UL") { echo "selected"; } ?>>Ulyanovsk (Ulyanovskaya oblast)</option>
-								<option value="KI" <?php if($my_station_profile->state == "KI") { echo "selected"; } ?>>Kirov (Kirovskaya oblast)</option>
-								<option value="TA" <?php if($my_station_profile->state == "TA") { echo "selected"; } ?>>Republic of Tataria</option>
-								<option value="MR" <?php if($my_station_profile->state == "MR") { echo "selected"; } ?>>Republic of Marij-El</option>
-								<option value="MD" <?php if($my_station_profile->state == "MD") { echo "selected"; } ?>>Republic of Mordovia</option>
-								<option value="UD" <?php if($my_station_profile->state == "UD") { echo "selected"; } ?>>Republic of Udmurtia</option>
-								<option value="CU" <?php if($my_station_profile->state == "CU") { echo "selected"; } ?>>Republic of Chuvashia</option>
-								<option value="KR" <?php if($my_station_profile->state == "KR") { echo "selected"; } ?>>Krasnodar (Krasnodarsky Kraj)</option>
-								<option value="KC" <?php if($my_station_profile->state == "KC") { echo "selected"; } ?>>Republic of Karachaevo-Cherkessia</option>
-								<option value="ST" <?php if($my_station_profile->state == "ST") { echo "selected"; } ?>>Stavropol' (Stavropolsky Kraj)</option>
-								<option value="KM" <?php if($my_station_profile->state == "KM") { echo "selected"; } ?>>Republic of Kalmykia</option>
-								<option value="SO" <?php if($my_station_profile->state == "SO") { echo "selected"; } ?>>Republic of Northern Ossetia</option>
-								<option value="RO" <?php if($my_station_profile->state == "RO") { echo "selected"; } ?>>Rostov-on-Don (Rostovskaya oblast)</option>
-								<option value="CN" <?php if($my_station_profile->state == "CN") { echo "selected"; } ?>>Republic Chechnya</option>
-								<option value="IN" <?php if($my_station_profile->state == "IN") { echo "selected"; } ?>>Republic of Ingushetia</option>
-								<option value="AO" <?php if($my_station_profile->state == "AO") { echo "selected"; } ?>>Astrakhan' (Astrakhanskaya oblast)</option>
-								<option value="DA" <?php if($my_station_profile->state == "DA") { echo "selected"; } ?>>Republic of Daghestan</option>
-								<option value="KB" <?php if($my_station_profile->state == "KB") { echo "selected"; } ?>>Republic of Kabardino-Balkaria</option>
-								<option value="AD" <?php if($my_station_profile->state == "AD") { echo "selected"; } ?>>Republic of Adygeya</option>
-							</select>
-							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
-						</div>
+<?php $this->load->view('station_profile/state_selects/eu_russia_state', array('station_state' => $my_station_profile->state)); ?>
 
 						<div class="mb-3" id="argentina_state">
 							<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
@@ -561,21 +437,7 @@
 							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
 						</div>
 
-						<div class="mb-3" id="australia_state">
-							<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
-							<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
-								<option value=""></option>
-								<option value="ACT" <?php if($my_station_profile->state == "ACT") { echo "selected"; } ?>>Australian Capital Territory</option>
-								<option value="NSW" <?php if($my_station_profile->state == "NSW") { echo "selected"; } ?>>New South Wales</option>
-								<option value="VIC" <?php if($my_station_profile->state == "VIC") { echo "selected"; } ?>>Victoria</option>
-								<option value="QLD" <?php if($my_station_profile->state == "QLD") { echo "selected"; } ?>>Queensland</option>
-								<option value="SA" <?php if($my_station_profile->state == "SA") { echo "selected"; } ?>>South Australia</option>
-								<option value="WA" <?php if($my_station_profile->state == "WA") { echo "selected"; } ?>>Western Australia</option>
-								<option value="TAS" <?php if($my_station_profile->state == "TAS") { echo "selected"; } ?>>Tasmania</option>
-								<option value="NT" <?php if($my_station_profile->state == "NT") { echo "selected"; } ?>>Northern Territory</option>
-							</select>
-							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
-						</div>
+<?php $this->load->view('station_profile/state_selects/australia_state', array('station_state' => $my_station_profile->state)); ?>
 
 						<div class="mb-3" id="png_state">
     						<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
@@ -776,6 +638,101 @@
 								<option value="UT" <?php if($my_station_profile->state == "UT") { echo "selected"; } ?>>Utrecht</option>
 								<option value="ZH" <?php if($my_station_profile->state == "ZH") { echo "selected"; } ?>>Zuid-Holland</option>
 								<option value="ZL" <?php if($my_station_profile->state == "ZL") { echo "selected"; } ?>>Zeeland</option>
+							</select>
+							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
+						</div>
+
+
+						<div class="mb-3" id="japan_state">
+							<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
+							<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
+								<option value=""></option>
+								<option value="01" <?php if($my_station_profile->state == "01") { echo "selected"; } ?>>01 Hokkaido</option>
+								<option value="02" <?php if($my_station_profile->state == "02") { echo "selected"; } ?>>02 Aomori</option>
+								<option value="03" <?php if($my_station_profile->state == "03") { echo "selected"; } ?>>03 Iwate</option>
+								<option value="04" <?php if($my_station_profile->state == "04") { echo "selected"; } ?>>04 Akita</option>
+								<option value="05" <?php if($my_station_profile->state == "05") { echo "selected"; } ?>>05 Yamagata</option>
+								<option value="06" <?php if($my_station_profile->state == "06") { echo "selected"; } ?>>06 Miyagi</option>
+								<option value="07" <?php if($my_station_profile->state == "07") { echo "selected"; } ?>>07 Fukushima</option>
+								<option value="08" <?php if($my_station_profile->state == "08") { echo "selected"; } ?>>08 Niigata</option>
+								<option value="09" <?php if($my_station_profile->state == "09") { echo "selected"; } ?>>09 Nagano</option>
+								<option value="10" <?php if($my_station_profile->state == "10") { echo "selected"; } ?>>10 Tokyo</option>
+								<option value="11" <?php if($my_station_profile->state == "11") { echo "selected"; } ?>>11 Kanagawa</option>
+								<option value="12" <?php if($my_station_profile->state == "12") { echo "selected"; } ?>>12 Chiba</option>
+								<option value="13" <?php if($my_station_profile->state == "13") { echo "selected"; } ?>>13 Saitama</option>
+								<option value="14" <?php if($my_station_profile->state == "14") { echo "selected"; } ?>>14 Ibaraki</option>
+								<option value="15" <?php if($my_station_profile->state == "15") { echo "selected"; } ?>>15 Tochigi</option>
+								<option value="16" <?php if($my_station_profile->state == "16") { echo "selected"; } ?>>16 Gunma</option>
+								<option value="17" <?php if($my_station_profile->state == "17") { echo "selected"; } ?>>17 Yamanashi</option>
+								<option value="18" <?php if($my_station_profile->state == "18") { echo "selected"; } ?>>18 Shizuoka</option>
+								<option value="19" <?php if($my_station_profile->state == "19") { echo "selected"; } ?>>19 Gifu</option>
+								<option value="20" <?php if($my_station_profile->state == "20") { echo "selected"; } ?>>20 Aichi</option>
+								<option value="21" <?php if($my_station_profile->state == "21") { echo "selected"; } ?>>21 Mie</option>
+								<option value="22" <?php if($my_station_profile->state == "22") { echo "selected"; } ?>>22 Kyoto</option>
+								<option value="23" <?php if($my_station_profile->state == "23") { echo "selected"; } ?>>23 Shiga</option>
+								<option value="24" <?php if($my_station_profile->state == "24") { echo "selected"; } ?>>24 Nara</option>
+								<option value="25" <?php if($my_station_profile->state == "25") { echo "selected"; } ?>>25 Osaka</option>
+								<option value="26" <?php if($my_station_profile->state == "26") { echo "selected"; } ?>>26 Wakayama</option>
+								<option value="27" <?php if($my_station_profile->state == "27") { echo "selected"; } ?>>27 Hyogo</option>
+								<option value="28" <?php if($my_station_profile->state == "28") { echo "selected"; } ?>>28 Toyama</option>
+								<option value="29" <?php if($my_station_profile->state == "29") { echo "selected"; } ?>>29 Fukui</option>
+								<option value="30" <?php if($my_station_profile->state == "30") { echo "selected"; } ?>>30 Ishikawa</option>
+								<option value="31" <?php if($my_station_profile->state == "31") { echo "selected"; } ?>>31 Okayama</option>
+								<option value="32" <?php if($my_station_profile->state == "32") { echo "selected"; } ?>>32 Shimane</option>
+								<option value="33" <?php if($my_station_profile->state == "33") { echo "selected"; } ?>>33 Yamaguchi</option>
+								<option value="34" <?php if($my_station_profile->state == "34") { echo "selected"; } ?>>34 Tottori</option>
+								<option value="35" <?php if($my_station_profile->state == "35") { echo "selected"; } ?>>35 Hiroshima</option>
+								<option value="36" <?php if($my_station_profile->state == "36") { echo "selected"; } ?>>36 Kagawa</option>
+								<option value="37" <?php if($my_station_profile->state == "37") { echo "selected"; } ?>>37 Tokushima</option>
+								<option value="38" <?php if($my_station_profile->state == "38") { echo "selected"; } ?>>38 Ehime</option>
+								<option value="39" <?php if($my_station_profile->state == "39") { echo "selected"; } ?>>39 Kochi</option>
+								<option value="40" <?php if($my_station_profile->state == "40") { echo "selected"; } ?>>40 Fukuoka</option>
+								<option value="41" <?php if($my_station_profile->state == "41") { echo "selected"; } ?>>41 Saga</option>
+								<option value="42" <?php if($my_station_profile->state == "42") { echo "selected"; } ?>>42 Nagasaki</option>
+								<option value="43" <?php if($my_station_profile->state == "43") { echo "selected"; } ?>>43 Kumamoto</option>
+								<option value="44" <?php if($my_station_profile->state == "44") { echo "selected"; } ?>>44 Oita</option>
+								<option value="45" <?php if($my_station_profile->state == "45") { echo "selected"; } ?>>45 Miyazaki</option>
+								<option value="46" <?php if($my_station_profile->state == "46") { echo "selected"; } ?>>46 Kagoshima</option>
+								<option value="47" <?php if($my_station_profile->state == "47") { echo "selected"; } ?>>47 Okinawa</option>
+							</select>
+							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
+						</div>
+
+						<div class="mb-3" id="china_state">
+							<label for="stateInput"><?php echo lang("station_location_state"); ?></label>
+							<select class="form-select" name="station_state" id="StateHelp" aria-describedby="stationCntyInputHelp">
+								<option value=""></option>
+								<option value="AH" <?php if($my_station_profile->state == "AH") { echo "selected"; } ?>>AH Anhui</option>
+								<option value="BJ" <?php if($my_station_profile->state == "BJ") { echo "selected"; } ?>>BJ Beijing</option>
+								<option value="CQ" <?php if($my_station_profile->state == "CQ") { echo "selected"; } ?>>CQ Chongqing</option>
+								<option value="FJ" <?php if($my_station_profile->state == "FJ") { echo "selected"; } ?>>FJ Fujian</option>
+								<option value="GD" <?php if($my_station_profile->state == "GD") { echo "selected"; } ?>>GD Guangdong</option>
+								<option value="GS" <?php if($my_station_profile->state == "GS") { echo "selected"; } ?>>GS Gansu</option>
+								<option value="GX" <?php if($my_station_profile->state == "GX") { echo "selected"; } ?>>GX Guangxi</option>
+								<option value="GZ" <?php if($my_station_profile->state == "GZ") { echo "selected"; } ?>>GZ Guizhou</option>
+								<option value="HA" <?php if($my_station_profile->state == "HA") { echo "selected"; } ?>>HA Henan</option>
+								<option value="HB" <?php if($my_station_profile->state == "HB") { echo "selected"; } ?>>HB Hubei</option>
+								<option value="HE" <?php if($my_station_profile->state == "HE") { echo "selected"; } ?>>HE Hebei</option>
+								<option value="HI" <?php if($my_station_profile->state == "HI") { echo "selected"; } ?>>HI Hainan</option>
+								<option value="HL" <?php if($my_station_profile->state == "HL") { echo "selected"; } ?>>HL Heilongjiang</option>
+								<option value="HN" <?php if($my_station_profile->state == "HN") { echo "selected"; } ?>>HN Hunan</option>
+								<option value="JL" <?php if($my_station_profile->state == "JL") { echo "selected"; } ?>>JL Jilin</option>
+								<option value="JS" <?php if($my_station_profile->state == "JS") { echo "selected"; } ?>>JS Jiangsu</option>
+								<option value="JX" <?php if($my_station_profile->state == "JX") { echo "selected"; } ?>>JX Jiangxi</option>
+								<option value="LN" <?php if($my_station_profile->state == "LN") { echo "selected"; } ?>>LN Liaoning</option>
+								<option value="NM" <?php if($my_station_profile->state == "NM") { echo "selected"; } ?>>NM Nei Mongol</option>
+								<option value="NX" <?php if($my_station_profile->state == "NX") { echo "selected"; } ?>>NX Ningxia</option>
+								<option value="QH" <?php if($my_station_profile->state == "QH") { echo "selected"; } ?>>QH Qinghai</option>
+								<option value="SC" <?php if($my_station_profile->state == "SC") { echo "selected"; } ?>>SC Sichuan</option>
+								<option value="SD" <?php if($my_station_profile->state == "SD") { echo "selected"; } ?>>SD Shandong</option>
+								<option value="SH" <?php if($my_station_profile->state == "SH") { echo "selected"; } ?>>SH Shanghai</option>
+								<option value="SN" <?php if($my_station_profile->state == "SN") { echo "selected"; } ?>>SN Shaanxi</option>
+								<option value="SX" <?php if($my_station_profile->state == "SX") { echo "selected"; } ?>>SX Shanxi</option>
+								<option value="TJ" <?php if($my_station_profile->state == "TJ") { echo "selected"; } ?>>TJ Tianjin</option>
+								<option value="XJ" <?php if($my_station_profile->state == "XJ") { echo "selected"; } ?>>XJ Xinjiang</option>
+								<option value="XZ" <?php if($my_station_profile->state == "XZ") { echo "selected"; } ?>>XZ Xizang</option>
+								<option value="YN" <?php if($my_station_profile->state == "YN") { echo "selected"; } ?>>YN Yunnan</option>
+								<option value="ZJ" <?php if($my_station_profile->state == "ZJ") { echo "selected"; } ?>>ZJ Zhejiang</option>
 							</select>
 							<small id="StateHelp" class="form-text text-muted"><?php echo lang("station_location_state_hint"); ?></small>
 						</div>

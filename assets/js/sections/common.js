@@ -124,11 +124,12 @@ function restoreQsoActionsMenus() {
 }
 
 function qso_edit(id) {
-    $.ajax({
-        url: base_url + 'index.php/qso/edit_ajax',
-        type: 'post',
-        data: {'id': id
-        },
+    loadSelectizeAssets(function() {
+        $.ajax({
+            url: base_url + 'index.php/qso/edit_ajax',
+            type: 'post',
+            data: {'id': id
+            },
         success: function(html) {
             // Hide cloned action menus so they do not sit above the dialog
             $('.menuOnBody').remove();
@@ -453,6 +454,121 @@ function qso_edit(id) {
                 },
             });
         }
+        });
+    });
+}
+
+// Adds a stylesheet before the theme overrides.css so the theme rules still win.
+function appendStylesheetBeforeTheme(href) {
+    if ($('link[href*="' + href + '"]').length > 0) {
+        return;
+    }
+    var $link = $('<link rel="stylesheet" type="text/css">').attr('href', href);
+    var $overrides = $('link[href*="/overrides.css"]').first();
+    if ($overrides.length > 0) {
+        $overrides.before($link);
+    } else {
+        $('head').append($link);
+    }
+}
+function initFancybox(container) {
+    if (typeof $.fn.fancybox !== 'function') {
+        return;
+    }
+    var $targets = container ? $(container).find('[data-fancybox]') : $('[data-fancybox]');
+    $targets.fancybox({
+        toolbar: false,
+        smallBtn: true,
+        iframe: {
+            preload: false
+        }
+    });
+}
+function loadFancyboxAssets(callback) {
+    if (typeof $.fn.fancybox === 'function') {
+        if (typeof callback === 'function') {
+            callback();
+        }
+        return;
+    }
+    appendStylesheetBeforeTheme(base_url + 'assets/css/jquery.fancybox.min.css');
+    var script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.src = base_url + 'assets/js/jquery.fancybox.min.js';
+    script.onload = function() {
+        initFancybox();
+        if (typeof callback === 'function') {
+            callback();
+        }
+    };
+    script.onerror = function() {
+        console.error('Failed to load ' + script.src);
+        if (typeof callback === 'function') {
+            callback();
+        }
+    };
+    document.head.appendChild(script);
+}
+function loadSelectizeAssets(callback) {
+    if (typeof $.fn.selectize === 'function') {
+        if (typeof callback === 'function') {
+            callback();
+        }
+        return;
+    }
+
+    appendStylesheetBeforeTheme(base_url + 'assets/css/selectize.bootstrap4.css');
+
+    var script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.src = base_url + 'assets/js/selectize.js';
+    script.onload = function() {
+        if (typeof callback === 'function') {
+            callback();
+        }
+    };
+    script.onerror = function() {
+        console.error('Failed to load ' + script.src);
+        if (typeof callback === 'function') {
+            callback();
+        }
+    };
+    document.head.appendChild(script);
+}
+
+function loadDataTablesAssets(callback) {
+    if (typeof $.fn.DataTable === 'function') {
+        if (typeof callback === 'function') {
+            callback();
+        }
+        return;
+    }
+
+    appendStylesheetBeforeTheme(base_url + 'assets/css/buttons.dataTables.min.css');
+    appendStylesheetBeforeTheme(base_url + 'assets/css/datatables.min.css');
+
+    function loadScript(src, next) {
+        var script = document.createElement('script');
+        script.type = 'text/javascript';
+        script.src = src;
+        script.onload = next;
+        script.onerror = function() {
+            console.error('Failed to load ' + src);
+            if (typeof next === 'function') {
+                next();
+            }
+        };
+        document.head.appendChild(script);
+    }
+
+    loadScript(base_url + 'assets/js/datatables.min.js', function() {
+        loadScript(base_url + 'assets/js/dataTables.buttons.min.js', function() {
+            loadScript(base_url + 'assets/js/buttons.html5.min.js', function() {
+                if (typeof callback === 'function') {
+                    callback();
+                }
+            });
+        });
     });
 }
 
@@ -601,47 +717,48 @@ function validateLocator(locator) {
 
 // This displays the dialog with the form and it's where the resulttable is displayed
 function spawnLookupModal(searchphrase, searchtype) {
-	$.ajax({
-		url: base_url + 'index.php/lookup',
-		type: 'post',
-		success: function (html) {
-			BootstrapDialog.show({
-				title: 'Quick lookup',
-				size: BootstrapDialog.SIZE_WIDE,
-				cssClass: 'lookup-dialog',
-				nl2br: false,
-				message: html,
-				onshown: function(dialog) {
-					$('#quicklookuptype').change(function(){
-						var type = $('#quicklookuptype').val();
-                        changeLookupType(type);
-					});
-                    if (searchtype !== undefined) {
-                        $('#quicklookuptype').val(searchtype);
-                        if (searchtype == 'dxcc') {
-                            $("#quicklookupdxcc").val(searchphrase);
-                        } else if (searchtype == 'iota') {
-                            $("#quicklookupiota").val(searchphrase);
-                        } else if (searchtype == 'cq') {
-                            $("#quicklookupcqz").val(searchphrase);
-                        } else {
-                            $("#quicklookuptext").val(searchphrase);
-                        }
-                        changeLookupType(searchtype);
-                        getLookupResult(this.form);
-                    }
-				},
-				buttons: [{
-					label: lang_admin_close,
-					action: function (dialogItself) {
-						dialogItself.close();
-					}
-				}]
-			});
-		}
+	loadFancyboxAssets(function() {
+		$.ajax({
+			url: base_url + 'index.php/lookup',
+			type: 'post',
+			success: function (html) {
+				BootstrapDialog.show({
+					title: 'Quick lookup',
+					size: BootstrapDialog.SIZE_WIDE,
+					cssClass: 'lookup-dialog',
+					nl2br: false,
+					message: html,
+					onshown: function(dialog) {
+						$('#quicklookuptype').change(function(){
+							var type = $('#quicklookuptype').val();
+	                        changeLookupType(type);
+						});
+	                    if (searchtype !== undefined) {
+	                        $('#quicklookuptype').val(searchtype);
+	                        if (searchtype == 'dxcc') {
+	                            $("#quicklookupdxcc").val(searchphrase);
+	                        } else if (searchtype == 'iota') {
+	                            $("#quicklookupiota").val(searchphrase);
+	                        } else if (searchtype == 'cq') {
+	                            $("#quicklookupcqz").val(searchphrase);
+	                        } else {
+	                            $("#quicklookuptext").val(searchphrase);
+	                        }
+	                        changeLookupType(searchtype);
+	                        getLookupResult(this.form);
+	                    }
+					},
+					buttons: [{
+						label: lang_admin_close,
+						action: function (dialogItself) {
+							dialogItself.close();
+						}
+					}]
+				});
+			}
+		});
 	});
 }
-
 function changeLookupType(type) {
     if (type == "dxcc") {
         $('#quicklookupdxcc').show();

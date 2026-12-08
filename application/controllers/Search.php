@@ -307,10 +307,32 @@ class Search extends CI_Controller {
 			}
 			$this->db->group_end();
 		} else {
+			$columnField = $object['field'];
 			$object['field'] = $this->config->item('table_name') . '.' . $object['field'];
 
 			if ($object['operator'] == "equal") {
-				if ($condition == "AND") {
+				$qslStatusFields = array(
+					'COL_QSL_SENT',
+					'COL_QSL_RCVD',
+					'COL_LOTW_QSL_SENT',
+					'COL_LOTW_QSL_RCVD',
+					'COL_EQSL_QSL_SENT',
+					'COL_EQSL_QSL_RCVD',
+					'COL_QRZCOM_QSO_UPLOAD_STATUS',
+					'COL_QRZCOM_QSO_DOWNLOAD_STATUS',
+					'COL_CLUBLOG_QSO_UPLOAD_STATUS',
+				);
+				if ($object['value'] === 'N' && in_array($columnField, $qslStatusFields, true)) {
+					if ($condition == "AND") {
+						$this->db->group_start();
+					} else {
+						$this->db->or_group_start();
+					}
+					$this->db->where($object['field'], $object['value']);
+					$this->db->or_where($object['field'] . ' IS NULL');
+					$this->db->or_where($object['field'], '');
+					$this->db->group_end();
+				} elseif ($condition == "AND") {
 					$this->db->where($object['field'], $object['value']);
 				} else {
 					$this->db->or_where($object['field'], $object['value']);

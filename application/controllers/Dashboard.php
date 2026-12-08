@@ -139,6 +139,7 @@ class Dashboard extends CI_Controller
 			$data['dashboard_vuccgrids_card'] = false;
 			$data['dashboard_hamsat_card'] = false;
 			$data['dashboard_map_greyline'] = true;
+			$data['dashboard_map_moon'] = false;
 
 			$dashboard_options = $this->user_options_model->get_options('dashboard')->result();
 
@@ -156,6 +157,7 @@ class Dashboard extends CI_Controller
 			$data['dashboard_vuccgrids_card'] = isset($options_map['dashboard_vuccgrids_card']['enabled']) && $options_map['dashboard_vuccgrids_card']['enabled'] == 'true';
 			$data['dashboard_hamsat_card'] = isset($options_map['dashboard_hamsat_card']['enabled']) && $options_map['dashboard_hamsat_card']['enabled'] == 'true';
 			$data['dashboard_map_greyline'] = !isset($options_map['dashboard_map_greyline']['enabled']) || $options_map['dashboard_map_greyline']['enabled'] == 'true';
+			$data['dashboard_map_moon'] = isset($options_map['dashboard_map_moon']['enabled']) && $options_map['dashboard_map_moon']['enabled'] == 'true';
 
 			// Only load VUCC data if the card is actually enabled
 			if ($data['dashboard_vuccgrids_card']) {

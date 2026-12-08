@@ -32,19 +32,26 @@
     var lang_general_word_not_worked = "<?php echo lang('general_word_not_worked'); ?>";
     var lang_admin_close = "<?php echo lang('admin_close'); ?>";
 </script>
+<?php
+$uri_seg1 = $this->uri->segment(1);
+$load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'map', 'search', 'activators', 'activatorsmap', 'emeinitials'], true)
+    || ($uri_seg1 == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
+$load_datatables = in_array($uri_seg1, ['accumulated', 'activated_gridmap', 'activated_grids', 'activators', 'awards', 'band', 'callhistory', 'contesting', 'distances', 'eqsl', 'gridmap', 'gridsquares', 'logbookadvanced', 'logbooks', 'mode', 'mostworked', 'oqrs', 'plugin_awards', 'qsl', 'qslprint', 'qso', 'search', 'station', 'statistics', 'timeline'], true);
+$load_selectize = in_array($uri_seg1, ['qso', 'station'], true);
+$load_fancybox = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'search', 'activators', 'eqsl', 'qsl', 'qso', 'awards', 'timeline', 'distances', 'gridmap', 'activated_gridmap', 'gridsquares', 'activated_grids', 'plugin_awards'], true);
+?>
 <!-- General JS Files used across Cloudlog -->
 <script src="<?php echo base_url(); ?>assets/js/jquery-3.3.1.min.js"></script>
-<script src="<?php echo base_url(); ?>assets/js/jquery.fancybox.min.js"></script>
-<script src="<?php echo base_url(); ?>assets/js/bootstrap.bundle.js"></script>
-<?php
-$load_leaflet = in_array($this->uri->segment(1), [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'map', 'search', 'activators', 'activatorsmap'], true)
-    || ($this->uri->segment(1) == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
-?>
+<?php if ($load_fancybox) { ?>
+    <script src="<?php echo base_url(); ?>assets/js/jquery.fancybox.min.js"></script>
+<?php } ?>
+<script src="<?php echo base_url(); ?>assets/js/bootstrap.bundle.min.js"></script>
 <?php if ($load_leaflet) { ?>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/leaflet.js"></script>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/Control.FullScreen.js"></script>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Maidenhead.qrb.js"></script>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Terminator.js"></script>
+    <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Moon.js"></script>
     <?php if ($this->uri->segment(1) == "activators") { ?>
         <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Maidenhead.activators.js"></script>
     <?php } ?>
@@ -176,10 +183,14 @@ if ($this->session->userdata('user_id') != null) {
     </script>
 <?php } ?>
 
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/datatables.min.js"></script>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/dataTables.buttons.min.js"></script>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/buttons.html5.min.js"></script>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/selectize.js"></script>
+<?php if ($load_datatables) { ?>
+    <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/datatables.min.js"></script>
+    <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/dataTables.buttons.min.js"></script>
+    <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/buttons.html5.min.js"></script>
+<?php } ?>
+<?php if ($load_selectize) { ?>
+    <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/selectize.js"></script>
+<?php } ?>
 
 <?php if ($this->uri->segment(1) == "mostworked") { ?>
 <script>
@@ -819,13 +830,7 @@ $(document).ready(function() {
 
 <script>
     var $ = jQuery.noConflict();
-    $('[data-fancybox]').fancybox({
-        toolbar: false,
-        smallBtn: true,
-        iframe: {
-            preload: false
-        }
-    });
+    initFancybox();
 
     // Here we capture ALT-L to invoke the Quick lookup
     document.onkeyup = function(e) {
@@ -1143,6 +1148,42 @@ $(document).ready(function() {
                 startGreylineUpdates();
             }
 
+            var moonEnabled = <?php echo (isset($dashboard_map_moon) && $dashboard_map_moon) ? 'true' : 'false'; ?>;
+            var moonLayer = L.moon({
+                color: '#3d7ea6',
+                fillColor: '#9ec9e8',
+                fillOpacity: 0.28,
+                weight: 1.5,
+                interactive: false
+            });
+            var moonIntervalId = null;
+
+            function refreshMoon() {
+                moonLayer.setTime(new Date());
+            }
+
+            function startMoonUpdates() {
+                if (moonIntervalId !== null) {
+                    return;
+                }
+                refreshMoon();
+                moonIntervalId = setInterval(refreshMoon, 60000);
+            }
+
+            function stopMoonUpdates() {
+                if (moonIntervalId !== null) {
+                    clearInterval(moonIntervalId);
+                    moonIntervalId = null;
+                }
+            }
+
+            overlays["Moon"] = moonLayer;
+
+            if (moonEnabled) {
+                moonLayer.addTo(map);
+                startMoonUpdates();
+            }
+
             L.control.layers(baseLayers, overlays, {
                 collapsed: true
             }).addTo(map);
@@ -1151,16 +1192,23 @@ $(document).ready(function() {
                 if (event.layer === greyline) {
                     startGreylineUpdates();
                 }
+                if (event.layer === moonLayer) {
+                    startMoonUpdates();
+                }
             });
 
             map.on('overlayremove', function(event) {
                 if (event.layer === greyline) {
                     stopGreylineUpdates();
                 }
+                if (event.layer === moonLayer) {
+                    stopMoonUpdates();
+                }
             });
 
             map.on('unload', function() {
                 stopGreylineUpdates();
+                stopMoonUpdates();
             });
 
             /*var printer = L.easyPrint({
@@ -3219,6 +3267,7 @@ $(document).ready(function() {
                         $('[data-bs-toggle="tooltip"]').tooltip({
                             boundary: 'window'
                         });
+                        initFancybox('.modal-body');
                     }
                     $('.table-responsive .dropdown-toggle').off('mouseenter').on('mouseenter', function() {
                         showQsoActionsMenu($(this).closest('.dropdown'));
@@ -3357,6 +3406,7 @@ $(document).ready(function() {
                                 $('[data-bs-toggle="tooltip"]').tooltip({
                                     boundary: 'window'
                                 });
+                                initFancybox('.modal-body');
                             }
                             $('.table-responsive .dropdown-toggle').off('mouseenter').on('mouseenter', function() {
                                 showQsoActionsMenu($(this).closest('.dropdown'));
@@ -4458,32 +4508,35 @@ $(document).ready(function() {
 
         function displayActivatorsContacts(call, band, leogeo) {
             var baseURL = "<?php echo base_url(); ?>";
-            $.ajax({
-                url: baseURL + 'index.php/activators/details',
-                type: 'post',
-                data: {
-                    'Callsign': call,
-                    'Band': band,
-                    'LeoGeo': leogeo
-                },
-                success: function(html) {
-                    BootstrapDialog.show({
-                        title: lang_general_word_qso_data,
-                        size: BootstrapDialog.SIZE_WIDE,
-                        cssClass: 'qso-was-dialog',
-                        nl2br: false,
-                        message: html,
-                        onshown: function(dialog) {
-                            $('[data-bs-toggle="tooltip"]').tooltip();
-                        },
-                        buttons: [{
-                            label: lang_admin_close,
-                            action: function(dialogItself) {
-                                dialogItself.close();
-                            }
-                        }]
-                    });
-                }
+            loadFancyboxAssets(function() {
+                $.ajax({
+                    url: baseURL + 'index.php/activators/details',
+                    type: 'post',
+                    data: {
+                        'Callsign': call,
+                        'Band': band,
+                        'LeoGeo': leogeo
+                    },
+                    success: function(html) {
+                        BootstrapDialog.show({
+                            title: lang_general_word_qso_data,
+                            size: BootstrapDialog.SIZE_WIDE,
+                            cssClass: 'qso-was-dialog',
+                            nl2br: false,
+                            message: html,
+                            onshown: function(dialog) {
+                                $('[data-bs-toggle="tooltip"]').tooltip();
+                                initFancybox(dialog.getModalBody());
+                            },
+                            buttons: [{
+                                label: lang_admin_close,
+                                action: function(dialogItself) {
+                                    dialogItself.close();
+                                }
+                            }]
+                        });
+                    }
+                });
             });
         }
     </script>
@@ -4770,107 +4823,117 @@ $(document).ready(function() {
      */
     function displayContacts(searchphrase, band, mode, type, qsl) {
         var baseURL = "<?php echo base_url(); ?>";
-        $.ajax({
-            url: baseURL + 'index.php/awards/qso_details_ajax',
-            type: 'post',
-            data: {
-                'Searchphrase': searchphrase,
-                'Band': band,
-                'Mode': mode,
-                'Type': type,
-                'QSL': qsl
-            },
-            success: function(html) {
-                BootstrapDialog.show({
-                    title: lang_general_word_qso_data,
-                    size: BootstrapDialog.SIZE_WIDE,
-                    cssClass: 'qso-dialog',
-                    nl2br: false,
-                    message: html,
-                    onshown: function(dialog) {
-                        $('[data-bs-toggle="tooltip"]').tooltip();
-                        $('.contacttable').DataTable({
-                            "pageLength": 7,
-                            responsive: false,
-                            ordering: false,
-                            "scrollY": "550px",
-                            "scrollCollapse": true,
-                            "paging": true,
-                            "scrollX": true,
-                            "language": {
-                                url: getDataTablesLanguageUrl(),
-                            },
-                            dom: 'Bfrtip',
-                            buttons: [
-                                'csv'
-                            ]
-                        });
-                        $('.table-responsive .dropdown-toggle').off('mouseenter').on('mouseenter', function() {
-                            showQsoActionsMenu($(this).closest('.dropdown'));
-                        });
-                    },
-                    buttons: [{
-                        label: lang_admin_close,
-                        action: function(dialogItself) {
-                            dialogItself.close();
-                        }
-                    }]
-                });
-            }
+        loadDataTablesAssets(function() {
+          loadFancyboxAssets(function() {
+            $.ajax({
+                url: baseURL + 'index.php/awards/qso_details_ajax',
+                type: 'post',
+                data: {
+                    'Searchphrase': searchphrase,
+                    'Band': band,
+                    'Mode': mode,
+                    'Type': type,
+                    'QSL': qsl
+                },
+                success: function(html) {
+                    BootstrapDialog.show({
+                        title: lang_general_word_qso_data,
+                        size: BootstrapDialog.SIZE_WIDE,
+                        cssClass: 'qso-dialog',
+                        nl2br: false,
+                        message: html,
+                        onshown: function(dialog) {
+                            $('[data-bs-toggle="tooltip"]').tooltip();
+                            initFancybox(dialog.getModalBody());
+                            $('.contacttable').DataTable({
+                                "pageLength": 7,
+                                responsive: false,
+                                ordering: false,
+                                "scrollY": "550px",
+                                "scrollCollapse": true,
+                                "paging": true,
+                                "scrollX": true,
+                                "language": {
+                                    url: getDataTablesLanguageUrl(),
+                                },
+                                dom: 'Bfrtip',
+                                buttons: [
+                                    'csv'
+                                ]
+                            });
+                            $('.table-responsive .dropdown-toggle').off('mouseenter').on('mouseenter', function() {
+                                showQsoActionsMenu($(this).closest('.dropdown'));
+                            });
+                        },
+                        buttons: [{
+                            label: lang_admin_close,
+                            action: function(dialogItself) {
+                                dialogItself.close();
+                            }
+                        }]
+                    });
+                }
+            });
+          });
         });
     }
 
     function displayContactsOnMap(target, searchphrase, band, mode, type, qsl) {
-        $.ajax({
-            url: base_url + 'index.php/awards/qso_details_ajax',
-            type: 'post',
-            data: {
-                'Searchphrase': searchphrase,
-                'Band': band,
-                'Mode': mode,
-                'Type': type,
-                'QSL': qsl
-            },
-            success: function(html) {
-                var dialog = new BootstrapDialog({
-                    title: lang_general_word_qso_data,
-                    size: BootstrapDialog.SIZE_WIDE,
-                    cssClass: 'qso-dialog',
-                    nl2br: false,
-                    message: html,
-                    onshown: function(dialog) {
-                        $('[data-bs-toggle="tooltip"]').tooltip();
-                        $('.contacttable').DataTable({
-                            "pageLength": 25,
-                            responsive: false,
-                            ordering: false,
-                            "scrollY": "550px",
-                            "scrollCollapse": true,
-                            "paging": false,
-                            "scrollX": true,
-                            "language": {
-                                url: getDataTablesLanguageUrl(),
-                            },
-                            dom: 'Bfrtip',
-                            buttons: [
-                                'csv'
-                            ]
-                        });
-                        $('.table-responsive .dropdown-toggle').off('mouseenter').on('mouseenter', function() {
-                            showQsoActionsMenu($(this).closest('.dropdown'));
-                        });
-                    },
-                    buttons: [{
-                        label: lang_admin_close,
-                        action: function(dialogItself) {
-                            dialogItself.close();
-                        }
-                    }]
-                });
-                dialog.realize();
-                target.append(dialog.getModal());
-                dialog.open();
-            }
+        loadDataTablesAssets(function() {
+          loadFancyboxAssets(function() {
+            $.ajax({
+                url: base_url + 'index.php/awards/qso_details_ajax',
+                type: 'post',
+                data: {
+                    'Searchphrase': searchphrase,
+                    'Band': band,
+                    'Mode': mode,
+                    'Type': type,
+                    'QSL': qsl
+                },
+                success: function(html) {
+                    var dialog = new BootstrapDialog({
+                        title: lang_general_word_qso_data,
+                        size: BootstrapDialog.SIZE_WIDE,
+                        cssClass: 'qso-dialog',
+                        nl2br: false,
+                        message: html,
+                        onshown: function(dialog) {
+                            $('[data-bs-toggle="tooltip"]').tooltip();
+                            initFancybox(dialog.getModalBody());
+                            $('.contacttable').DataTable({
+                                "pageLength": 25,
+                                responsive: false,
+                                ordering: false,
+                                "scrollY": "550px",
+                                "scrollCollapse": true,
+                                "paging": false,
+                                "scrollX": true,
+                                "language": {
+                                    url: getDataTablesLanguageUrl(),
+                                },
+                                dom: 'Bfrtip',
+                                buttons: [
+                                    'csv'
+                                ]
+                            });
+                            $('.table-responsive .dropdown-toggle').off('mouseenter').on('mouseenter', function() {
+                                showQsoActionsMenu($(this).closest('.dropdown'));
+                            });
+                        },
+                        buttons: [{
+                            label: lang_admin_close,
+                            action: function(dialogItself) {
+                                dialogItself.close();
+                            }
+                        }]
+                    });
+                    dialog.realize();
+                    target.append(dialog.getModal());
+                    dialog.open();
+                }
+            });
+          });
         });
     }
 

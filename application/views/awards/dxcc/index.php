@@ -871,7 +871,7 @@ function viewDxccQsosByStatus(dxcc, status) {
                         <td>${qso.col_mode}</td>
                         <td>${qso.col_rst_sent || '-'}</td>
                         <td>${qso.col_rst_rcvd || '-'}</td>
-                        <td>${qso.col_qsl_rcvd ? '✓' : '-'}</td>
+                        <td>${qso.col_qsl_rcvd === 'Y' ? '✓' : '-'}</td>
                         <td>${qso.COL_LOTW_QSL_RCVD === 'Y' ? '✓' : '-'}</td>
                     `;
                     tbody.appendChild(row);
@@ -1038,7 +1038,7 @@ function viewDxccQsos(dxcc) {
                         <td>${qso.col_mode}</td>
                         <td>${qso.col_rst_sent || '-'}</td>
                         <td>${qso.col_rst_rcvd || '-'}</td>
-                        <td>${qso.col_qsl_rcvd ? '✓' : '-'}</td>
+                        <td>${qso.col_qsl_rcvd === 'Y' ? '✓' : '-'}</td>
                         <td>${qso.COL_LOTW_QSL_RCVD === 'Y' ? '✓' : '-'}</td>
                     `;
                     tbody.appendChild(row);

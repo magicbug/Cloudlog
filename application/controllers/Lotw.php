@@ -1,6 +1,12 @@
 <?php if ( ! defined('BASEPATH')) exit('No direct script access allowed');
 
 class Lotw extends CI_Controller {
+
+	const LOTW_UPLOAD_BATCH_SIZE = 500;
+
+	/** @var int[] QSO primary keys written during the current ADIF export view render */
+	public $lotw_written_qso_ids = array();
+
  /*
 	|--------------------------------------------------------------------------
 	| Controller: Lotw
@@ -116,7 +122,7 @@ class Lotw extends CI_Controller {
 		}
 
 		$config['upload_path']          = './uploads/lotw/certs';
-    	$config['allowed_types']        = 'p12';
+    	$config['allowed_types']        = 'p12|tq8|tq5|adi';
 
 		$this->load->library('upload', $config);
 
@@ -147,8 +153,24 @@ class Lotw extends CI_Controller {
 
         	//Upload of P12 successful
         	$data = array('upload_data' => $this->upload->data());
+        	$uploaded_cert_path = $data['upload_data']['full_path'];
+        	$uploaded_client_name = isset($data['upload_data']['client_name'])
+        		? $data['upload_data']['client_name']
+        		: $data['upload_data']['file_name'];
+        	$cert_import_error = '';
 
-        	$info = $this->decrypt_key($data['upload_data']['full_path']);
+        	$wrong_file_message = $this->validate_lotw_cert_upload_file($uploaded_cert_path, $uploaded_client_name);
+        	if ($wrong_file_message !== false) {
+        		$this->abort_lotw_cert_upload($uploaded_cert_path, $wrong_file_message, $is_htmx);
+        		return;
+        	}
+
+        	$info = $this->decrypt_key($uploaded_cert_path, '', $cert_import_error);
+
+        	if ($info === false) {
+        		$this->abort_lotw_cert_upload($uploaded_cert_path, $cert_import_error, $is_htmx);
+        		return;
+        	}
 
 			// Check to see if certificate is already in the system
 			$new_certificate = $this->LotwCert->find_cert($info['issued_callsign'], $info['dxcc-id'], $this->session->userdata('user_id'));
@@ -171,7 +193,7 @@ class Lotw extends CI_Controller {
         	}
 
         	// p12 certificate processed time to delete the file
-        	unlink($data['upload_data']['full_path']);
+        	$this->remove_uploaded_lotw_cert_file($uploaded_cert_path);
 
 			// If HTMX request, return just the success message
 			if($is_htmx) {
@@ -243,9 +265,24 @@ class Lotw extends CI_Controller {
 			return;
 		}
 
+		$lotw_sync_cron_error = null;
+		$cron_sync_note_failure = function ($message) use (&$lotw_sync_cron_error, $manual_sync) {
+			if ($manual_sync || $message === null || $message === '') {
+				return;
+			}
+			if ($lotw_sync_cron_error === null) {
+				$lotw_sync_cron_error = $message;
+			}
+		};
+
+		try {
+
+		set_time_limit(0);
+
 		// Fire OpenSSL missing error if not found
 		if (!extension_loaded('openssl')) {
 			echo "You must install php OpenSSL for LoTW functions to work";
+			$cron_sync_note_failure('PHP OpenSSL extension is not loaded');
 		}
 
 		// Get Station Profile Data
@@ -263,9 +300,9 @@ class Lotw extends CI_Controller {
 		if ($station_profiles->num_rows() >= 1) {
 
 			foreach ($station_profiles->result() as $station_profile) {
-				
-				// Array of QSO IDs being Uploaded for this station profile
-				$qso_id_array = array();
+
+				$had_pending_qsos = false;
+				$upload_batch = 0;
 
 				// Get Certificate Data
 				$this->load->model('LotwCert');
@@ -285,121 +322,152 @@ class Lotw extends CI_Controller {
 					continue;
 				}
 				if ($current_date >= $data['lotw_cert_info']->date_expires) {
-					echo $data['lotw_cert_info']->callsign.": LoTW certificate expired!";
+					echo $data['lotw_cert_info']->callsign.": LoTW certificate expired!<br>";
 					continue;
 				}
-
-				// Get QSOs
 
 				$this->load->model('Logbook_model');
 
-				$data['qsos'] = $this->Logbook_model->get_lotw_qsos_to_upload($data['station_profile']->station_id, $data['lotw_cert_info']->qso_start_date, $data['lotw_cert_info']->qso_end_date);
+				while (true) {
+					$this->lotw_written_qso_ids = array();
+					$data['qsos'] = $this->Logbook_model->get_lotw_qsos_to_upload(
+						$data['station_profile']->station_id,
+						$data['lotw_cert_info']->qso_start_date,
+						$data['lotw_cert_info']->qso_end_date,
+						self::LOTW_UPLOAD_BATCH_SIZE
+					);
 
-				// Nothing to upload
-				if(empty($data['qsos']->result())){
+					if (empty($data['qsos']->result())) {
+						break;
+					}
+
+					$had_pending_qsos = true;
+					$upload_batch++;
+
+					// Build File to save
+					$adif_to_save = $this->load->view('lotw_views/adif_views/adif_export', $data, TRUE);
+					$qso_id_array = $this->lotw_written_qso_ids;
+
+					if (empty($qso_id_array)) {
+						log_message('error', 'LoTW: no signable QSOs in upload batch for station '.$station_profile->station_id.'; stopping uploads for this station this run');
+						$cron_sync_note_failure('No signable QSOs in upload batch for station '.$station_profile->station_id);
+						break;
+					}
+
+					// create folder to store upload file
+					if (!file_exists('./uploads/lotw')) {
+						mkdir('./uploads/lotw', 0775, true);
+					}
+
+					// Build Filename
+					$filename_for_saving = './uploads/lotw/'.preg_replace('/[^a-z0-9]+/', '-', strtolower($data['lotw_cert_info']->callsign))."-".date("Y-m-d-H-i-s")."-batch-".$upload_batch."-cloudlog.tq8";
+
+					$gzdata = gzencode($adif_to_save, 9);
+					$fp = fopen($filename_for_saving, "w");
+					fwrite($fp, $gzdata);
+					fclose($fp);
+
+					//The URL that accepts the file upload.
+					$url = 'https://lotw.arrl.org/lotw/upload';
+
+					//The name of the field for the uploaded file.
+					$uploadFieldName = 'upfile';
+
+					//The full path to the file that you want to upload
+					$filePath = realpath($filename_for_saving);
+
+					//Initiate cURL
+					$ch = curl_init();
+
+					//Set the URL
+					curl_setopt($ch, CURLOPT_URL, $url);
+
+					//Set the HTTP request to POST
+					curl_setopt($ch, CURLOPT_POST, true);
+
+					//Tell cURL to return the output as a string.
+					curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+					curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
+					curl_setopt($ch, CURLOPT_TIMEOUT, 300);
+
+					//Use the recommended way, creating a CURLFile object.
+					$uploadfile = curl_file_create($filePath);
+					$uploadfile->setPostFilename(basename($filePath));
+
+					//Setup our POST fields
+					$postFields = array(
+						$uploadFieldName => $uploadfile
+					);
+
+					curl_setopt($ch, CURLOPT_POSTFIELDS, $postFields);
+
+					//Execute the request
+					$result = curl_exec($ch);
+
+					if (curl_errno($ch)) {
+						$curl_error = curl_error($ch);
+						log_message('error', 'LoTW upload cURL error for '.$station_profile->station_callsign.': '.$curl_error);
+						$cron_sync_note_failure('LoTW upload failed for '.$station_profile->station_callsign.': '.$curl_error);
+						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
+						curl_close($ch);
+						if (is_file($filename_for_saving)) {
+							unlink($filename_for_saving);
+						}
+						break;
+					}
+
+					curl_close($ch);
+
+					$pos = strpos($result, "<!-- .UPL. accepted -->");
+
+					if ($pos === false) {
+						// Upload of TQ8 Failed for unknown reason
+						$cron_sync_note_failure('LoTW rejected upload for '.$station_profile->station_callsign);
+						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
+					} else {
+						// Upload of TQ8 was successfull
+
+						echo "Upload Successful - ".$filename_for_saving."<br>";
+
+						// Use transaction for data consistency
+						$this->db->trans_begin();
+
+						try {
+							$this->LotwCert->last_upload($data['lotw_cert_info']->lotw_cert_id);
+
+							// Mark QSOs as Sent (batch update for performance)
+							if (!empty($qso_id_array)) {
+								$affected_rows = $this->Logbook_model->mark_lotw_sent_batch($qso_id_array);
+								if ($this->user_model->authorize(2)) {
+									echo "Marked ".$affected_rows." QSOs as sent to LoTW<br>";
+								}
+							}
+
+							$this->db->trans_commit();
+						} catch (Exception $e) {
+							$this->db->trans_rollback();
+							$cron_sync_note_failure('Database update failed for '.$station_profile->station_callsign.': '.$e->getMessage());
+							echo "Database update failed for ".$station_profile->station_callsign.": ".$e->getMessage()."<br>";
+							break;
+						}
+					}
+
+					// Delete TQ8 File - This is done regardless of whether upload was succcessful
+					if (is_file($filename_for_saving)) {
+						unlink($filename_for_saving);
+					}
+
+					if ($pos === false) {
+						break;
+					}
+				}
+
+				if (!$had_pending_qsos) {
 					if ($this->user_model->authorize(2)) {	// Only be verbose if we have a session
 						echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") No QSOs to Upload <br>";
 					}
-					continue;
 				}
-
-				foreach ($data['qsos']->result() as $temp_qso) {
-					array_push($qso_id_array, $temp_qso->COL_PRIMARY_KEY);
-				}
-
-				// Build File to save
-				$adif_to_save = $this->load->view('lotw_views/adif_views/adif_export', $data, TRUE);
-
-				// create folder to store upload file
-				if (!file_exists('./uploads/lotw')) {
-					mkdir('./uploads/lotw', 0775, true);
-				}
-
-				// Build Filename
-				$filename_for_saving = './uploads/lotw/'.preg_replace('/[^a-z0-9]+/', '-', strtolower($data['lotw_cert_info']->callsign))."-".date("Y-m-d-H-i-s")."-cloudlog.tq8";
-
-				$gzdata = gzencode($adif_to_save, 9);
-				$fp = fopen($filename_for_saving, "w");
-				fwrite($fp, $gzdata);
-				fclose($fp);
-
-				//The URL that accepts the file upload.
-				$url = 'https://lotw.arrl.org/lotw/upload';
-
-				//The name of the field for the uploaded file.
-				$uploadFieldName = 'upfile';
-
-				//The full path to the file that you want to upload
-				$filePath = realpath($filename_for_saving);
-
-				//Initiate cURL
-				$ch = curl_init();
-
-				//Set the URL
-				curl_setopt($ch, CURLOPT_URL, $url);
-
-				//Set the HTTP request to POST
-				curl_setopt($ch, CURLOPT_POST, true);
-
-				//Tell cURL to return the output as a string.
-				curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-
-				//Use the recommended way, creating a CURLFile object.
-				$uploadfile = curl_file_create($filePath);
-				$uploadfile->setPostFilename(basename($filePath));
-
-				//Setup our POST fields
-				$postFields = array(
-					$uploadFieldName => $uploadfile
-				);
-
-				curl_setopt($ch, CURLOPT_POSTFIELDS, $postFields);
-
-				//Execute the request
-				$result = curl_exec($ch);
-
-				//If an error occured, throw an exception
-				//with the error message.
-				if(curl_errno($ch)){
-					throw new Exception(curl_error($ch));
-
-					// Upload of TQ8 Failed for unknown reason
-					echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
-				}
-
-				$pos = strpos($result, "<!-- .UPL. accepted -->");
-
-				if ($pos === false) {
-					// Upload of TQ8 Failed for unknown reason
-					echo $station_profile->station_callsign." (".$station_profile->station_profile_name.") Upload Failed"."<br>";
-				} else {
-					// Upload of TQ8 was successfull
-
-					echo "Upload Successful - ".$filename_for_saving."<br>";
-
-					// Use transaction for data consistency
-					$this->db->trans_begin();
-
-					try {
-						$this->LotwCert->last_upload($data['lotw_cert_info']->lotw_cert_id);
-
-						// Mark QSOs as Sent (batch update for performance)
-						if (!empty($qso_id_array)) {
-							$affected_rows = $this->Logbook_model->mark_lotw_sent_batch($qso_id_array);
-							if ($this->user_model->authorize(2)) {
-								echo "Marked ".$affected_rows." QSOs as sent to LoTW<br>";
-							}
-						}
-
-						$this->db->trans_commit();
-					} catch (Exception $e) {
-						$this->db->trans_rollback();
-						echo "Database update failed for ".$station_profile->station_callsign.": ".$e->getMessage()."<br>";
-					}
-				}
-
-				// Delete TQ8 File - This is done regardless of whether upload was succcessful
-				unlink(realpath($filename_for_saving));
 			}
 		} else {
 			echo "No Station Profiles found to upload to LoTW";
@@ -415,10 +483,15 @@ class Lotw extends CI_Controller {
 			$sync_user_id=null;
 		}
 		echo $this->lotw_download($sync_user_id);
-		if ($manual_sync) {
+
+		} catch (Throwable $e) {
+			$cron_sync_note_failure($e->getMessage());
+			log_message('error', 'LoTW sync: '.$e->getMessage());
+		} finally {
 			$this->cron_runner->release();
-		} else {
-			$this->cron_runner->finish('lotw_sync', 'ok');
+			if (!$manual_sync) {
+				$this->cron_runner->finish('lotw_sync', 'ok', $lotw_sync_cron_error);
+			}
 		}
 	}
 
@@ -471,6 +544,126 @@ class Lotw extends CI_Controller {
 
 	/*
 	|--------------------------------------------------------------------------
+	| Function: collect_openssl_errors
+	|--------------------------------------------------------------------------
+	|
+	| Drains the OpenSSL error queue and returns all messages in one string.
+	|
+	*/
+	private function collect_openssl_errors() {
+		$messages = array();
+		while ($message = openssl_error_string()) {
+			$messages[] = $message;
+		}
+		return implode('; ', $messages);
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: remove_uploaded_lotw_cert_file
+	|--------------------------------------------------------------------------
+	|
+	| Deletes a temporary LoTW .p12 upload from disk if it is still present.
+	|
+	*/
+	private function remove_uploaded_lotw_cert_file($path) {
+		if (is_string($path) && $path !== '' && is_file($path)) {
+			@unlink($path);
+		}
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: lotw_cert_upload_wrong_file_message
+	|--------------------------------------------------------------------------
+	|
+	| User-facing text when a log export is uploaded instead of a .p12 cert.
+	|
+	*/
+	private function lotw_cert_upload_wrong_file_message() {
+		return 'This page is for your LoTW callsign certificate (.p12) exported from TQSL (Callsign Certificates, then Save the Callsign Certificate File), not for a .tq8 log file, .tq5 export or ADIF log. Cloudlog signs and uploads your QSOs to LoTW itself once the certificate is added.';
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: file_begins_with_gzip
+	|--------------------------------------------------------------------------
+	*/
+	private function file_begins_with_gzip($path) {
+		$handle = @fopen($path, 'rb');
+		if ($handle === false) {
+			return false;
+		}
+		$bytes = fread($handle, 2);
+		fclose($handle);
+		return ($bytes === "\x1f\x8b");
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: file_looks_like_adif_log
+	|--------------------------------------------------------------------------
+	*/
+	private function file_looks_like_adif_log($path) {
+		$chunk = @file_get_contents($path, false, null, 0, 4096);
+		if ($chunk === false || $chunk === '') {
+			return false;
+		}
+		if (stripos($chunk, 'adif') !== false) {
+			return true;
+		}
+		return (bool) preg_match('/<eor>/i', $chunk);
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: validate_lotw_cert_upload_file
+	|--------------------------------------------------------------------------
+	|
+	| Returns FALSE if the upload may be imported as a .p12, or an error message.
+	|
+	*/
+	private function validate_lotw_cert_upload_file($path, $filename) {
+		$ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+		$log_export_extensions = array('tq8', 'tq5', 'adi', 'adif');
+
+		if (in_array($ext, $log_export_extensions, true)) {
+			return $this->lotw_cert_upload_wrong_file_message();
+		}
+
+		if ($this->file_begins_with_gzip($path)) {
+			return $this->lotw_cert_upload_wrong_file_message();
+		}
+
+		if ($this->file_looks_like_adif_log($path)) {
+			return $this->lotw_cert_upload_wrong_file_message();
+		}
+
+		return false;
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Function: abort_lotw_cert_upload
+	|--------------------------------------------------------------------------
+	|
+	| Deletes the uploaded file, stores a warning and stops the request.
+	|
+	*/
+	private function abort_lotw_cert_upload($path, $message, $is_htmx) {
+		$this->remove_uploaded_lotw_cert_file($path);
+		$this->session->set_flashdata('Warning', $message);
+
+		if ($is_htmx) {
+			echo '<div class="alert alert-warning" role="alert">' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '</div>';
+			return;
+		}
+
+		redirect('/lotw/');
+	}
+
+	/*
+	|--------------------------------------------------------------------------
 	| Function: decrypt_key
 	|--------------------------------------------------------------------------
 	|
@@ -478,19 +671,29 @@ class Lotw extends CI_Controller {
 	| the required fields for LoTW and the PEM Key
 	|
 	*/
-	public function decrypt_key($file, $password = "") {
+	public function decrypt_key($file, $password = "", &$user_error = null) {
 		$this->load->model('user_model');
-		if(!$this->user_model->authorize(2)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
+		if(!$this->user_model->authorize(2)) {
+			$this->remove_uploaded_lotw_cert_file($file);
+			$this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
+			redirect('dashboard');
+		}
 
 		$results = array();
 		$password = $password; // Only needed if 12 has a password set
 		$filename = file_get_contents('file://'.$file);
+		if ($filename === false) {
+			$user_error = 'Cloudlog could not read the uploaded certificate file from disk. Please try uploading it again.';
+			log_message('error', 'LoTW cert import: failed to read uploaded file at '.$file);
+			$this->session->set_flashdata('Warning', $user_error);
+			return false;
+		}
+
 		$worked = openssl_pkcs12_read($filename, $results, $password);
-
-		$data['general_cert'] = $results['cert'];
-
+		$data = array();
 
 		if($worked) {
+			$data['general_cert'] = $results['cert'];
 			// Reading p12 successful
 		    $new_password = "cloudlog"; // set default password
 			$result = null;
@@ -500,20 +703,26 @@ class Lotw extends CI_Controller {
 				// Store PEM Key in Array
 			    $data['pem_key'] = $result;
 			} else {
-				// Error Log Error Message
-			    log_message('error', openssl_error_string());
-
-			    // Set warning message redirect to LoTW main page
-			    $this->session->set_flashdata('Warning', openssl_error_string());
-				redirect('/lotw/');
+				$openssl_errors = $this->collect_openssl_errors();
+				$user_error = 'Cloudlog could not extract the private key from your LoTW certificate. The file may be damaged or use a format that OpenSSL on this server cannot handle.';
+				if ($openssl_errors !== '') {
+					log_message('error', 'LoTW cert import private key export failed: '.$openssl_errors);
+				} else {
+					log_message('error', 'LoTW cert import private key export failed with no OpenSSL error details');
+				}
+			    $this->session->set_flashdata('Warning', $user_error);
+				return false;
 			}
 		} else {
-			// Reading p12 failed log error message
-			log_message('error', openssl_error_string());
-
-			// Set warning message redirect to LoTW main page
-			$this->session->set_flashdata('Warning', openssl_error_string());
-			redirect('/lotw/');
+			$openssl_errors = $this->collect_openssl_errors();
+			$user_error = 'Cloudlog could not import your LoTW certificate (.p12). Make sure you selected the correct file from LoTW and that it is not password protected (Cloudlog expects an unprotected export). If the file is correct, it may be corrupt or incompatible with this server\'s OpenSSL version.';
+			if ($openssl_errors !== '') {
+				log_message('error', 'LoTW cert import PKCS12 read failed: '.$openssl_errors);
+			} else {
+				log_message('error', 'LoTW cert import PKCS12 read failed with no OpenSSL error details');
+			}
+			$this->session->set_flashdata('Warning', $user_error);
+			return false;
 		}
 
 		// Read Cert Data
@@ -554,6 +763,7 @@ class Lotw extends CI_Controller {
 		set_time_limit(0);
 
 		$this->load->library('adif_parser');
+		$this->load->library('lotw_region');
 
 		$this->adif_parser->load_from_file($filepath);
 
@@ -603,6 +813,8 @@ class Lotw extends CI_Controller {
 					$record['qsl_rcvd'] = $config['lotw_rcvd_mark'];
 				}
 
+				$cloudlog_state = $this->lotw_region->cloudlog_state_from_lotw_adif($record);
+
 				$parsed[] = array(
 					'datetime' => $time_on,
 					'call' => $record['call'],
@@ -610,7 +822,7 @@ class Lotw extends CI_Controller {
 					'mode' => isset($record['mode']) ? $record['mode'] : '',
 					'qsl_date' => $qsl_date,
 					'qsl_rcvd' => isset($record['qsl_rcvd']) ? $record['qsl_rcvd'] : '',
-					'state' => isset($record['state']) ? $record['state'] : '',
+					'state' => $cloudlog_state,
 					'gridsquare' => isset($record['gridsquare']) ? $record['gridsquare'] : '',
 					'vucc_grids' => isset($record['vucc_grids']) ? $record['vucc_grids'] : '',
 					'iota' => isset($record['iota']) ? $record['iota'] : '',
@@ -744,19 +956,81 @@ class Lotw extends CI_Controller {
 
 				$file = './uploads/lotwreport_download.adi';
 				$lotw_last_qsl_date = date('Y-m-d', strtotime($this->logbook_model->lotw_last_qsl_date($user->user_id)));
+				$saved_since = $this->lotw_saved_since($user->user_id, $user->user_lotw_name);
+				if ($saved_since !== null && $saved_since > $lotw_last_qsl_date) {
+					$lotw_last_qsl_date = $saved_since;
+				}
 				$fetched = $this->fetch_lotw_report($user->user_lotw_name, $user->user_lotw_password, $lotw_last_qsl_date, $file, 300);
 				if (!$fetched['ok']) {
 					$result = $fetched['message'];
 					continue;
 				}
 
+				// loadFromFile() deletes the file, so read the report time first.
+				$next_since = $this->lotw_report_next_since($file);
 				ini_set('memory_limit', '-1');
 				$result = $this->loadFromFile($file, false);
+				if ($next_since !== null) {
+					$this->lotw_save_since($user->user_id, $user->user_lotw_name, $next_since);
+				}
 			}
 			return $result;
 		} else {
 			return "No LoTW User details found to carry out matches.";
 		}
+	}
+
+	/*
+	 * Where the next scheduled download should start.
+	 *
+	 * Without this, the sync asks for confirmations since the newest LoTW QSL date in
+	 * the log. A log with no LoTW confirmations yet sends 1970-01-01, so every run
+	 * downloads the account's whole history until a confirmation is matched; and the
+	 * date has no time, so every run also downloads the whole of that day again.
+	 *
+	 * Instead, after a download is imported, keep the time LoTW generated the report
+	 * (UTC, from its "Generated at" line) less an hour, and start the next download
+	 * there. The hour covers confirmations LoTW was still saving when it built the
+	 * report. The value is kept with the LoTW username, so a changed username starts
+	 * again from the log.
+	 */
+	private function lotw_report_next_since($file)
+	{
+		$head = @file_get_contents($file, false, null, 0, 200);
+		if ($head === false || !preg_match('/^Generated at (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s*$/m', $head, $m)) {
+			return null;
+		}
+		$generated = strtotime($m[1] . ' UTC');
+		if ($generated === false) {
+			return null;
+		}
+		return gmdate('Y-m-d H:i:s', $generated - 3600);
+	}
+
+	private function lotw_saved_since($user_id, $login)
+	{
+		$this->load->model('user_options_model');
+		$saved = array();
+		$rows = $this->user_options_model->get_options('lotw', array('option_name' => 'download_since'), $user_id)->result();
+		foreach ($rows as $row) {
+			$saved[$row->option_key] = $row->option_value;
+		}
+		if (!isset($saved['login'], $saved['since']) || $saved['login'] !== substr(strtolower($login), 0, 45)) {
+			return null;
+		}
+		if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $saved['since'])) {
+			return null;
+		}
+		return $saved['since'];
+	}
+
+	private function lotw_save_since($user_id, $login, $since)
+	{
+		$this->load->model('user_options_model');
+		$this->user_options_model->set_option('lotw', 'download_since', array(
+			'login' => substr(strtolower($login), 0, 45),
+			'since' => $since,
+		), $user_id);
 	}
 
 	/*
@@ -1309,7 +1583,11 @@ class Lotw extends CI_Controller {
 		  return $signature_b64."\n";
 		}
 
+		if (defined('PHP_MAJOR_VERSION') && PHP_MAJOR_VERSION < 8) {
+		  openssl_free_key($pkeyid);
+		}
 
+		return false;
 	}
 
 	/*
@@ -1374,440 +1652,114 @@ class Lotw extends CI_Controller {
 	}
 
 	/*
+	|	Function: lotw_region_fields
+	|	Requires: station profile object, cert/station DXCC id
+	|	Returns: AU_STATE, FI_KUNTA, RU_OBLAST values for LoTW tSTATION / SIGNDATA (empty if omitted)
+	*/
+	function lotw_region_fields($station_profile, $dxcc) {
+		$this->config->load('lotw_region');
+
+		$fields = array(
+			'AU_STATE' => '',
+			'FI_KUNTA' => '',
+			'RU_OBLAST' => '',
+		);
+
+		$dxcc = (string) $dxcc;
+		$state = '';
+		if (isset($station_profile->state)) {
+			$state = trim((string) $station_profile->state);
+		}
+
+		if ($state === '') {
+			return $fields;
+		}
+
+		if ($dxcc === '150') {
+			$au_state = strtoupper($state);
+			$whitelist = $this->config->item('lotw_au_states');
+			if (is_array($whitelist) && in_array($au_state, $whitelist, true)) {
+				$fields['AU_STATE'] = $au_state;
+			}
+		}
+
+		if ($dxcc === '5') {
+			$kunta = ltrim($state, '0');
+			if ($kunta === '') {
+				$kunta = '0';
+			}
+			$whitelist = $this->config->item('lotw_fi_kunta_5');
+			if (is_array($whitelist) && in_array($kunta, $whitelist, true)) {
+				$fields['FI_KUNTA'] = $kunta;
+			}
+		}
+
+		if ($dxcc === '15' || $dxcc === '54') {
+			$code = strtoupper($state);
+			$map = $this->config->item($dxcc === '15' ? 'lotw_ru_oblast_map_15' : 'lotw_ru_oblast_map_54');
+			if (is_array($map) && isset($map[$code])) {
+				$code = $map[$code];
+			}
+			$whitelist = $this->config->item($dxcc === '15' ? 'lotw_ru_oblast_whitelist_15' : 'lotw_ru_oblast_whitelist_54');
+			if (is_array($whitelist) && in_array($code, $whitelist, true)) {
+				$fields['RU_OBLAST'] = $code;
+			}
+		}
+
+		return $fields;
+	}
+
+	/*
+	|	Function: lotw_cn_province_map
+	|	Requires: TQSL CN_PROVINCE code in $province (DXCC 318)
+	*/
+	function lotw_cn_province_map($province) {
+		static $valid = array(
+			'AH', 'BJ', 'CQ', 'FJ', 'GD', 'GS', 'GX', 'GZ', 'HA', 'HB', 'HE', 'HI', 'HL', 'HN',
+			'JL', 'JS', 'JX', 'LN', 'NM', 'NX', 'QH', 'SC', 'SD', 'SH', 'SN', 'SX', 'TJ', 'XJ',
+			'XZ', 'YN', 'ZJ',
+		);
+
+		$province = strtoupper(trim((string) $province));
+		if ($province === '' || !in_array($province, $valid, true)) {
+			return '';
+		}
+
+		return $province;
+	}
+
+	/*
+	|	Function: lotw_ja_prefecture_map
+	|	Requires: TQSL JA_PREFECTURE code in $prefecture (DXCC 339)
+	*/
+	function lotw_ja_prefecture_map($prefecture) {
+		static $valid = array(
+			'01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14',
+			'15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28',
+			'29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42',
+			'43', '44', '45', '46', '47',
+		);
+
+		$prefecture = trim((string) $prefecture);
+		if ($prefecture === '' || !in_array($prefecture, $valid, true)) {
+			return '';
+		}
+
+		return $prefecture;
+	}
+
+	/*
 	|	Function: mode_map
 	|	Requires: mode as $mode, submode as $submode
 	|
 	|	This converts ADIF modes to the mode that LoTW expects if its non standard
 	*/
 	function mode_map($mode, $submode) {
-		switch ($mode):
-			case "PKT":
-				return "PACKET";
-				break;
-			case "MFSK":
-				if ($submode == "FT4") {
-					return "FT4";
-					break;
-				} elseif ($submode == "FST4") {
-					return "FST4";
-					break;
-				} elseif ($submode == "MFSK16") {
-					return "MFSK16";
-					break;
-				} elseif ($submode == "MFSK8") {
-					return "MFSK8";
-					break;
-				} elseif ($submode == "Q65") {
-					return "Q65";
-					break;
-				} elseif ($submode == "FSQCALL") {
-					return "DATA";
-					break;
-				} elseif ($submode == "JS8") {
-					return "DATA";
-					break;
-				} elseif ($submode == "MFSK11") {
-					return "DATA";
-					break;
-				} elseif ($submode == "MFSK128") {
-					return "DATA";
-					break;
-				} elseif ($submode == "MFSK22") {
-					return "DATA";
-					break;
-				} elseif ($submode == "MFSK31") {
-					return "DATA";
-					break;
-				} elseif ($submode == "MFSK32") {
-					return "DATA";
-					break;
-				} elseif ($submode == "MFSK4") {
-					return "DATA";
-					break;
-				} elseif ($submode == "MFSK64") {
-					return "DATA";
-					break;
-				} else {
-					return "DATA";
-					break;
-				}
-			case "PSK":
-				if ($submode == "PSK31") {
-					return "PSK31";
-					break;
-				} elseif ($submode == "PSK63") {
-					return "PSK63";
-					break;
-				} elseif ($submode == "BPSK125") {
-					return "PSK125";
-					break;
-				} elseif ($submode == "BPSK31") {
-					return "PSK31";
-					break;
-				} elseif ($submode == "BPSK63") {
-					return "PSK63";
-					break;
-				} elseif ($submode == "FSK31") {
-					return "FSK31";
-					break;
-				} elseif ($submode == "PSK10") {
-					return "PSK10";
-					break;
-				} elseif ($submode == "PSK125") {
-					return "PSK125";
-					break;
-				} elseif ($submode == "PSK500") {
-					return "DATA";
-					break;
-				} elseif ($submode == "PSK63F") {
-					return "PSK63F";
-					break;
-				} elseif ($submode == "PSKAM10") {
-					return "PSKAM";
-					break;
-				} elseif ($submode == "PSKAM31") {
-					return "PSKAM";
-					break;
-				} elseif ($submode == "PSKAM50") {
-					return "PSKAM";
-					break;
-				} elseif ($submode == "PSKFEC31") {
-					return "PSKFEC31";
-					break;
-				} elseif ($submode == "QPSK125") {
-					return "PSK125";
-					break;
-				} elseif ($submode == "QPSK31") {
-					return "PSK31";
-					break;
-				} elseif ($submode == "QPSK63") {
-					return "PSK63";
-					break;
-				} elseif ($submode == "PSK2K") {
-					return "PSK2K";
-					break;
-				} elseif ($submode == "PSK1000") {
-					return "DATA";
-					break;
-				} elseif ($submode == "PSK250") {
-					return "DATA";
-					break;
-				} elseif ($submode == "QPSK250") {
-					return "DATA";
-					break;
-				} elseif ($submode == "QPSK500") {
-					return "DATA";
-					break;
-				} elseif ($submode == "SIM31") {
-					return "DATA";
-					break;
-				} else {
-					return "DATA";
-					break;
-				}
-			case "JT65":
-				if ($submode == "JT65A") {
-					return "JT65";
-					break;
-				} elseif ($submode == "JT65B") {
-					return "JT65";
-					break;
-				} elseif ($submode == "JT65B2") {
-					return "JT65";
-					break;
-				} elseif ($submode == "JT65C") {
-					return "JT65";
-					break;
-				} elseif ($submode == "JT65C2") {
-					return "JT65";
-					break;
-				} else {
-					return "JT65";
-					break;
-				}
-			case "JT4":
-				if ($submode == "JT4A") {
-					return "JT4";
-					break;
-				} elseif ($submode == "JT4B") {
-					return "JT4";
-					break;
-				} elseif ($submode == "JT4C") {
-					return "JT4";
-					break;
-				} elseif ($submode == "JT4D") {
-					return "JT4";
-					break;
-				} elseif ($submode == "JT4E") {
-					return "JT4";
-					break;
-				} elseif ($submode == "JT4F") {
-					return "JT4";
-					break;
-				} elseif ($submode == "JT4G") {
-					return "JT4";
-					break;
-				} else {
-					return "JT4";
-					break;
-				}
-			case "JT9":
-				if ($submode == "JT9-1") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9-10") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9-2") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9-30") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9-5") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9A") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9B") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9C") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9D") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9E") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9E FAST") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9F") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9F FAST") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9G") {
-					return "JT9G";
-					break;
-				} elseif ($submode == "JT9G FAST") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9H") {
-					return "JT9";
-					break;
-				} elseif ($submode == "JT9H FAST") {
-					return "JT9";
-					break;
-				} else {
-					return "JT9";
-					break;
-				}
-			case "QRA64":
-				if ($submode == "QRA64A") {
-					return "QRA64";
-					break;
-				} elseif ($submode == "QRA64B") {
-					return "QRA64";
-					break;
-				} elseif ($submode == "QRA64C") {
-					return "QRA64";
-					break;
-				} elseif ($submode == "QRA64D") {
-					return "QRA64";
-					break;
-				} elseif ($submode == "QRA64E") {
-					return "QRA64";
-					break;
-				} else {
-					return "QRA64";
-					break;
-				}
-			case "ISCAT":
-				if ($submode == "ISCAT-A") {
-					return "ISCAT";
-					break;
-				} elseif ($submode == "ISCAT-B") {
-					return "ISCAT";
-					break;
-				} else {
-					return "ISCAT";
-					break;
-				}
-			case "OLIVIA":
-				if ($submode == "OLIVIA 16/1000") {
-					return "OLIVIA";
-					break;
-				} elseif ($submode == "OLIVIA 16/500") {
-					return "OLIVIA";
-					break;
-				} elseif ($submode == "OLIVIA 32/1000") {
-					return "OLIVIA";
-					break;
-				} elseif ($submode == "OLIVIA 4/125") {
-					return "OLIVIA";
-					break;
-				} elseif ($submode == "OLIVIA 4/250") {
-					return "OLIVIA";
-					break;
-				} elseif ($submode == "OLIVIA 8/250") {
-					return "OLIVIA";
-					break;
-				} elseif ($submode == "OLIVIA 8/500") {
-					return "OLIVIA";
-					break;
-				} else {
-					return "OLIVIA";
-					break;
-				}
-			case "OPERA":
-				if ($submode == "OPERA-BEACON") {
-					return "OPERA";
-					break;
-				} elseif ($submode == "OPERA-QSO") {
-					return "OPERA";
-					break;
-				} else {
-					return "OPERA";
-					break;
-				}
-			case "ROS":
-				if ($submode == "ROS-EME") {
-					return "ROS";
-					break;
-				} elseif ($submode == "ROS-HF") {
-					return "ROS";
-					break;
-				} elseif ($submode == "ROS-MF") {
-					return "ROS";
-					break;
-				} else {
-					return "ROS";
-					break;
-				}
-			case "HELL":
-				if ($submode == "FMHELL") {
-					return "HELL";
-					break;
-				} elseif ($submode == "FSKHELL") {
-					return "HELL";
-					break;
-				} elseif ($submode == "HELL80") {
-					return "HELL";
-					break;
-				} elseif ($submode == "HFSK") {
-					return "HFSK";
-					break;
-				} elseif ($submode == "PSKHELL") {
-					return "HELL";
-					break;
-				} else {
-					return "HELL";
-					break;
-				}
-			case "DOMINO":
-				if ($submode == "DOMINOEX") {
-					return "DOMINO";
-					break;
-				} elseif ($submode == "DOMINOF") {
-					return "DOMINO";
-					break;
-				} else {
-					return "DOMINO";
-					break;
-				}
-			case "CHIP":
-				if ($submode == "CHIP128") {
-					return "CHIP";
-					break;
-				} elseif ($submode == "CHIP64") {
-					return "CHIP";
-					break;
-				} else {
-					return "CHIP";
-					break;
-				}
-			case "PAC":
-				if ($submode == "PAC2") {
-					return "PACTOR";
-					break;
-				} elseif ($submode == "PAC3") {
-					return "PACTOR";
-					break;
-				} elseif ($submode == "PAC4") {
-					return "PACTOR";
-					break;
-				} else {
-					return "PACTOR";
-					break;
-				}
-			case "PAX":
-				if ($submode == "PAX2") {
-					return "PAX";
-					break;
-				} else {
-					return "PAX";
-					break;
-				}
-			case "TOR":
-				if ($submode == "AMTORFEC") {
-					return "AMTOR";
-					break;
-				} elseif ($submode == "GTOR") {
-					return "GTOR";
-					break;
-				} else {
-					return "AMTOR";
-					break;
-				}
-			case "THRB":
-				if ($submode == "THRBX") {
-					return "THROB";
-					break;
-				} else {
-					return "THROB";
-					break;
-				}
-			case "SSB":
-				if ($submode == "LSB") {
-					return "SSB";
-					break;
-				} elseif ($submode == "USB") {
-					return "SSB";
-					break;
-				} else {
-					return "SSB";
-					break;
-				}
-			case "RTTY":
-				if ($submode == "ASCI") {
-					return "RTTY";
-					break;
-				} else {
-					return "RTTY";
-					break;
-				}
-			case "CW":
-				if ($submode == "PCW") {
-					return "CW";
-					break;
-				} else {
-					return "CW";
-					break;
-				}
-			case "CLO":
-				return "CLOVER";
-				break;
-			case "V4":
-				return "DATA";
-				break;
-			default:
-				return $mode;
-		endswitch;
+		if (!isset($this->lotw_modes)) {
+			$this->load->library('lotw_modes');
+		}
+
+		return $this->lotw_modes->mode_map($mode, $submode);
 	}
 
 } // end class
