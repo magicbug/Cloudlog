@@ -83,13 +83,17 @@ else
     sed -i "s|%baselocator%|${CLEAN_LOCATOR}|g" $CONFIG_FILE
     sed -i "s|%websiteurl%|${CLEAN_URL}|g" $CONFIG_FILE
     sed -i "s|%directory%|${CLEAN_DIRECTORY}|g" $CONFIG_FILE
+    if grep -q '%encryption_key%' "$CONFIG_FILE"; then
+        ENCRYPTION_KEY=$(openssl rand -hex 16)
+        sed -i "s|%encryption_key%|${ENCRYPTION_KEY}|g" $CONFIG_FILE
+    fi
 
     # Move the files to the destination directory
     mv $CONFIG_FILE $DEST_DIR
     mv $DATABASE_FILE $DEST_DIR
 
-    # Delete the /install directory
-    rm -rf /install
+    # Delete the web root install directory
+    rm -rf /var/www/html/install
 fi
 
 echo "Replacement complete."

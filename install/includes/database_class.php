@@ -12,8 +12,8 @@ class Database {
 		if(mysqli_connect_errno())
 			return false;
 
-		// Create the prepared statement
-		$mysqli->query("CREATE DATABASE IF NOT EXISTS ".$data['database']);
+		$db_name = str_replace('`', '``', $data['database']);
+		$mysqli->query('CREATE DATABASE IF NOT EXISTS `'.$db_name.'`');
 
 		// Close the connection
 		$mysqli->close();
@@ -31,8 +31,7 @@ class Database {
 		if(mysqli_connect_errno())
 			return false;
 
-		// Open the default SQL file
-		$query = file_get_contents('assets/install.sql');
+		$query = file_get_contents(__DIR__.'/../assets/install.sql');
 
 		// Execute a multi query
 		$mysqli->multi_query($query);
@@ -43,4 +42,3 @@ class Database {
 		return true;
 	}
 }
-?>
