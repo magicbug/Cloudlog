@@ -1,9 +1,10 @@
 <?php
 
 
-$db_config_path = '../application/config/';
+$db_config_path = dirname(__DIR__).'/application/config/';
 
 $db_file_path = $db_config_path."database.php";
+$app_config_file_path = $db_config_path."config.php";
 
 function delDir($dir) {
 	$files = glob( $dir . '*', GLOB_MARK );
@@ -24,9 +25,9 @@ function delDir($dir) {
 	// }
 }
 
-if (file_exists($db_file_path)) {
-	delDir(getcwd());
-	header("../");
+if (file_exists($db_file_path) || file_exists($app_config_file_path)) {
+	delDir(__DIR__.'/');
+	header("Location: ../");
 	exit;
 }
 
@@ -34,8 +35,8 @@ if (file_exists($db_file_path)) {
 if($_POST) {
 
 	// Load the classes and create the new objects
-	require_once('includes/core_class.php');
-	require_once('includes/database_class.php');
+	require_once(__DIR__.'/includes/core_class.php');
+	require_once(__DIR__.'/includes/database_class.php');
 
 	$core = new Core();
 	$database = new Database();
@@ -52,9 +53,7 @@ if($_POST) {
 			$message = $core->show_message('error',"The database tables could not be created, please verify your settings.");
 		} else if ($core->write_config($_POST) == false) {
 			$message = $core->show_message('error',"The database configuration file could not be written, please chmod /application/config/database.php file to 777");
-		}
-
-		if ($core->write_configfile($_POST) == false) {
+		} else if ($core->write_configfile($_POST) == false) {
 			$message = $core->show_message('error',"The config configuration file could not be written, please chmod /application/config/config.php file to 777");
 		}
 
@@ -71,7 +70,7 @@ if($_POST) {
 			$result = curl_exec($ch);
 			curl_setopt($ch, CURLOPT_URL,$cloudlog_url."/index.php/update/dxcc");
 			$result = curl_exec($ch);
-			delDir(getcwd());
+			delDir(__DIR__.'/');
 			header('Location: '.$protocol."://".$_SERVER['HTTP_HOST'].$_POST['directory']);
 			echo "<h1>Install successful</h1>";
 			echo "<p>Please delete the install folder";

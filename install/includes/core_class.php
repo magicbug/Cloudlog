@@ -2,6 +2,13 @@
 
 class Core {
 
+	public static function php_literal($value) {
+		if (!is_string($value)) {
+			$value = '';
+		}
+		return var_export($value, true);
+	}
+
 	// Function to validate the post data
 	function validate_post($data)
 	{
@@ -25,7 +32,7 @@ class Core {
 			$counter++;
 		}
 
-		if($data['directory'] != "") {
+		if (isset($data['directory']) && is_string($data['directory']) && $data['directory'] != "") {
 			if (file_exists($_SERVER['DOCUMENT_ROOT'].$data['directory'])) {
 				//pass folders real
 				$counter++;
@@ -54,17 +61,17 @@ class Core {
 	// Function to write the config file
 	function write_config($data) {
 
-		// Config path
-		$template_path 	= 'config/database.php';
-		$output_path 	= $_SERVER['DOCUMENT_ROOT'].$data['directory'].'/application/config/database.php';
+		$template_path = __DIR__.'/../config/database.php';
+		$output_path   = dirname(__DIR__, 2).'/application/config/database.php';
 
-		// Open the file
 		$database_file = file_get_contents($template_path);
 
-		$new  = str_replace("%HOSTNAME%",$data['hostname'],$database_file);
-		$new  = str_replace("%USERNAME%",$data['username'],$new);
-		$new  = str_replace("%PASSWORD%",$data['password'],$new);
-		$new  = str_replace("%DATABASE%",$data['database'],$new);
+		$new = strtr($database_file, array(
+			"'%HOSTNAME%'" => self::php_literal(isset($data['hostname']) ? $data['hostname'] : ''),
+			"'%USERNAME%'" => self::php_literal(isset($data['username']) ? $data['username'] : ''),
+			"'%PASSWORD%'" => self::php_literal(isset($data['password']) ? $data['password'] : ''),
+			"'%DATABASE%'" => self::php_literal(isset($data['database']) ? $data['database'] : ''),
+		));
 
 		// Write the new database.php file
 		$handle = fopen($output_path,'w+');
@@ -90,17 +97,17 @@ class Core {
 	// Function to write the config file
 	function write_configfile($data) {
 
-		// Config path
-		$template_path 	= 'config/config.php';
-		$output_path 	= $_SERVER['DOCUMENT_ROOT'].$data['directory'].'/application/config/config.php';
+		$template_path = __DIR__.'/../config/config.php';
+		$output_path   = dirname(__DIR__, 2).'/application/config/config.php';
 
-		// Open the file
-		$database_file = file_get_contents($template_path);
+		$config_file = file_get_contents($template_path);
 
-		$new  = str_replace("%baselocator%",$data['locator'],$database_file);
-		$new  = str_replace("%websiteurl%",$data['websiteurl'],$new);
-		$new  = str_replace("%directory%",$data['directory'],$new);
-		$new  = str_replace("%encryption_key%",$this->generate_encryption_key(),$new);
+		$new = strtr($config_file, array(
+			'"%baselocator%"' => self::php_literal(isset($data['locator']) ? $data['locator'] : ''),
+			"'%websiteurl%'" => self::php_literal(isset($data['websiteurl']) ? $data['websiteurl'] : ''),
+			'"%directory%"' => self::php_literal(isset($data['directory']) ? $data['directory'] : ''),
+			"'%encryption_key%'" => self::php_literal($this->generate_encryption_key()),
+		));
 
 		// Write the new config.php file
 		$handle = fopen($output_path,'w+');
@@ -137,4 +144,3 @@ class Core {
 	}
 
 }
-?>
