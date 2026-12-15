@@ -369,12 +369,17 @@ class Logbook extends CI_Controller
 				return false;
 			}
 
+			$main_mode = null;
+			if ($type != "SAT") {
+				$this->load->model('logbook_model');
+				$main_mode = $this->logbook_model->get_main_mode_from_mode($mode);
+			}
+
 			$this->db->select('1', FALSE);
 			if ($type == "SAT") {
 				$this->db->where('COL_PROP_MODE', 'SAT');
 			} else {
-				$this->load->model('logbook_model');
-				$this->db->where('COL_MODE', $this->logbook_model->get_main_mode_from_mode($mode));
+				$this->db->where('COL_MODE', $main_mode);
 				$this->db->where('COL_BAND', $band);
 				$this->db->where('COL_PROP_MODE !=', 'SAT');
 			}
@@ -400,12 +405,17 @@ class Logbook extends CI_Controller
 		}
 
 		if (!empty($logbooks_locations_array)) {
+			$main_mode = null;
+			if ($type != "SAT") {
+				$this->load->model('logbook_model');
+				$main_mode = $this->logbook_model->get_main_mode_from_mode($mode);
+			}
+
 			$this->db->select('1', FALSE);
 			if ($type == "SAT") {
 				$this->db->where('COL_PROP_MODE', 'SAT');
 			} else {
-				$this->load->model('logbook_model');
-				$this->db->where('COL_MODE', $this->logbook_model->get_main_mode_from_mode($mode));
+				$this->db->where('COL_MODE', $main_mode);
 				$this->db->where('COL_BAND', $band);
 				$this->db->where('COL_PROP_MODE !=', 'SAT');
 			}
