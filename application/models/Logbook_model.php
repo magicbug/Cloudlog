@@ -7271,7 +7271,7 @@ class Logbook_model extends CI_Model
       if (!empty($logbookLocations)) {
         $stationIds = $logbookLocations;
       }
-      
+
       // Get user_id from logbook if not provided
       if ($userId === null) {
         $logbookData = $CI->logbooks_model->logbook($logbookId)->row();
@@ -7279,10 +7279,26 @@ class Logbook_model extends CI_Model
           $userId = (int)$logbookData->user_id;
         }
       }
+
+      // Never trust client logbook_id alone: keep only stations owned by $userId
+      if ($userId !== null && !empty($stationIds)) {
+        $this->db->select('station_id');
+        $this->db->from('station_profile');
+        $this->db->where('user_id', (int)$userId);
+        $this->db->where_in('station_id', $stationIds);
+        $verifiedIds = array();
+        foreach ($this->db->get()->result() as $row) {
+          $verifiedIds[] = (int)$row->station_id;
+        }
+        $stationIds = $verifiedIds;
+      } else if ($userId === null) {
+        // No owner context: refuse to query by logbook alone
+        $stationIds = array();
+      }
     } else if ($userId !== null) {
       // Get all station IDs for the user
       $stations = $CI->Stations->all_of_user((int)$userId);
-      foreach ($stations as $station) {
+      foreach ($stations->result() as $station) {
         $stationIds[] = (int)$station->station_id;
       }
     }
