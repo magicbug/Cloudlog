@@ -257,7 +257,7 @@ $range_end = $page_offset + $rows_count;
 		<!-- Right: Station Breakdown & Explore Sidebar -->
 		<div class="col-lg-4">
 			<?php if (!empty($public_radio_status)) { ?>
-			<div id="radio_display" class="mb-3" hx-get="<?php echo site_url('visitor/radio_display_component/'.$slug); ?>" hx-trigger="load, every 30s"></div>
+			<div id="radio_display" class="mb-3" hx-get="<?php echo site_url('visitor/radio_display_component/'.$slug); ?>" hx-trigger="load, every 30s [!document.hidden]"></div>
 			<?php } ?>
 
 			<!-- DXCC Confirmations Breakdown -->
