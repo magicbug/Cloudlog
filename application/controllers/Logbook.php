@@ -3,6 +3,7 @@
 
 class Logbook extends CI_Controller
 {
+	private $last_partial_meta = null;
 
 	function __construct()
 	{
@@ -201,11 +202,17 @@ class Logbook extends CI_Controller
 		$return['callsign_state'] 		= $this->nval($callbook['state'] ?? '', $recent_details['state']);
 		$return['callsign_us_county'] 	= $this->nval($callbook['us_county'] ?? '', $recent_details['us_county']);
 		$return['workedBefore'] 		= $this->worked_grid_before($return['callsign_qra'], $type, $band, $mode, $logbooks_locations_array);
-		$return['confirmed'] 		= $this->confirmed_grid_before($return['callsign_qra'], $type, $band, $mode, $logbooks_locations_array, $user_default_confirmation);
+		$return['confirmed'] 		= $return['workedBefore']
+			? $this->confirmed_grid_before($return['callsign_qra'], $type, $band, $mode, $logbooks_locations_array, $user_default_confirmation)
+			: false;
 		$callsign_status = $this->callsign_status($callsign, $type, $band, $mode, $logbooks_locations_array, $user_default_confirmation);
 		$return['callsignWorkedBefore'] = $callsign_status['workedBefore'];
 		$return['callsignConfirmed'] = $callsign_status['confirmed'];
-		$return['timesWorked'] 		= $this->logbook_model->times_worked($lookupcall);
+		if ($this->last_partial_meta !== null && !$this->last_partial_meta['truncated']) {
+			$return['timesWorked'] = $this->last_partial_meta['own_rows'];
+		} else {
+			$return['timesWorked'] = $this->logbook_model->times_worked($lookupcall);
+		}
 
 		if ($this->session->userdata('user_show_profile_image')) {
 			if (isset($callbook) && isset($callbook['image'])) {
@@ -295,47 +302,48 @@ class Logbook extends CI_Controller
 		}
 
 		$this->load->model('logbook_model');
+		$main_mode = ($type == "SAT") ? null : $this->logbook_model->get_main_mode_from_mode($mode);
+		$upper_callsign = strtoupper($callsign);
 
+		$this->db->select('1', FALSE);
 		if ($type == "SAT") {
 			$this->db->where('COL_PROP_MODE', 'SAT');
 		} else {
-			$this->db->where('COL_MODE', $this->logbook_model->get_main_mode_from_mode($mode));
+			$this->db->where('COL_MODE', $main_mode);
 			$this->db->where('COL_BAND', $band);
 			$this->db->where('COL_PROP_MODE !=', 'SAT');
 		}
 		$this->db->where_in('station_id', $logbooks_locations_array);
-		$this->db->where('COL_CALL', strtoupper($callsign));
+		$this->db->where('COL_CALL', $upper_callsign);
 
 		$query = $this->db->get($this->config->item('table_name'), 1, 0);
-		foreach ($query->result() as $workedBeforeRow) {
+		if ($query->num_rows() > 0) {
 			$return['workedBefore'] = true;
 		}
 
-		$extrawhere = $this->build_confirmation_where($user_default_confirmation);
+		if (!$return['workedBefore']) {
+			return $return;
+		}
 
+		$extrawhere = $this->build_confirmation_where($user_default_confirmation);
+		if ($extrawhere === '') {
+			return $return;
+		}
+
+		$this->db->select('1', FALSE);
 		if ($type == "SAT") {
 			$this->db->where('COL_PROP_MODE', 'SAT');
-			if ($extrawhere != '') {
-				$this->db->where('(' . $extrawhere . ')');
-			} else {
-				$this->db->where("1=0");
-			}
 		} else {
-			$this->load->model('logbook_model');
-			$this->db->where('COL_MODE', $this->logbook_model->get_main_mode_from_mode($mode));
+			$this->db->where('COL_MODE', $main_mode);
 			$this->db->where('COL_BAND', $band);
 			$this->db->where('COL_PROP_MODE !=', 'SAT');
-			if ($extrawhere != '') {
-				$this->db->where('(' . $extrawhere . ')');
-			} else {
-				$this->db->where("1=0");
-			}
 		}
+		$this->db->where('(' . $extrawhere . ')');
 		$this->db->where_in('station_id', $logbooks_locations_array);
-		$this->db->where('COL_CALL', strtoupper($callsign));
+		$this->db->where('COL_CALL', $upper_callsign);
 
 		$query = $this->db->get($this->config->item('table_name'), 1, 0);
-		foreach ($query->result() as $workedBeforeRow) {
+		if ($query->num_rows() > 0) {
 			$return['confirmed'] = true;
 		}
 
@@ -357,39 +365,26 @@ class Logbook extends CI_Controller
 
 		if (!empty($logbooks_locations_array)) {
 			$extrawhere = $this->build_confirmation_where($user_default_confirmation);
+			if ($extrawhere === '') {
+				return false;
+			}
 
-
+			$this->db->select('1', FALSE);
 			if ($type == "SAT") {
 				$this->db->where('COL_PROP_MODE', 'SAT');
-				if ($extrawhere != '') {
-					$this->db->where('(' . $extrawhere . ')');
-				} else {
-					$this->db->where("1=0");
-				}
 			} else {
 				$this->load->model('logbook_model');
 				$this->db->where('COL_MODE', $this->logbook_model->get_main_mode_from_mode($mode));
 				$this->db->where('COL_BAND', $band);
 				$this->db->where('COL_PROP_MODE !=', 'SAT');
-				if ($extrawhere != '') {
-					$this->db->where('(' . $extrawhere . ')');
-				} else {
-					$this->db->where("1=0");
-				}
 			}
-
+			$this->db->where('(' . $extrawhere . ')');
 			$this->db->where_in('station_id', $logbooks_locations_array);
-			$this->db->like('SUBSTRING(COL_GRIDSQUARE, 1, 4)', substr($gridsquare, 0, 4));
-			$this->db->order_by($this->config->item('table_name') . ".COL_TIME_ON", "desc");
+			$this->db->like('COL_GRIDSQUARE', substr($gridsquare, 0, 4), 'after');
 			$this->db->limit(1);
 
-
 			$query = $this->db->get($this->config->item('table_name'));
-
-
-			foreach ($query->result() as $workedBeforeRow) {
-				return true;
-			}
+			return $query->num_rows() > 0;
 		}
 		return false;
 	}
@@ -405,25 +400,21 @@ class Logbook extends CI_Controller
 		}
 
 		if (!empty($logbooks_locations_array)) {
+			$this->db->select('1', FALSE);
 			if ($type == "SAT") {
 				$this->db->where('COL_PROP_MODE', 'SAT');
 			} else {
+				$this->load->model('logbook_model');
 				$this->db->where('COL_MODE', $this->logbook_model->get_main_mode_from_mode($mode));
 				$this->db->where('COL_BAND', $band);
 				$this->db->where('COL_PROP_MODE !=', 'SAT');
 			}
 			$this->db->where_in('station_id', $logbooks_locations_array);
-			$this->db->like('SUBSTRING(COL_GRIDSQUARE, 1, 4)', substr($gridsquare, 0, 4));
-			$this->db->order_by($this->config->item('table_name') . ".COL_TIME_ON", "desc");
+			$this->db->like('COL_GRIDSQUARE', substr($gridsquare, 0, 4), 'after');
 			$this->db->limit(1);
 
-
 			$query = $this->db->get($this->config->item('table_name'));
-
-
-			foreach ($query->result() as $workedBeforeRow) {
-				return true;
-			}
+			return $query->num_rows() > 0;
 		}
 		return false;
 	}
@@ -445,73 +436,11 @@ class Logbook extends CI_Controller
 		$this->load->model('logbooks_model');
 		$logbooks_locations_array = $this->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
 
-		if ($type == "SAT") {
-			$this->db->where('COL_PROP_MODE', 'SAT');
-		} else {
-			$this->load->model('logbook_model');
-			$this->db->where('COL_MODE', $this->logbook_model->get_main_mode_from_mode($mode));
-			$this->db->where('COL_BAND', $band);
-			$this->db->where('COL_PROP_MODE !=', 'SAT');
-		}
-
-		$this->db->where_in('station_id', $logbooks_locations_array);
-
-		$this->db->like('SUBSTRING(COL_GRIDSQUARE, 1, 4)', substr($gridsquare, 0, 4));
-		$query = $this->db->get($this->config->item('table_name'), 1, 0);
-		foreach ($query->result() as $workedBeforeRow) {
-			$return['workedBefore'] = true;
-		}
-
-
-		$extrawhere = '';
-		if (isset($user_default_confirmation) && strpos($user_default_confirmation, 'Q') !== false) {
-			$extrawhere = "COL_QSL_RCVD='Y'";
-		}
-		if (isset($user_default_confirmation) && strpos($user_default_confirmation, 'L') !== false) {
-			if ($extrawhere != '') {
-				$extrawhere .= " OR";
+		if (!empty($logbooks_locations_array) && strlen($gridsquare) >= 4) {
+			$return['workedBefore'] = $this->worked_grid_before($gridsquare, $type, $band, $mode, $logbooks_locations_array);
+			if ($return['workedBefore']) {
+				$return['confirmed'] = $this->confirmed_grid_before($gridsquare, $type, $band, $mode, $logbooks_locations_array, $user_default_confirmation);
 			}
-			$extrawhere .= " COL_LOTW_QSL_RCVD='Y'";
-		}
-		if (isset($user_default_confirmation) && strpos($user_default_confirmation, 'E') !== false) {
-			if ($extrawhere != '') {
-				$extrawhere .= " OR";
-			}
-			$extrawhere .= " COL_EQSL_QSL_RCVD='Y'";
-		}
-
-		if (isset($user_default_confirmation) && strpos($user_default_confirmation, 'Z') !== false) {
-			if ($extrawhere != '') {
-				$extrawhere .= " OR";
-			}
-			$extrawhere .= " COL_QRZCOM_QSO_DOWNLOAD_STATUS='Y'";
-		}
-
-		if ($type == "SAT") {
-			$this->db->where('COL_PROP_MODE', 'SAT');
-			if ($extrawhere != '') {
-				$this->db->where('(' . $extrawhere . ')');
-			} else {
-				$this->db->where("1=0");
-			}
-		} else {
-			$this->load->model('logbook_model');
-			$this->db->where('COL_MODE', $this->logbook_model->get_main_mode_from_mode($mode));
-			$this->db->where('COL_BAND', $band);
-			$this->db->where('COL_PROP_MODE !=', 'SAT');
-			if ($extrawhere != '') {
-				$this->db->where('(' . $extrawhere . ')');
-			} else {
-				$this->db->where("1=0");
-			}
-		}
-
-		$this->db->where_in('station_id', $logbooks_locations_array);
-
-		$this->db->like('SUBSTRING(COL_GRIDSQUARE, 1, 4)', substr($gridsquare, 0, 4));
-		$query = $this->db->get($this->config->item('table_name'), 1, 0);
-		foreach ($query->result() as $workedBeforeRow) {
-			$return['confirmed'] = true;
 		}
 
 		header('Content-Type: application/json');
@@ -534,10 +463,13 @@ class Logbook extends CI_Controller
 		$this->load->model('logbook_model');
 
 		if (!empty($logbooks_locations_array)) {
+			$main_mode = ($type == "SAT") ? null : $this->logbook_model->get_main_mode_from_mode($mode);
+
+			$this->db->select('1', FALSE);
 			if ($type == "SAT") {
 				$this->db->where('COL_PROP_MODE', 'SAT');
 			} else {
-				$this->db->where('COL_MODE', $this->logbook_model->get_main_mode_from_mode($mode));
+				$this->db->where('COL_MODE', $main_mode);
 				$this->db->where('COL_BAND', $band);
 				$this->db->where('COL_PROP_MODE !=', 'SAT');
 			}
@@ -546,62 +478,31 @@ class Logbook extends CI_Controller
 			$this->where_lookup_dxcc($country);
 
 			$query = $this->db->get($this->config->item('table_name'), 1, 0);
-			foreach ($query->result() as $workedBeforeRow) {
+			if ($query->num_rows() > 0) {
 				$return['workedBefore'] = true;
 			}
 
-			$extrawhere = '';
-			if (isset($user_default_confirmation) && strpos($user_default_confirmation, 'Q') !== false) {
-				$extrawhere = "COL_QSL_RCVD='Y'";
-			}
-			if (isset($user_default_confirmation) && strpos($user_default_confirmation, 'L') !== false) {
-				if ($extrawhere != '') {
-					$extrawhere .= " OR";
-				}
-				$extrawhere .= " COL_LOTW_QSL_RCVD='Y'";
-			}
-			if (isset($user_default_confirmation) && strpos($user_default_confirmation, 'E') !== false) {
-				if ($extrawhere != '') {
-					$extrawhere .= " OR";
-				}
-				$extrawhere .= " COL_EQSL_QSL_RCVD='Y'";
-			}
-
-			if (isset($user_default_confirmation) && strpos($user_default_confirmation, 'Z') !== false) {
-				if ($extrawhere != '') {
-					$extrawhere .= " OR";
-				}
-				$extrawhere .= " COL_QRZCOM_QSO_DOWNLOAD_STATUS='Y'";
-			}
-
-
-			if ($type == "SAT") {
-				$this->db->where('COL_PROP_MODE', 'SAT');
-				if ($extrawhere != '') {
+			if ($return['workedBefore']) {
+				$extrawhere = $this->build_confirmation_where($user_default_confirmation);
+				if ($extrawhere !== '') {
+					$this->db->select('1', FALSE);
+					if ($type == "SAT") {
+						$this->db->where('COL_PROP_MODE', 'SAT');
+					} else {
+						$this->db->where('COL_MODE', $main_mode);
+						$this->db->where('COL_BAND', $band);
+						$this->db->where('COL_PROP_MODE !=', 'SAT');
+					}
 					$this->db->where('(' . $extrawhere . ')');
-				} else {
-					$this->db->where("1=0");
-				}
-			} else {
-				$this->load->model('logbook_model');
-				$this->db->where('COL_MODE', $this->logbook_model->get_main_mode_from_mode($mode));
-				$this->db->where('COL_BAND', $band);
-				$this->db->where('COL_PROP_MODE !=', 'SAT');
-				if ($extrawhere != '') {
-					$this->db->where('(' . $extrawhere . ')');
-				} else {
-					$this->db->where("1=0");
+					$this->db->where_in('station_id', $logbooks_locations_array);
+					$this->where_lookup_dxcc($country);
+
+					$query = $this->db->get($this->config->item('table_name'), 1, 0);
+					if ($query->num_rows() > 0) {
+						$return['confirmed'] = true;
+					}
 				}
 			}
-
-			$this->db->where_in('station_id', $logbooks_locations_array);
-			$this->where_lookup_dxcc($country);
-
-			$query = $this->db->get($this->config->item('table_name'), 1, 0);
-			foreach ($query->result() as $workedBeforeRow) {
-				$return['confirmed'] = true;
-			}
-
 
 			header('Content-Type: application/json');
 			echo json_encode($return, JSON_PRETTY_PRINT);
@@ -766,6 +667,7 @@ class Logbook extends CI_Controller
 
 	function partial($id)
 	{
+		$this->last_partial_meta = null;
 		$this->load->model('user_model');
 		if (!$this->user_model->authorize($this->config->item('auth_mode'))) {
 			return;
@@ -775,8 +677,15 @@ class Logbook extends CI_Controller
 		$logbooks_locations_array = $this->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
 
 		$html = "";
+		$current_user_id = (int) $this->session->userdata('user_id');
 
-		if (!empty($logbooks_locations_array)) {
+		if (empty($logbooks_locations_array)) {
+			$this->last_partial_meta = array(
+				'total_rows' => 0,
+				'own_rows' => 0,
+				'truncated' => false,
+			);
+		} else {
 			$this->db->select('' . $this->config->item('table_name') . '.COL_CALL, ' . $this->config->item('table_name') . '.COL_BAND, ' . $this->config->item('table_name') . '.COL_FREQ, ' . $this->config->item('table_name') . '.COL_TIME_ON, ' . $this->config->item('table_name') . '.COL_RST_RCVD, ' . $this->config->item('table_name') . '.COL_RST_SENT, ' . $this->config->item('table_name') . '.COL_MODE, ' . $this->config->item('table_name') . '.COL_SUBMODE, ' . $this->config->item('table_name') . '.COL_PRIMARY_KEY, ' . $this->config->item('table_name') . '.COL_SAT_NAME, ' . $this->config->item('table_name') . '.COL_GRIDSQUARE, ' . $this->config->item('table_name') . '.COL_QSL_RCVD, ' . $this->config->item('table_name') . '.COL_EQSL_QSL_RCVD, ' . $this->config->item('table_name') . '.COL_EQSL_QSL_SENT, ' . $this->config->item('table_name') . '.COL_QSL_SENT, ' . $this->config->item('table_name') . '.COL_STX, ' . $this->config->item('table_name') . '.COL_STX_STRING, ' . $this->config->item('table_name') . '.COL_SRX, ' . $this->config->item('table_name') . '.COL_SRX_STRING, ' . $this->config->item('table_name') . '.COL_LOTW_QSL_SENT, ' . $this->config->item('table_name') . '.COL_LOTW_QSL_RCVD, ' . $this->config->item('table_name') . '.COL_VUCC_GRIDS, ' . $this->config->item('table_name') . '.COL_MY_GRIDSQUARE, ' . $this->config->item('table_name') . '.COL_CONTEST_ID, ' . $this->config->item('table_name') . '.COL_STATE, ' . $this->config->item('table_name') . '.COL_QRZCOM_QSO_UPLOAD_STATUS, ' . $this->config->item('table_name') . '.COL_QRZCOM_QSO_DOWNLOAD_STATUS, station_profile.*');
 			$this->db->from($this->config->item('table_name'));
 
@@ -794,6 +703,19 @@ class Logbook extends CI_Controller
 			$this->db->limit(5);
 
 			$query = $this->db->get();
+			$rows = $query->result();
+			$total_rows = count($rows);
+			$own_rows = 0;
+			foreach ($rows as $row) {
+				if (isset($row->user_id) && (int) $row->user_id === $current_user_id) {
+					$own_rows++;
+				}
+			}
+			$this->last_partial_meta = array(
+				'total_rows' => $total_rows,
+				'own_rows' => $own_rows,
+				'truncated' => ($total_rows >= 5),
+			);
 		}
 
 		if (!empty($logbooks_locations_array) && $query->num_rows() > 0) {
