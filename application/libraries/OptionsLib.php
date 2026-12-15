@@ -113,6 +113,7 @@ class OptionsLib {
 
         $raw = @file_get_contents($cache_file);
         if ($raw === FALSE || $raw === '') {
+            @unlink($cache_file);
             return null;
         }
 
@@ -126,6 +127,7 @@ class OptionsLib {
             || $decoded['schema_version'] !== $schema_version
             || !is_array($decoded['items'])
         ) {
+            @unlink($cache_file);
             return null;
         }
 
@@ -161,7 +163,10 @@ class OptionsLib {
 
         @chmod($tmp_file, 0640);
         if (!@rename($tmp_file, $cache_file)) {
-            @unlink($tmp_file);
+            @unlink($cache_file);
+            if (!@rename($tmp_file, $cache_file)) {
+                @unlink($tmp_file);
+            }
         }
     }
 
