@@ -52,6 +52,7 @@ class Options_model extends CI_Model {
 
 			// Save to database
 			$this->db->insert('options', $data);
+			$this->invalidate_autoloads_cache();
 
 			return TRUE;
 		}
@@ -79,13 +80,21 @@ class Options_model extends CI_Model {
 			// Update the Entry
 			$this->db->where('option_name', $option_name);
 			$this->db->update('options', $data);
+			$this->invalidate_autoloads_cache();
 
 			return TRUE;
 		} else {
 			// Save to database
 			$this->db->insert('options', $data);
+			$this->invalidate_autoloads_cache();
 
 			return TRUE;
+		}
+	}
+
+	public function invalidate_autoloads_cache() {
+		if (class_exists('OptionsLib', FALSE)) {
+			OptionsLib::invalidate_autoloads_cache();
 		}
 	}
 
