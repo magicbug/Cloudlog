@@ -7,6 +7,17 @@
 
 class OptionsLib {
 
+    private const AUTOLOADS_CACHE_TTL = 300;
+
+    // Sensitive options that must never be written to the disk cache;
+    // OptionsLib::get_option() fetches them lazily from the DB when needed.
+    private const NON_CACHEABLE_OPTIONS = array(
+        'smtpPassword',
+        'sesAccessKey',
+        'sesSecretKey',
+        'cron_scheduler_key',
+    );
+
     function __construct()
 	{
         // Make Codeigniter functions available to library
@@ -19,9 +30,36 @@ class OptionsLib {
         // the configured target version. Loading CI_Migration unconditionally on
         // every request triggers SHOW TABLES, dbforge loading, and globbing
         // every file in application/migrations/ even when already up to date.
-        if ($this->needs_migration($CI)) {
+        $schema_version = null;
+        $ran_migration = false;
+        if ($this->needs_migration($CI, $schema_version)) {
             $CI->load->library('Migration');
             $CI->migration->current();
+            $ran_migration = true;
+            self::invalidate_autoloads_cache($CI);
+        }
+
+        // Try loading autoload options from the file cache when migrations are
+        // up to date, avoiding loading options_model and querying the DB on
+        // every request.
+        $cache = null;
+        $cache_key = null;
+        if (!$ran_migration && $schema_version !== null) {
+            $cache = self::get_cache($CI);
+            $cache_key = self::autoloads_cache_key($CI);
+            $cached = $cache->get($cache_key);
+            if (
+                is_array($cached)
+                && array_key_exists('schema_version', $cached)
+                && $cached['schema_version'] === $schema_version
+                && isset($cached['items'])
+                && is_array($cached['items'])
+            ) {
+                foreach ($cached['items'] as $option_name => $option_value) {
+                    $CI->config->set_item('option_' . $option_name, $option_value);
+                }
+                return;
+            }
         }
 
         //Load the options model
@@ -29,6 +67,8 @@ class OptionsLib {
 
         // Store returned array of autoload options
         $options_result = $CI->options_model->get_autoloads();
+
+        $cache_items = array();
 
         // If results are greater than one
         if($options_result->num_rows() > 0) {
@@ -44,9 +84,59 @@ class OptionsLib {
                     //$CI->config->set_item($item->option_name, $item->option_value);
                 } else {
                     $CI->config->set_item('option_'.$item->option_name, $item->option_value);
+                    if (!in_array($item->option_name, self::NON_CACHEABLE_OPTIONS, true)) {
+                        $cache_items[$item->option_name] = $item->option_value;
+                    }
                 }
             }
         }
+
+        if ($cache !== null && $cache_key !== null && !empty($cache_items)) {
+            $cache->save(
+                $cache_key,
+                array(
+                    'schema_version' => $schema_version,
+                    'items' => $cache_items,
+                ),
+                self::AUTOLOADS_CACHE_TTL
+            );
+        }
+    }
+
+    private static function get_cache($CI)
+    {
+        if (!isset($CI->cache)) {
+            $CI->load->driver('cache', array('adapter' => 'file'));
+        }
+        return $CI->cache;
+    }
+
+    public static function autoloads_cache_key($CI = null)
+    {
+        if ($CI === null) {
+            $CI =& get_instance();
+        }
+
+        $db_id = '';
+        if (!empty($CI->db)) {
+            $dsn = isset($CI->db->dsn) ? (string) $CI->db->dsn : '';
+            $host = isset($CI->db->hostname) ? (string) $CI->db->hostname : '';
+            $port = isset($CI->db->port) ? (string) $CI->db->port : '';
+            $name = isset($CI->db->database) ? (string) $CI->db->database : '';
+            $prefix = isset($CI->db->dbprefix) ? (string) $CI->db->dbprefix : '';
+            $db_id = $dsn . '|' . $host . ':' . $port . ':' . $name . ':' . $prefix;
+        }
+
+        return 'options_autoloads_' . substr(md5($db_id), 0, 8);
+    }
+
+    public static function invalidate_autoloads_cache($CI = null)
+    {
+        if ($CI === null) {
+            $CI =& get_instance();
+        }
+
+        self::get_cache($CI)->delete(self::autoloads_cache_key($CI));
     }
 
     /**
@@ -56,8 +146,9 @@ class OptionsLib {
      * Returns true whenever a migration is required or state cannot be
      * confirmed, safely falling back to CI_Migration::current().
      */
-    private function needs_migration($CI)
+    private function needs_migration($CI, &$schema_version = null)
     {
+        $schema_version = null;
         $CI->config->load('migration', TRUE, TRUE);
         $migration_config = $CI->config->item('migration');
 
@@ -66,6 +157,7 @@ class OptionsLib {
         }
 
         if (empty($migration_config['migration_enabled'])) {
+            $schema_version = 'disabled';
             return false;
         }
 
@@ -109,6 +201,7 @@ class OptionsLib {
         }
 
         $current_version = (string) $row->version;
+        $schema_version = $current_version;
 
         if ($migration_type === 'sequential') {
             return (int) $current_version !== (int) $target_version;
