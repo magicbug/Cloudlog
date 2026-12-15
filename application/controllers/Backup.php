@@ -420,6 +420,14 @@ class Backup extends CI_Controller {
 		}
 		if ($this->db->trans_status() === false) throw new RuntimeException('Could not save restored backup data.');
 		if (!$this->db->trans_commit()) throw new RuntimeException('Could not commit restored backup data.');
+		if (!empty($created['stations']) || !empty($created['logbooks'])) {
+			$this->load->model('setup_model');
+			$this->setup_model->invalidate_user_setup_counts_cache($current_user_id);
+		}
+		if (!empty($created['stations'])) {
+			$this->load->model('clublog_model');
+			$this->clublog_model->invalidate_station_warning_cache($current_user_id);
+		}
 		} catch (Throwable $e) {
 			$this->Backup_files->rollback_files();
 			$this->undo_created($created);

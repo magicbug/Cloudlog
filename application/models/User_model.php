@@ -404,6 +404,9 @@ class User_Model extends CI_Model {
 				// Update the user
 				$this->db->where('user_id', $fields['id']);
 				$this->db->update($this->config->item('auth_table'), $data);
+				$CI =& get_instance();
+				$CI->load->model('clublog_model');
+				$CI->clublog_model->invalidate_station_warning_cache($fields['id']);
 				return OK;
 			} else {
 				return ENOSUCHUSER;
@@ -420,6 +423,11 @@ class User_Model extends CI_Model {
 		if($this->exists_by_id($user_id)) {
 			$this->db->query("DELETE FROM ".$this->config->item('auth_table')." WHERE user_id = '".$user_id."'");
 			$this->db->query("delete from user_options where user_id=?",$user_id);
+			$CI =& get_instance();
+			$CI->load->model('clublog_model');
+			$CI->clublog_model->invalidate_station_warning_cache($user_id);
+			$CI->load->model('setup_model');
+			$CI->setup_model->invalidate_user_setup_counts_cache($user_id);
 
 			return 1;
 		} else {

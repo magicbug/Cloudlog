@@ -77,6 +77,10 @@ class Update extends CI_Controller {
 		}
 
         $this->update_status();
+        $this->load->model('dxcc');
+        $this->dxcc->invalidate_dxcc_count_cache();
+        $this->load->model('setup_model');
+        $this->setup_model->invalidate_country_count_cache();
 	    return $count;	
 	}
 
@@ -209,6 +213,10 @@ class Update extends CI_Controller {
 		$this->db->empty_table("dxcc_entities");
 		$this->db->empty_table("dxcc_exceptions");
 		$this->db->empty_table("dxcc_prefixes");
+		$this->load->model('dxcc');
+		$this->dxcc->invalidate_dxcc_count_cache();
+		$this->load->model('setup_model');
+		$this->setup_model->invalidate_country_count_cache();
 		$this->update_status();
 
 	    // Parse the three sections of the file and update the tables
@@ -217,6 +225,9 @@ class Update extends CI_Controller {
 		$this->dxcc_exceptions();
 		$this->dxcc_prefixes();
 		$this->db->trans_complete();
+
+		$this->dxcc->invalidate_dxcc_count_cache();
+		$this->setup_model->invalidate_country_count_cache();
 
 		$this->update_status("DONE");
 		});

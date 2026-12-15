@@ -84,6 +84,36 @@ class User_options_model extends CI_Model {
 		return $visibility;
 	}
 
+	public function get_dashboard_options_map($uid = null) {
+		if (($uid ?? '') == '') {
+			$uid = $this->session->userdata('user_id');
+		}
+		$int_uid = (int) $uid;
+		if ($int_uid <= 0) {
+			return array();
+		}
+
+		$use_cache = !is_cli();
+		$cache_key = 'dashboard_opts_' . $int_uid;
+		if ($use_cache) {
+			$cached = $this->get_cache()->get($cache_key);
+			if ($cached !== FALSE && is_array($cached)) {
+				return $cached;
+			}
+		}
+
+		$dashboard_options = $this->get_options('dashboard', null, $int_uid)->result();
+		$options_map = array();
+		foreach ($dashboard_options as $item) {
+			$options_map[$item->option_name][$item->option_key] = $item->option_value;
+		}
+
+		if ($use_cache) {
+			$this->get_cache()->save($cache_key, $options_map, 600);
+		}
+		return $options_map;
+	}
+
 	public function set_option($option_type, $option_name, $option_array, $uid = null) {
 		if (($uid ?? '') == '') {
 			$uid=$this->session->userdata('user_id');
@@ -96,6 +126,8 @@ class User_options_model extends CI_Model {
 			$this->invalidate_version_dialog_cache($uid);
 		} elseif ($option_type === 'plugin_awards_menu' && !empty($uid)) {
 			$this->get_cache()->delete('nav_plugin_award_vis_' . (int) $uid);
+		} elseif ($option_type === 'dashboard' && !empty($uid)) {
+			$this->get_cache()->delete('dashboard_opts_' . (int) $uid);
 		}
 	}
 
@@ -108,6 +140,9 @@ class User_options_model extends CI_Model {
 						ON DUPLICATE KEY UPDATE option_value = ?';
 				foreach ($option_array as $option_key => $option_value) {
 					$this->db->query($sql, array($user_id, $option_type, $option_name, $option_key, $option_value, $option_value));
+				}
+				if ($option_type === 'dashboard') {
+					$this->get_cache()->delete('dashboard_opts_' . (int) $user_id);
 				}
 			}
 			if ($option_type === 'version_dialog') {
@@ -151,6 +186,8 @@ class User_options_model extends CI_Model {
 			$this->invalidate_version_dialog_cache($uid);
 		} elseif ($option_type === 'plugin_awards_menu' && !empty($uid)) {
 			$this->get_cache()->delete('nav_plugin_award_vis_' . (int) $uid);
+		} elseif ($option_type === 'dashboard' && !empty($uid)) {
+			$this->get_cache()->delete('dashboard_opts_' . (int) $uid);
 		}
 		return $result;
 	}
