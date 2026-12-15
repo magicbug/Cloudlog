@@ -356,6 +356,12 @@ class Backup extends CI_Controller {
 			$relation_id = $this->db->insert_id();
 			if ($relation_id) $created['relationships'][] = $relation_id;
 		}
+		if (!empty($created['relationships'])) {
+			$this->load->model('logbooks_model');
+			foreach (array_unique(array_values($logbook_id_map)) as $restored_logbook_id) {
+				$this->logbooks_model->invalidate_logbook_relationships_cache($restored_logbook_id);
+			}
+		}
 
 		// QSOs from station_qsos
 		$imported['step'] = 'Importing QSOs';

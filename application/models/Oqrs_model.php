@@ -183,6 +183,18 @@ class Oqrs_model extends CI_Model {
         return $query->result();
 	}
 
+	private function get_oqrs_cache() {
+		$CI =& get_instance();
+		if (!isset($CI->cache)) {
+			$CI->load->driver('cache', array('adapter' => 'file'));
+		}
+		return $CI->cache;
+	}
+
+	private function invalidate_oqrs_count_cache() {
+		$this->get_oqrs_cache()->save('nav_oqrs_epoch', str_replace('.', '', uniqid('', true)), 86400);
+	}
+
 	function save_oqrs_request($postdata) {
 		$station_ids = array();
 		$qsos = $postdata['qsos'];
@@ -213,6 +225,7 @@ class Oqrs_model extends CI_Model {
 			}
 		}
 
+		$this->invalidate_oqrs_count_cache();
 		return $station_ids;
 	}
 
@@ -246,6 +259,7 @@ class Oqrs_model extends CI_Model {
 				array_push($station_ids, xss_clean($qso[4]));
 			}
 		}
+		$this->invalidate_oqrs_count_cache();
 		return $station_ids;
 	}
 
@@ -254,7 +268,11 @@ class Oqrs_model extends CI_Model {
 		$this->limit_to_own_stations();
 		$this->db->delete('oqrs');
 
-		return $this->db->affected_rows() > 0;
+		$deleted = $this->db->affected_rows() > 0;
+		if ($deleted) {
+			$this->invalidate_oqrs_count_cache();
+		}
+		return $deleted;
 	}
 
 
@@ -281,6 +299,7 @@ class Oqrs_model extends CI_Model {
 
 			$this->db->insert('oqrs', $data);
 		}
+		$this->invalidate_oqrs_count_cache();
 	}
 
 	function check_oqrs($qsodata) {
@@ -364,7 +383,11 @@ class Oqrs_model extends CI_Model {
 	   $this->limit_to_own_stations();
 	   $this->db->update('oqrs', $data);
 
-	   return $this->db->affected_rows() > 0;
+	   $updated = $this->db->affected_rows() > 0;
+	   if ($updated) {
+		   $this->invalidate_oqrs_count_cache();
+	   }
+	   return $updated;
 	}
 
 	function getQslInfo($station_id) {
@@ -447,6 +470,18 @@ class Oqrs_model extends CI_Model {
 	public function oqrs_requests($location_list) {
 		$location_ids = $this->normalize_location_ids($location_list);
 		if (!empty($location_ids)) {
+			sort($location_ids, SORT_NUMERIC);
+			$cache = $this->get_oqrs_cache();
+			$epoch = $cache->get('nav_oqrs_epoch');
+			if ($epoch === FALSE) {
+				$epoch = '0';
+			}
+			$cache_key = 'nav_oqrs_count_' . $epoch . '_' . md5(implode(',', $location_ids));
+			$cached = $cache->get($cache_key);
+			if ($cached !== FALSE) {
+				return (int) $cached;
+			}
+
 			$this->db->select('COUNT(*) AS number', false);
 			$this->db->from('oqrs');
 			$this->db->join('station_profile', 'oqrs.station_id = station_profile.station_id');
@@ -454,7 +489,9 @@ class Oqrs_model extends CI_Model {
 			$this->db->where('status <', 2);
 			$query = $this->db->get();
 			$row = $query->row();
-			return $row->number;
+			$count = $row ? (int) $row->number : 0;
+			$cache->save($cache_key, $count, 60);
+			return $count;
 		} else {
 			return 0;
 		}

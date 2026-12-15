@@ -103,6 +103,34 @@ class Logbooks_model extends CI_Model {
 		$this->set_logbook_active($logbook_id, $id);
 	}
 
+	private function get_nav_cache() {
+		$CI =& get_instance();
+		if (!isset($CI->cache)) {
+			$CI->load->driver('cache', array('adapter' => 'file'));
+		}
+		return $CI->cache;
+	}
+
+	private function invalidate_logbook_name_cache($user_id, $logbook_id) {
+		if (empty($user_id) || empty($logbook_id)) {
+			return;
+		}
+		$this->get_nav_cache()->delete('nav_logbook_name_' . (int) $user_id . '_' . (int) $logbook_id);
+	}
+
+	public function invalidate_logbook_relationships_cache($logbook_id) {
+		if (isset($this->relationship_cache[$logbook_id])) {
+			unset($this->relationship_cache[$logbook_id]);
+		}
+		$int_id = (int) $logbook_id;
+		if (isset($this->relationship_cache[$int_id])) {
+			unset($this->relationship_cache[$int_id]);
+		}
+		if ($int_id > 0) {
+			$this->get_nav_cache()->delete('nav_logbook_rels_' . $int_id);
+		}
+	}
+
 	function delete($id) {
 		// Clean ID
 		$clean_id = $this->security->xss_clean($id);
@@ -113,19 +141,25 @@ class Logbooks_model extends CI_Model {
 		}
 
 		// Delete logbook
-		$this->db->where('user_id', $this->session->userdata('user_id'));
+		$user_id = $this->session->userdata('user_id');
+		$this->db->where('user_id', $user_id);
 		$this->db->where('logbook_id', $id);
-		$this->db->delete('station_logbooks'); 
+		$this->db->delete('station_logbooks');
+		$this->invalidate_logbook_name_cache($user_id, $id);
+		$this->invalidate_logbook_relationships_cache($id);
 	}
 
 	function edit() {
+		$user_id = $this->session->userdata('user_id');
+		$logbook_id = xss_clean($this->input->post('logbook_id', true));
 		$data = array(
 			'logbook_name' => xss_clean($this->input->post('station_logbook_name', true)),
 		);
 
-		$this->db->where('user_id', $this->session->userdata('user_id'));
-		$this->db->where('logbook_id', xss_clean($this->input->post('logbook_id', true)));
-		$this->db->update('station_logbooks', $data); 
+		$this->db->where('user_id', $user_id);
+		$this->db->where('logbook_id', $logbook_id);
+		$this->db->update('station_logbooks', $data);
+		$this->invalidate_logbook_name_cache($user_id, $logbook_id);
 	}
 
 	function set_logbook_active($id, $user_id = null) {
@@ -182,19 +216,32 @@ class Logbooks_model extends CI_Model {
 	function find_name($id) {
 		// Clean ID
 		$clean_id = $this->security->xss_clean($id);
+		$user_id = $this->session->userdata('user_id');
 
-		$this->db->where('user_id', $this->session->userdata('user_id'));
+		if (!empty($user_id) && !empty($clean_id)) {
+			$cache_key = 'nav_logbook_name_' . (int) $user_id . '_' . (int) $clean_id;
+			$cached = $this->get_nav_cache()->get($cache_key);
+			if ($cached !== FALSE) {
+				return $cached;
+			}
+		}
+
+		$this->db->where('user_id', $user_id);
 		$this->db->where('logbook_id', $clean_id);
 		$query = $this->db->get('station_logbooks');
+		$name = "n/a";
 		if ($query->num_rows() > 0){
 			foreach ($query->result() as $row)
 			{
-				return $row->logbook_name;
+				$name = $row->logbook_name;
+				break;
 			}
 		}
-		else{
-			return "n/a";
+
+		if (!empty($user_id) && !empty($clean_id)) {
+			$this->get_nav_cache()->save($cache_key, $name, 300);
 		}
+		return $name;
 	}
 
 	// Creates relationship between a logbook and a station location
@@ -222,7 +269,8 @@ class Logbooks_model extends CI_Model {
 		);
 
 		// Insert Record
-		$this->db->insert('station_logbooks_relationship', $data); 
+		$this->db->insert('station_logbooks_relationship', $data);
+		$this->invalidate_logbook_relationships_cache($clean_logbook_id);
 	}
 
 	function relationship_exists($logbook_id, $location_id) {
@@ -468,9 +516,20 @@ class Logbooks_model extends CI_Model {
 
 	function list_logbook_relationships($logbook_id) {
 
-		// Check cache first to avoid redundant queries
+		// Check in-request cache first to avoid redundant queries
 		if (isset($this->relationship_cache[$logbook_id])) {
 			return $this->relationship_cache[$logbook_id];
+		}
+
+		$int_logbook_id = (int) $logbook_id;
+		$cache_key = null;
+		if ($int_logbook_id > 0) {
+			$cache_key = 'nav_logbook_rels_' . $int_logbook_id;
+			$cached = $this->get_nav_cache()->get($cache_key);
+			if ($cached !== FALSE && is_array($cached)) {
+				$this->relationship_cache[$logbook_id] = $cached;
+				return $cached;
+			}
 		}
 
 		$relationships_array = array();
@@ -483,16 +542,13 @@ class Logbooks_model extends CI_Model {
 			{
 				array_push($relationships_array, $row->station_location_id);
 			}
+		}
 
-			// Cache the result
-			$this->relationship_cache[$logbook_id] = $relationships_array;
-			return $relationships_array;
+		$this->relationship_cache[$logbook_id] = $relationships_array;
+		if ($cache_key !== null) {
+			$this->get_nav_cache()->save($cache_key, $relationships_array, 300);
 		}
-		else{
-			// Cache empty result
-			$this->relationship_cache[$logbook_id] = array();
-			return array();
-		}
+		return $relationships_array;
 	}
 
 	function list_logbooks_linked($logbook_id) {
@@ -555,7 +611,8 @@ class Logbooks_model extends CI_Model {
 		// Delete relationship
 		$this->db->where('station_logbook_id', $clean_logbook_id);
 		$this->db->where('station_location_id', $clean_station_id);
-		$this->db->delete('station_logbooks_relationship'); 
+		$this->db->delete('station_logbooks_relationship');
+		$this->invalidate_logbook_relationships_cache($clean_logbook_id);
 	}
 
 	public function check_logbook_is_accessible($id, $min_level = 'read') {
