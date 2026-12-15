@@ -16,6 +16,7 @@ class OptionsLib {
         'sesAccessKey',
         'sesSecretKey',
         'cron_scheduler_key',
+        'dxcache_url',
     );
 
     function __construct()
@@ -39,23 +40,17 @@ class OptionsLib {
             self::invalidate_autoloads_cache($CI);
         }
 
-        // Try loading autoload options from the file cache when migrations are
-        // up to date, avoiding loading options_model and querying the DB on
-        // every request.
-        $cache = null;
-        $cache_key = null;
-        if (!$ran_migration && $schema_version !== null) {
-            $cache = self::get_cache($CI);
-            $cache_key = self::autoloads_cache_key($CI);
-            $cached = $cache->get($cache_key);
-            if (
-                is_array($cached)
-                && array_key_exists('schema_version', $cached)
-                && $cached['schema_version'] === $schema_version
-                && isset($cached['items'])
-                && is_array($cached['items'])
-            ) {
-                foreach ($cached['items'] as $option_name => $option_value) {
+        // Try loading autoload options from the file cache for web requests
+        // when migrations are up to date, avoiding loading options_model and
+        // querying the DB on every request. CLI requests (e.g. root cron) skip
+        // cache reads/writes so they cannot create 0640 files owned by another
+        // OS user that web workers cannot read or overwrite.
+        $cache_file = null;
+        if (!$ran_migration && $schema_version !== null && !is_cli()) {
+            $cache_file = self::autoloads_cache_file($CI);
+            $cached_items = self::read_autoloads_cache($cache_file, $schema_version);
+            if ($cached_items !== null) {
+                foreach ($cached_items as $option_name => $option_value) {
                     $CI->config->set_item('option_' . $option_name, $option_value);
                 }
                 return;
@@ -91,24 +86,83 @@ class OptionsLib {
             }
         }
 
-        if ($cache !== null && $cache_key !== null && !empty($cache_items)) {
-            $cache->save(
-                $cache_key,
-                array(
-                    'schema_version' => $schema_version,
-                    'items' => $cache_items,
-                ),
-                self::AUTOLOADS_CACHE_TTL
-            );
+        if ($cache_file !== null && !empty($cache_items)) {
+            self::write_autoloads_cache($cache_file, $schema_version, $cache_items);
         }
     }
 
-    private static function get_cache($CI)
+    private static function autoloads_cache_dir($CI)
     {
-        if (!isset($CI->cache)) {
-            $CI->load->driver('cache', array('adapter' => 'file'));
+        $path = $CI->config->item('cache_path');
+        if ($path === '' || $path === FALSE || $path === NULL) {
+            $path = APPPATH . 'cache/';
         }
-        return $CI->cache;
+        return rtrim($path, '/\\') . DIRECTORY_SEPARATOR;
+    }
+
+    private static function autoloads_cache_file($CI)
+    {
+        return self::autoloads_cache_dir($CI) . self::autoloads_cache_key($CI);
+    }
+
+    private static function read_autoloads_cache($cache_file, $schema_version)
+    {
+        if (!is_file($cache_file)) {
+            return null;
+        }
+
+        $raw = @file_get_contents($cache_file);
+        if ($raw === FALSE || $raw === '') {
+            return null;
+        }
+
+        $decoded = @unserialize($raw, array('allowed_classes' => false));
+        if (
+            !is_array($decoded)
+            || !isset($decoded['time'], $decoded['ttl'], $decoded['items'])
+            || !array_key_exists('schema_version', $decoded)
+            || !is_int($decoded['time'])
+            || !is_int($decoded['ttl'])
+            || $decoded['schema_version'] !== $schema_version
+            || !is_array($decoded['items'])
+        ) {
+            return null;
+        }
+
+        if ($decoded['ttl'] > 0 && time() > ($decoded['time'] + $decoded['ttl'])) {
+            @unlink($cache_file);
+            return null;
+        }
+
+        return $decoded['items'];
+    }
+
+    private static function write_autoloads_cache($cache_file, $schema_version, array $cache_items)
+    {
+        $cache_dir = dirname($cache_file);
+        if (!is_dir($cache_dir) || !is_writable($cache_dir)) {
+            return;
+        }
+
+        $payload = serialize(array(
+            'time' => time(),
+            'ttl' => self::AUTOLOADS_CACHE_TTL,
+            'schema_version' => $schema_version,
+            'items' => $cache_items,
+        ));
+
+        // Write to a unique temp file and atomically rename into place so
+        // concurrent readers never observe a truncated cache file.
+        $tmp_file = $cache_file . '.' . getmypid() . '.' . str_replace('.', '', uniqid('', true)) . '.tmp';
+        if (@file_put_contents($tmp_file, $payload, LOCK_EX) === FALSE) {
+            @unlink($tmp_file);
+            return;
+        }
+
+        @chmod($tmp_file, 0640);
+        if (!@rename($tmp_file, $cache_file)) {
+            @unlink($tmp_file);
+        }
     }
 
     public static function autoloads_cache_key($CI = null)
@@ -136,7 +190,10 @@ class OptionsLib {
             $CI =& get_instance();
         }
 
-        self::get_cache($CI)->delete(self::autoloads_cache_key($CI));
+        $cache_file = self::autoloads_cache_file($CI);
+        if (is_file($cache_file)) {
+            @unlink($cache_file);
+        }
     }
 
     /**
