@@ -144,10 +144,32 @@ class Stations extends CI_Model {
 
 		// Insert Records & return insert id //
 		if ($this->db->insert('station_profile', $data)===true) {
+			$this->invalidate_station_dashboard_caches($data['user_id']);
 			$station_user_list = $this->all_of_user()->result();
 			if ((count($station_user_list)>0) && (isset($station_user_list[intval(count($station_user_list)-1)]->station_id))) {
 				return $station_user_list[intval(count($station_user_list)-1)]->station_id;
 			}
+		}
+	}
+
+	private function invalidate_station_dashboard_caches($user_ids) {
+		$ids = is_array($user_ids) ? $user_ids : array($user_ids);
+		$unique_ids = array();
+		foreach ($ids as $id) {
+			$uid = (int) $id;
+			if ($uid > 0) {
+				$unique_ids[$uid] = $uid;
+			}
+		}
+		if (empty($unique_ids)) {
+			return;
+		}
+		$CI =& get_instance();
+		$CI->load->model('setup_model');
+		$CI->load->model('clublog_model');
+		foreach ($unique_ids as $uid) {
+			$CI->setup_model->invalidate_user_setup_counts_cache($uid);
+			$CI->clublog_model->invalidate_station_warning_cache($uid);
 		}
 	}
 
@@ -197,6 +219,7 @@ class Stations extends CI_Model {
 		$this->db->where('user_id', $this->session->userdata('user_id'));
 		$this->db->where('station_id', xss_clean($this->input->post('station_id', true)));
 		$this->db->update('station_profile', $data);
+		$this->invalidate_station_dashboard_caches($this->session->userdata('user_id'));
 	}
 
 	function delete($id) {
@@ -208,12 +231,16 @@ class Stations extends CI_Model {
 			return;
 		}
 
+		$owner_row = $this->db->select('user_id')->where('station_id', $clean_id)->get('station_profile')->row();
+		$owner_id = ($owner_row && isset($owner_row->user_id)) ? $owner_row->user_id : null;
+
 		// Delete QSOs
 		$this->db->where('station_id', $id);
 		$this->db->delete($this->config->item('table_name'));
 
 		// Delete Station Profile
 		$this->db->delete('station_profile', array('station_id' => $clean_id));
+		$this->invalidate_station_dashboard_caches(array($owner_id, $this->session->userdata('user_id')));
 	}
 
 	function deletelog($id) {
@@ -223,12 +250,17 @@ class Stations extends CI_Model {
     }
 
 	function claim_user($id) {
+		$owner_row = $this->db->select('user_id')->where('station_id', $id)->get('station_profile')->row();
+		$old_owner_id = ($owner_row && isset($owner_row->user_id)) ? $owner_row->user_id : null;
+		$new_owner_id = $this->session->userdata('user_id');
+
 		$data = array(
-				'user_id' => $this->session->userdata('user_id'),
+				'user_id' => $new_owner_id,
 		);
 
 		$this->db->where('station_id', $id);
 		$this->db->update('station_profile', $data);
+		$this->invalidate_station_dashboard_caches(array($old_owner_id, $new_owner_id));
 	}
 
 	function ClaimAllStationLocations($id = NULL) {
@@ -238,11 +270,18 @@ class Stations extends CI_Model {
 			$id = $this->db->get("users")->row()->user_id;
 		}
 
+		$affected_users = array($id);
+		$existing_owners = $this->db->distinct()->select('user_id')->where('user_id IS NOT NULL', null, false)->get('station_profile')->result();
+		foreach ($existing_owners as $owner) {
+			$affected_users[] = $owner->user_id;
+		}
+
 		$data = array(
 				'user_id' => $id,
 		);
 
 		$this->db->update('station_profile', $data);
+		$this->invalidate_station_dashboard_caches($affected_users);
 	}
 
 	function CountAllStationLocations() {

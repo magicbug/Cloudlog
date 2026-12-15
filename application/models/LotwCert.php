@@ -52,6 +52,7 @@ class LotwCert extends CI_Model {
 		);
 
 		$this->db->insert('lotw_certs', $data);
+		$this->invalidate_cert_status_cache($user_id);
 	}
 
 	function update_certificate($user_id, $callsign, $dxcc, $date_created, $date_expires, $qso_start_date, $qso_end_date, $cert_key, $general_cert) {
@@ -69,12 +70,14 @@ class LotwCert extends CI_Model {
 		$this->db->where('callsign', $callsign);
 		$this->db->where('cert_dxcc_id', $dxcc);
 		$this->db->update('lotw_certs', $data);
+		$this->invalidate_cert_status_cache($user_id);
 	}
 
 	function delete_certificate($user_id, $lotw_cert_id) {
 		$this->db->where('lotw_cert_id', $lotw_cert_id);
 		$this->db->where('user_id', $user_id);
 		$this->db->delete('lotw_certs');
+		$this->invalidate_cert_status_cache($user_id);
 	}
 
 	function toggle_archive_certificate($user_id, $lotw_cert_id) {
@@ -88,6 +91,8 @@ class LotwCert extends CI_Model {
 		if ($this->db->affected_rows() == 0) {
 			return false;
 		}
+
+		$this->invalidate_cert_status_cache($user_id);
 		
 		// Get final status to return
 		$this->db->select('archived');
@@ -118,9 +123,41 @@ class LotwCert extends CI_Model {
 
 	function empty_table($table) {
 		$this->db->empty_table($table);
+		if ($table === 'lotw_certs') {
+			$this->lotw_cert_status_cache = array();
+			$CI =& get_instance();
+			$cache_path = $CI->config->item('cache_path');
+			$dir = ($cache_path === '' || $cache_path === FALSE || $cache_path === NULL)
+				? APPPATH . 'cache/'
+				: rtrim($cache_path, '/\\') . DIRECTORY_SEPARATOR;
+			$files = @glob($dir . 'lotw_cert_dates_*');
+			if (is_array($files)) {
+				foreach ($files as $file) {
+					if (is_file($file)) {
+						@unlink($file);
+					}
+				}
+			}
+		}
 	}
 
    private $lotw_cert_status_cache = array();
+
+   private function get_lotw_cache() {
+      $CI =& get_instance();
+      if (!isset($CI->cache)) {
+         $CI->load->driver('cache', array('adapter' => 'file'));
+      }
+      return $CI->cache;
+   }
+
+   public function invalidate_cert_status_cache($user_id = null) {
+      $this->lotw_cert_status_cache = array();
+      $uid = (int) $user_id;
+      if ($uid > 0) {
+         $this->get_lotw_cache()->delete('lotw_cert_dates_' . $uid);
+      }
+   }
 
    function lotw_cert_status($user_id, $date) {
       $cache_key = $user_id . '|' . $date;
@@ -128,17 +165,39 @@ class LotwCert extends CI_Model {
          return $this->lotw_cert_status_cache[$cache_key];
       }
 
-      $this->db->where('user_id', $user_id);
-      $this->db->where('archived', 0);
-      $certs = $this->db->get('lotw_certs')->result();
+      $uid = (int) $user_id;
+      $use_cache = !is_cli() && $uid > 0;
+      $expiry_dates = FALSE;
+      if ($use_cache) {
+         $cached = $this->get_lotw_cache()->get('lotw_cert_dates_' . $uid);
+         if (is_array($cached)) {
+            $expiry_dates = $cached;
+         }
+      }
+
+      if ($expiry_dates === FALSE) {
+         $this->db->select('date_expires');
+         $this->db->where('user_id', $user_id);
+         $this->db->where('archived', 0);
+         $certs = $this->db->get('lotw_certs')->result();
+
+         $expiry_dates = array();
+         foreach ($certs as $cert) {
+            $expiry_dates[] = $cert->date_expires;
+         }
+
+         if ($use_cache) {
+            $this->get_lotw_cache()->save('lotw_cert_dates_' . $uid, $expiry_dates, 900);
+         }
+      }
 
       $expired = false;
       $expiring = false;
       $now = strtotime($date);
       $soon = $now + (30 * 86400);
 
-      foreach ($certs as $cert) {
-         $expires = strtotime($cert->date_expires);
+      foreach ($expiry_dates as $date_expires) {
+         $expires = strtotime($date_expires);
          if ($expires < $now) {
             $expired = true;
          } elseif ($expires > $now && $expires < $soon) {

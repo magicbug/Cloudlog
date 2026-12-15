@@ -73,6 +73,7 @@ class Logbooks_model extends CI_Model {
 		// Insert Records
 		$this->db->insert('station_logbooks', $data);
 		$logbook_id = $this->db->insert_id();
+		$this->invalidate_setup_counts_cache($data['user_id']);
 
 		// check if user has no active logbook yet
 		if ($this->session->userdata('active_station_logbook') === null) {
@@ -99,8 +100,28 @@ class Logbooks_model extends CI_Model {
 				
 		$this->db->insert('station_logbooks', $data);
 		$logbook_id = $this->db->insert_id();
+		$this->invalidate_setup_counts_cache($id);
 
 		$this->set_logbook_active($logbook_id, $id);
+	}
+
+	private function invalidate_setup_counts_cache($user_ids) {
+		$ids = is_array($user_ids) ? $user_ids : array($user_ids);
+		$unique_ids = array();
+		foreach ($ids as $id) {
+			$uid = (int) $id;
+			if ($uid > 0) {
+				$unique_ids[$uid] = $uid;
+			}
+		}
+		if (empty($unique_ids)) {
+			return;
+		}
+		$CI =& get_instance();
+		$CI->load->model('setup_model');
+		foreach ($unique_ids as $uid) {
+			$CI->setup_model->invalidate_user_setup_counts_cache($uid);
+		}
 	}
 
 	private function get_nav_cache() {
@@ -142,11 +163,17 @@ class Logbooks_model extends CI_Model {
 
 		// Delete logbook
 		$user_id = $this->session->userdata('user_id');
+		$affected_users = array($user_id);
+		$collab_rows = $this->db->select('user_id')->where('logbook_id', $id)->get('station_logbooks_permissions')->result();
+		foreach ($collab_rows as $collab) {
+			$affected_users[] = $collab->user_id;
+		}
 		$this->db->where('user_id', $user_id);
 		$this->db->where('logbook_id', $id);
 		$this->db->delete('station_logbooks');
 		$this->invalidate_logbook_name_cache($user_id, $id);
 		$this->invalidate_logbook_relationships_cache($id);
+		$this->invalidate_setup_counts_cache($affected_users);
 	}
 
 	function edit() {
@@ -728,6 +755,7 @@ class Logbooks_model extends CI_Model {
 				$permission_column => $clean_permission,
 			);
 			$this->db->insert('station_logbooks_permissions', $data);
+			$this->invalidate_setup_counts_cache($clean_user_id);
 		}
 		
 		return array('success' => true, 'is_new' => $is_new);
@@ -749,6 +777,7 @@ class Logbooks_model extends CI_Model {
 		$this->db->where('logbook_id', $clean_logbook_id);
 		$this->db->where('user_id', $clean_user_id);
 		$this->db->delete('station_logbooks_permissions');
+		$this->invalidate_setup_counts_cache($clean_user_id);
 		
 		return true;
 	}
