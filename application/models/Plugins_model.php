@@ -41,6 +41,15 @@ class Plugins_model extends CI_Model {
         return $query->num_rows() > 0 ? $query->row() : null;
     }
 
+    private function invalidate_award_menu_cache()
+    {
+        $CI =& get_instance();
+        if (!isset($CI->cache)) {
+            $CI->load->driver('cache', array('adapter' => 'file'));
+        }
+        $CI->cache->delete('nav_plugin_award_menu_entries');
+    }
+
     public function upsert_plugin($slug, $manifest, $status = 'disabled')
     {
         if (!$this->table_exists()) {
@@ -67,13 +76,17 @@ class Plugins_model extends CI_Model {
             }
 
             $this->db->where('plugin_slug', $slug);
-            return $this->db->update('plugins', $data);
+            $result = $this->db->update('plugins', $data);
+            $this->invalidate_award_menu_cache();
+            return $result;
         }
 
         $data['plugin_status'] = $status;
         $data['installed_at'] = $now;
 
-        return $this->db->insert('plugins', $data);
+        $result = $this->db->insert('plugins', $data);
+        $this->invalidate_award_menu_cache();
+        return $result;
     }
 
     public function set_status($slug, $status)
@@ -83,10 +96,12 @@ class Plugins_model extends CI_Model {
         }
 
         $this->db->where('plugin_slug', $slug);
-        return $this->db->update('plugins', array(
+        $result = $this->db->update('plugins', array(
             'plugin_status' => $status,
             'updated_at' => date('Y-m-d H:i:s'),
         ));
+        $this->invalidate_award_menu_cache();
+        return $result;
     }
 
     public function delete_by_slug($slug)
@@ -96,6 +111,8 @@ class Plugins_model extends CI_Model {
         }
 
         $this->db->where('plugin_slug', $slug);
-        return $this->db->delete('plugins');
+        $result = $this->db->delete('plugins');
+        $this->invalidate_award_menu_cache();
+        return $result;
     }
 }

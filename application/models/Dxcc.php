@@ -39,6 +39,12 @@ class DXCC extends CI_Model {
 
 	function empty_table($table) {
 		$this->db->empty_table($table);
+		if ($table === 'dxcc_entities') {
+			$this->invalidate_dxcc_count_cache();
+			$CI =& get_instance();
+			$CI->load->model('setup_model');
+			$CI->setup_model->invalidate_country_count_cache();
+		}
 	}
 
 	/*
@@ -58,10 +64,36 @@ class DXCC extends CI_Model {
 		return $this->db->get('dxcc_entities');
 	}
 
+	private function get_dxcc_cache() {
+		$CI =& get_instance();
+		if (!isset($CI->cache)) {
+			$CI->load->driver('cache', array('adapter' => 'file'));
+		}
+		return $CI->cache;
+	}
+
+	public function invalidate_dxcc_count_cache() {
+		$this->get_dxcc_cache()->delete('dxcc_total_count');
+	}
+
 	/* Optimized method to get count of current DXCC entities without loading all records */
 	function get_total_dxcc_count() {
+		$use_cache = !is_cli();
+		if ($use_cache) {
+			$cached = $this->get_dxcc_cache()->get('dxcc_total_count');
+			if ($cached !== FALSE) {
+				return (int) $cached;
+			}
+		}
+
 		$this->db->where('end', null);
-		return $this->db->count_all_results('dxcc_entities');
+		$count = (int) $this->db->count_all_results('dxcc_entities');
+
+		if ($use_cache && $count > 0) {
+			$this->get_dxcc_cache()->save('dxcc_total_count', $count, 3600);
+		}
+
+		return $count;
 	}
 
 	function get_dxcc_array($dxccArray, $bands, $postdata) {

@@ -2,17 +2,53 @@
 
 class Awards_model extends CI_Model {
 
+	private function user_awards_cache_key($user_id) {
+		$CI =& get_instance();
+		$version_hash = substr(md5((string) $CI->optionslib->get_option('version')), 0, 8);
+		return 'nav_user_awards_' . (int) $user_id . '_' . $version_hash;
+	}
+
+	private function invalidate_user_awards_cache($user_id = null) {
+		if ($user_id === null) {
+			$user_id = $this->session->userdata('user_id');
+		}
+		if (empty($user_id)) {
+			return;
+		}
+		$CI =& get_instance();
+		if (!isset($CI->cache)) {
+			$CI->load->driver('cache', array('adapter' => 'file'));
+		}
+		$CI->cache->delete($this->user_awards_cache_key($user_id));
+	}
+
 	/**
 	 * Get user's award preferences
 	 * @return object|null Award preferences for current user
 	 */
 	function get_user_awards() {
+		$user_id = $this->session->userdata('user_id');
+		$CI =& get_instance();
+		if (!empty($user_id)) {
+			if (!isset($CI->cache)) {
+				$CI->load->driver('cache', array('adapter' => 'file'));
+			}
+			$cached = $CI->cache->get($this->user_awards_cache_key($user_id));
+			if ($cached !== FALSE && is_object($cached)) {
+				return $cached;
+			}
+		}
+
 		$this->db->from('awardxuser');
-		$this->db->where('userid', $this->session->userdata('user_id'));
+		$this->db->where('userid', $user_id);
 		$result = $this->db->get();
 
 		if ($result->num_rows() > 0) {
-			return $result->row();
+			$row = $result->row();
+			if (!empty($user_id)) {
+				$CI->cache->save($this->user_awards_cache_key($user_id), $row, 300);
+			}
+			return $row;
 		}
 		
 		// If no preferences exist, create default ones
@@ -56,6 +92,7 @@ class Awards_model extends CI_Model {
 		);
 
 		$this->db->insert('awardxuser', $data);
+		$this->invalidate_user_awards_cache();
 	}
 
 	/**
@@ -81,6 +118,7 @@ class Awards_model extends CI_Model {
 
 		$this->db->where('userid', $this->session->userdata('user_id'));
 		$this->db->update('awardxuser', $data);
+		$this->invalidate_user_awards_cache();
 
 		return true;
 	}
@@ -122,6 +160,7 @@ class Awards_model extends CI_Model {
 
 		$this->db->where('userid', $this->session->userdata('user_id'));
 		$this->db->update('awardxuser', $data);
+		$this->invalidate_user_awards_cache();
 
 		return true;
 	}
@@ -162,6 +201,7 @@ class Awards_model extends CI_Model {
 
 		$this->db->where('userid', $this->session->userdata('user_id'));
 		$this->db->update('awardxuser', $data);
+		$this->invalidate_user_awards_cache();
 
 		return true;
 	}
@@ -202,6 +242,7 @@ class Awards_model extends CI_Model {
 
 		$this->db->where('userid', $this->session->userdata('user_id'));
 		$this->db->update('awardxuser', $data);
+		$this->invalidate_user_awards_cache();
 
 		return true;
 	}
