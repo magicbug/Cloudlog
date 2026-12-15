@@ -27,28 +27,53 @@ class Clublog_model extends CI_Model {
 		return $this->db->count_all_results() > 0;
 	}
 
+	private function get_clublog_cache() {
+		$CI =& get_instance();
+		if (!isset($CI->cache)) {
+			$CI->load->driver('cache', array('adapter' => 'file'));
+		}
+		return $CI->cache;
+	}
+
+	public function invalidate_station_warning_cache($user_id) {
+		$uid = (int) $user_id;
+		if ($uid > 0) {
+			$this->get_clublog_cache()->delete('clublog_station_warning_' . $uid);
+		}
+	}
+
 	function user_needs_clublogcron_station_warning($user_id) {
-		if (!$this->user_has_clublog_credentials($user_id)) {
-			return false;
+		$uid = (int) $user_id;
+		$use_cache = !is_cli() && $uid > 0;
+		if ($use_cache) {
+			$cached = $this->get_clublog_cache()->get('clublog_station_warning_' . $uid);
+			if (is_array($cached) && array_key_exists('warning', $cached)) {
+				return (bool) $cached['warning'];
+			}
 		}
 
-		$this->db->from('station_profile');
-		$this->db->where('user_id', $user_id);
-		$total_stations = $this->db->count_all_results();
+		$needs_warning = false;
+		if ($this->user_has_clublog_credentials($user_id)) {
+			$flag_col = $this->db->field_exists('clublogcron', 'station_profile') ? 'clublogcron' : 'clublogrealtime';
+			$row = $this->db
+				->select("COUNT(*) AS total_stations, SUM(CASE WHEN {$flag_col} = 1 THEN 1 ELSE 0 END) AS enabled_stations", FALSE)
+				->from('station_profile')
+				->where('user_id', $user_id)
+				->get()
+				->row();
 
-		if ($total_stations == 0) {
-			return false;
+			$needs_warning = ($row && (int) $row->total_stations > 0 && (int) $row->enabled_stations === 0);
 		}
 
-		$this->db->from('station_profile');
-		$this->db->where('user_id', $user_id);
-		if ($this->db->field_exists('clublogcron', 'station_profile')) {
-			$this->db->where('clublogcron', 1);
-		} else {
-			$this->db->where('clublogrealtime', 1);
+		if ($use_cache) {
+			$this->get_clublog_cache()->save(
+				'clublog_station_warning_' . $uid,
+				array('warning' => $needs_warning),
+				600
+			);
 		}
 
-		return $this->db->count_all_results() == 0;
+		return $needs_warning;
 	}
 
 	// function to reset clublog fields for the user in the auth table
@@ -60,6 +85,10 @@ class Clublog_model extends CI_Model {
 
 		$this->db->where('user_id', $user_id);
 		$updated = $this->db->update($this->config->item('auth_table'), $data);
+
+		if ($updated) {
+			$this->invalidate_station_warning_cache($user_id);
+		}
 
 		if ($updated && $notify_user) {
 			$this->send_clublog_credentials_reset_email($user_id, $reset_context);

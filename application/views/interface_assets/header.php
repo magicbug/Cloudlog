@@ -249,17 +249,11 @@
 								$user_awards = $CI->awards_model->get_user_awards();
 
 								$CI->load->library('plugin_manager');
-								$CI->load->model('user_options_model');
 								$plugin_award_entries = $CI->plugin_manager->get_award_menu_entries();
-								$plugin_award_visibility = array();
-								$plugin_award_visibility_query = $CI->user_options_model->get_options('plugin_awards_menu');
-								foreach ($plugin_award_visibility_query->result() as $plugin_award_visibility_row) {
-									if ($plugin_award_visibility_row->option_key === 'show') {
-										$plugin_award_visibility[$plugin_award_visibility_row->option_name] = (string)$plugin_award_visibility_row->option_value === '1';
-									}
-								}
 								$visible_plugin_awards = array();
 								if (!empty($plugin_award_entries)) {
+									$CI->load->model('user_options_model');
+									$plugin_award_visibility = $CI->user_options_model->get_plugin_award_visibility();
 									foreach ($plugin_award_entries as $plugin_award_entry) {
 										$show_plugin_award = true;
 										if (isset($plugin_award_visibility[$plugin_award_entry['slug']])) {

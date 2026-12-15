@@ -2,7 +2,7 @@
 
 class Note extends CI_Model {
 
-	private function is_public_station_diary_enabled() {
+	public function is_public_station_diary_enabled() {
 		$CI =& get_instance();
 		$configValue = $CI->config->item('public_station_diary_enabled');
 		if ($configValue === NULL) {
@@ -652,7 +652,7 @@ class Note extends CI_Model {
 		return $station_ids;
 	}
 
-	private function get_station_ids_for_summary($user_id, $logbook_id = NULL) {
+	public function get_station_ids_for_summary($user_id, $logbook_id = NULL) {
 		static $memoized_station_ids = array();
 		$cacheKey = (int)$user_id . '|' . (string)($logbook_id === NULL ? 'null' : $logbook_id);
 		if (array_key_exists($cacheKey, $memoized_station_ids)) {
@@ -927,15 +927,24 @@ class Note extends CI_Model {
 	}
 
 	public function get_public_entry_user_id($entry_id) {
-		// Get user_id from a public station diary entry without requiring session
-		$this->db->select('user_id');
+		$row = $this->get_public_station_diary_entry_meta($entry_id);
+		return $row ? (int)$row->user_id : null;
+	}
+
+	/**
+	 * Lightweight public Station Diary entry row (no QSO summary load).
+	 * Returns null when the feature is disabled or the entry is not public.
+	 */
+	public function get_public_station_diary_entry_meta($entry_id) {
+		if (!$this->is_public_station_diary_enabled()) {
+			return null;
+		}
+
 		$this->db->from('notes');
 		$this->db->where('id', (int)$entry_id);
 		$this->db->where('cat', 'Station Diary');
 		$this->db->where('is_public', 1);
-		$row = $this->db->get()->row();
-		
-		return $row ? (int)$row->user_id : null;
+		return $this->db->get()->row();
 	}
 
 	function ClaimAllNotes($id = NULL) {
