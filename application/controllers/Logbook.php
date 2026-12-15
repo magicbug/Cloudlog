@@ -209,7 +209,7 @@ class Logbook extends CI_Controller
 		$return['callsignWorkedBefore'] = $callsign_status['workedBefore'];
 		$return['callsignConfirmed'] = $callsign_status['confirmed'];
 		if ($this->last_partial_meta !== null && !$this->last_partial_meta['truncated']) {
-			$return['timesWorked'] = $this->last_partial_meta['own_rows'];
+			$return['timesWorked'] = (string) $this->last_partial_meta['own_rows'];
 		} else {
 			$return['timesWorked'] = $this->logbook_model->times_worked($lookupcall);
 		}
