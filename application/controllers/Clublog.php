@@ -27,8 +27,10 @@ class Clublog extends CI_Controller {
 		$users = $this->clublog_model->get_clublog_users();
 		$uploaded_any_qsos = false;
 
+		$this->load->model('user_model');
 		foreach ($users as $user) {
-			$uploaded_any_qsos = $this->uploadUser($user->user_id, $user->user_clublog_name, $user->user_clublog_password) || $uploaded_any_qsos;
+			$clublog_password = $this->user_model->decrypt_third_party_password($user->user_clublog_password);
+			$uploaded_any_qsos = $this->uploadUser($user->user_id, $user->user_clublog_name, $clublog_password) || $uploaded_any_qsos;
 		}
 
 		if (!$uploaded_any_qsos) {
@@ -202,7 +204,9 @@ class Clublog extends CI_Controller {
 	private function download_callsign($user, $station) {
 		$callsign = $station['callsign'];
 		$since = $this->clublog_model->last_download_date($station['station_ids']);
-		$url = $this->clublog_matches->url('a11c3235cd74b88212ce726857056939d52372bd', $user->user_clublog_name, $user->user_clublog_password, $callsign, $since);
+		$this->load->model('user_model');
+		$clublog_password = $this->user_model->decrypt_third_party_password($user->user_clublog_password);
+		$url = $this->clublog_matches->url('a11c3235cd74b88212ce726857056939d52372bd', $user->user_clublog_name, $clublog_password, $callsign, $since);
 
 		$request = curl_init($url);
 		curl_setopt($request, CURLOPT_RETURNTRANSFER, true);

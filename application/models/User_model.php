@@ -384,20 +384,25 @@ class User_Model extends CI_Model {
 
 				if($fields['user_lotw_password'] != NULL)
 				{
-					$data['user_lotw_password'] = $fields['user_lotw_password'];
+					$encrypted_lotw = $this->encrypt_third_party_password($fields['user_lotw_password']);
+					if ($encrypted_lotw !== null) {
+						$data['user_lotw_password'] = $encrypted_lotw;
+					}
 				}
 
 				if($fields['user_clublog_password'] != NULL)
 				{
-					$data['user_clublog_password'] = $fields['user_clublog_password'];
+					$encrypted_clublog = $this->encrypt_third_party_password($fields['user_clublog_password']);
+					if ($encrypted_clublog !== null) {
+						$data['user_clublog_password'] = $encrypted_clublog;
+					}
 				}
 
 				if($fields['user_eqsl_password'] != NULL)
 				{
-					$this->load->library('encryption');
-					$encrypted_password = $this->encryption->encrypt($fields['user_eqsl_password']);
-					if ($encrypted_password !== false && $encrypted_password !== null) {
-						$data['user_eqsl_password'] = 'enc:' . $encrypted_password;
+					$encrypted_eqsl = $this->encrypt_third_party_password($fields['user_eqsl_password']);
+					if ($encrypted_eqsl !== null) {
+						$data['user_eqsl_password'] = $encrypted_eqsl;
 					}
 				}
 
@@ -784,6 +789,52 @@ class User_Model extends CI_Model {
 		}
 		// Backward compatibility for existing sessions created with bcrypt user_hash.
 		return password_verify($payload, $stored_hash);
+	}
+
+	/**
+	 * Encrypt a third-party credential (LoTW / Club Log / eQSL) for storage.
+	 * Stored form is enc:<cipher> using CI Encryption, matching eQSL mappings.
+	 *
+	 * @return string|null Encrypted value, or null if empty / encryption failed
+	 */
+	public function encrypt_third_party_password($password)
+	{
+		$password = trim((string) $password);
+		if ($password === '') {
+			return null;
+		}
+
+		$this->load->library('encryption');
+		$encrypted = $this->encryption->encrypt($password);
+		if ($encrypted === false || $encrypted === null) {
+			return null;
+		}
+
+		return 'enc:' . $encrypted;
+	}
+
+	/**
+	 * Decrypt a stored third-party credential.
+	 * Accepts enc:… rows and legacy plaintext until migration has rewritten them.
+	 */
+	public function decrypt_third_party_password($stored_password)
+	{
+		$stored_password = (string) $stored_password;
+		if ($stored_password === '') {
+			return '';
+		}
+
+		if (strpos($stored_password, 'enc:') === 0) {
+			$this->load->library('encryption');
+			$cipher = substr($stored_password, 4);
+			$decrypted = $this->encryption->decrypt($cipher);
+			if ($decrypted !== false && $decrypted !== null) {
+				return $decrypted;
+			}
+			return '';
+		}
+
+		return $stored_password;
 	}
 
 	// FUNCTION: bool _auth($password, $hash)

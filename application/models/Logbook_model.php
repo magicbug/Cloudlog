@@ -878,7 +878,9 @@ class Logbook_model extends CI_Model
           $qso = $this->get_qso($last_id, true)->result();
 
           $adif = $CI->adifhelper->getAdifLine($qso[0], true);
-          $clublog_result = $this->push_qso_to_clublog($clublog_creds->ucn, $clublog_creds->ucp, $data['COL_STATION_CALLSIGN'], $adif);
+          $CI->load->model('user_model');
+          $clublog_password = $CI->user_model->decrypt_third_party_password($clublog_creds->ucp);
+          $clublog_result = $this->push_qso_to_clublog($clublog_creds->ucn, $clublog_password, $data['COL_STATION_CALLSIGN'], $adif);
         
           if ($clublog_result['status'] == 'OK') {
             $this->mark_clublog_qsos_sent($last_id);

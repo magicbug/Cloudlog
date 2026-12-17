@@ -951,7 +951,8 @@ class Lotw extends CI_Controller {
 			foreach ($query->result() as $user) {
 				if ( ($sync_user_id != null) && ($sync_user_id != $user->user_id) ) { continue; }
 
-				if ($user->user_lotw_password == '') {
+				$lotw_password = $this->user_model->decrypt_third_party_password($user->user_lotw_password);
+				if ($lotw_password === '') {
 					$result = "You have not defined your ARRL LoTW credentials!";
 					continue;
 				}
@@ -962,7 +963,7 @@ class Lotw extends CI_Controller {
 				if ($saved_since !== null && $saved_since > $lotw_last_qsl_date) {
 					$lotw_last_qsl_date = $saved_since;
 				}
-				$fetched = $this->fetch_lotw_report($user->user_lotw_name, $user->user_lotw_password, $lotw_last_qsl_date, $file, 300);
+				$fetched = $this->fetch_lotw_report($user->user_lotw_name, $lotw_password, $lotw_last_qsl_date, $file, 300);
 				if (!$fetched['ok']) {
 					$result = $fetched['message'];
 					continue;
@@ -1069,7 +1070,8 @@ class Lotw extends CI_Controller {
 			if ($user_id !== null && (string)$user_id !== (string)$user->user_id) {
 				continue;
 			}
-			if ($user->user_lotw_password == '') {
+			$lotw_password = $this->user_model->decrypt_third_party_password($user->user_lotw_password);
+			if ($lotw_password === '') {
 				echo "User {$user->user_id}: no LoTW password, skipped\n";
 				continue;
 			}
@@ -1082,7 +1084,7 @@ class Lotw extends CI_Controller {
 			echo "  LoTW builds the file before it sends anything. A line every 15 seconds means the connection is still open.\n";
 			$this->lotw_flush_cli();
 			$file = './uploads/lotwreport_cli_' . (int)$user->user_id . '.adi';
-			$fetched = $this->fetch_lotw_report($user->user_lotw_name, $user->user_lotw_password, $since, $file, 0, null, true);
+			$fetched = $this->fetch_lotw_report($user->user_lotw_name, $lotw_password, $since, $file, 0, null, true);
 			if (!$fetched['ok']) {
 				echo $label . ': ' . $fetched['message'] . "\n";
 				continue;
@@ -1345,8 +1347,9 @@ class Lotw extends CI_Controller {
 
 			$query = $this->user_model->get_by_id($this->session->userdata('user_id'));
 			$account = $query->row();
+			$lotw_password = $this->user_model->decrypt_third_party_password($account->user_lotw_password);
 
-			if ($account->user_lotw_name == '' || $account->user_lotw_password == '')
+			if ($account->user_lotw_name == '' || $lotw_password === '')
 			{
 				$this->session->set_flashdata('warning', 'You have not defined your ARRL LoTW credentials!'); redirect('lotw/import');
 			}
@@ -1363,7 +1366,7 @@ class Lotw extends CI_Controller {
 				$owncall = null;
 			}
 
-			$fetched = $this->fetch_lotw_report($account->user_lotw_name, $account->user_lotw_password, $lotw_last_qsl_date, $file, 120, $owncall);
+			$fetched = $this->fetch_lotw_report($account->user_lotw_name, $lotw_password, $lotw_last_qsl_date, $file, 120, $owncall);
 			if ($fetched['ok']) {
 				ini_set('memory_limit', '-1');
 				$this->loadFromFile($file);
@@ -1431,7 +1434,7 @@ class Lotw extends CI_Controller {
 			$query = $this->user_model->get_by_id($this->session->userdata('user_id'));
     		$q = $query->row();
     		$fields['login'] = $q->user_lotw_name;
-			$fields['password'] = $q->user_lotw_password;
+			$fields['password'] = $this->user_model->decrypt_third_party_password($q->user_lotw_password);
 			$fields['acct_sel'] = "";
 
 			if ($fields['login'] == '' || $fields['password'] == '')

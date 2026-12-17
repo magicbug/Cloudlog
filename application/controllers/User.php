@@ -471,13 +471,14 @@ class User extends CI_Controller
 			if ($this->input->post('user_clublog_password')) {
 				$data['user_clublog_password'] = $this->input->post('user_clublog_password', true);
 			} else {
-				$data['user_clublog_password'] = $q->user_clublog_password;
+				// Leave unchanged when the password field is left blank (same as eQSL).
+				$data['user_clublog_password'] = null;
 			}
 
 			if ($this->input->post('user_lotw_password')) {
 				$data['user_lotw_password'] = $this->input->post('user_lotw_password', true);
 			} else {
-				$data['user_lotw_password'] = $q->user_lotw_password;
+				$data['user_lotw_password'] = null;
 			}
 
 			if ($this->input->post('user_eqsl_name')) {
