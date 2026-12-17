@@ -6,11 +6,17 @@
 
 class Hrdlog extends CI_Controller {
 
+	function __construct()
+	{
+		parent::__construct();
+		require_cron_or_operator($this);
+	}
+
     /*
-     * Upload QSO to hrdlog.net
-     * When called from the url cloudlog/hrdlog/upload, the function loops through all station_id's with a hrdlog code defined.
-     * All QSOs not previously uploaded, will then be uploaded, one at a time
-     */
+    * Upload QSO to hrdlog.net
+    * When called from the url cloudlog/hrdlog/upload, the function loops through all station_id's with a hrdlog code defined.
+    * All QSOs not previously uploaded, will then be uploaded, one at a time
+    */
     public function upload() {
         $this->load->library('cron_runner');
         $this->cron_runner->run_guarded('hrdlog_upload', function () {

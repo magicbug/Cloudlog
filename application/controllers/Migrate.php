@@ -13,10 +13,7 @@ class Migrate extends CI_Controller {
 
 	public function index()
 	{
-		if (!$this->may_run_migrations()) {
-			show_error('Forbidden', 403);
-			return;
-		}
+		require_cron_or_operator($this, 99);
 
 		$this->load->library('Migration');
 
@@ -30,29 +27,5 @@ class Migrate extends CI_Controller {
 		} else {
 			echo 'Migrations complete';
 		}
-	}
-
-	/**
-	 * Allow CLI, logged-in admins, or the cron scheduler web key.
-	 */
-	private function may_run_migrations()
-	{
-		if (is_cli()) {
-			return true;
-		}
-
-		$this->load->model('user_model');
-		if ($this->user_model->authorize(99)) {
-			return true;
-		}
-
-		$stored = (string) $this->optionslib->get_option('cron_scheduler_key');
-		$provided = (string) $this->input->get('key', true);
-
-		if ($stored !== '' && $provided !== '' && hash_equals($stored, $provided)) {
-			return true;
-		}
-
-		return false;
 	}
 }

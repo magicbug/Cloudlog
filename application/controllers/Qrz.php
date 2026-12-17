@@ -6,6 +6,12 @@
 
 class Qrz extends CI_Controller {
 
+	function __construct()
+	{
+		parent::__construct();
+		require_cron_or_operator($this);
+	}
+
 	// Show frontend if there is one
 	public function index() {
 		$this->config->load('config');

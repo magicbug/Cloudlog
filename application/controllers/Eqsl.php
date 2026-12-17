@@ -1158,6 +1158,8 @@ class eqsl extends CI_Controller
 	 */
 	public function sync()
 	{
+		require_cron_or_operator($this);
+
 		$this->load->library('cron_runner');
 		$this->cron_runner->run_guarded('eqsl_sync', function () {
 		ini_set('memory_limit', '-1');

@@ -150,9 +150,11 @@ class Plugins extends CI_Controller {
         redirect('plugins');
     }
 
-    // Called from the operator's crontab; runs with no logged-in session.
+    // Called from the operator's crontab or Cron Scheduler; not a public URL.
     public function cron()
     {
+        require_cron_or_operator($this, 99);
+
         $this->load->library('cron_runner');
         $this->cron_runner->run_guarded('plugins_cron', function () {
         $this->load->library('cloudlog_hooks');

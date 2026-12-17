@@ -6,6 +6,13 @@
 
 class Clublog extends CI_Controller {
 
+	function __construct()
+	{
+		parent::__construct();
+		// Legacy cron URLs: CLI, cron key, or logged-in operator only.
+		require_cron_or_operator($this);
+	}
+
 	// Show frontend if there is one
 	public function index() {
 		$this->config->load('config');

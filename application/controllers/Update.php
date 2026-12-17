@@ -22,34 +22,7 @@ class Update extends CI_Controller {
 	function __construct()
 	{
 		parent::__construct();
-
-		if (!$this->may_run_updates()) {
-			show_error('Forbidden', 403);
-		}
-	}
-
-	/**
-	 * Allow CLI, logged-in admins, or the cron scheduler web key.
-	 */
-	private function may_run_updates()
-	{
-		if (is_cli()) {
-			return true;
-		}
-
-		$this->load->model('user_model');
-		if ($this->user_model->authorize(99)) {
-			return true;
-		}
-
-		$stored = (string) $this->optionslib->get_option('cron_scheduler_key');
-		$provided = (string) $this->input->get('key', true);
-
-		if ($stored !== '' && $provided !== '' && hash_equals($stored, $provided)) {
-			return true;
-		}
-
-		return false;
+		require_cron_or_operator($this, 99);
 	}
 
 	public function index()

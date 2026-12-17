@@ -252,6 +252,8 @@ class Lotw extends CI_Controller {
 	|
 	*/
 	public function lotw_upload() {
+		require_cron_or_operator($this);
+
 		$this->load->library('cron_runner');
 		$this->load->model('user_model');
 
@@ -1527,6 +1529,8 @@ class Lotw extends CI_Controller {
 		Load the ARRL LoTW User Activity CSV and saves into uploads/lotw_users.csv
 	*/
 	public function load_users() {
+		require_cron_or_operator($this);
+
 		$this->load->library('cron_runner');
 		$this->cron_runner->run_guarded('lotw_load_users', function () {
 		$contents = file_get_contents('https://lotw.arrl.org/lotw-user-activity.csv', true);

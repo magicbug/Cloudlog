@@ -3,6 +3,12 @@
 /*	Controller to interact with the webADIF API */
 class Webadif extends CI_Controller {
 
+	function __construct()
+	{
+		parent::__construct();
+		require_cron_or_operator($this);
+	}
+
     /*
      * Upload QSO to webADIF
      * When called from the url cloudlog/webadif/upload, the function loops through all station_id's with a webADIF
