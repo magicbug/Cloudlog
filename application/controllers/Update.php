@@ -1,4 +1,15 @@
-<?php
+<?php if ( ! defined('BASEPATH')) exit('No direct script access allowed');
+
+/**
+ * Reference-data and maintenance updaters (DXCC, LoTW users, SOTA, etc.).
+ *
+ * Web access requires an admin session (user_type 99) or
+ * GET ?key=<cron_scheduler_key>. CLI is always allowed so cron and
+ * install/CI can run: php index.php update dxcc
+ *
+ * Schema migrations are NOT run here — use Migrate / OptionsLib / login
+ * auto-current() instead.
+ */
 class Update extends CI_Controller {
 
 	/*
@@ -7,6 +18,39 @@ class Update extends CI_Controller {
 			dxcc - imports the latest clublog cty.xml data
 			lotw_users - imports lotw users
 	*/
+
+	function __construct()
+	{
+		parent::__construct();
+
+		if (!$this->may_run_updates()) {
+			show_error('Forbidden', 403);
+		}
+	}
+
+	/**
+	 * Allow CLI, logged-in admins, or the cron scheduler web key.
+	 */
+	private function may_run_updates()
+	{
+		if (is_cli()) {
+			return true;
+		}
+
+		$this->load->model('user_model');
+		if ($this->user_model->authorize(99)) {
+			return true;
+		}
+
+		$stored = (string) $this->optionslib->get_option('cron_scheduler_key');
+		$provided = (string) $this->input->get('key', true);
+
+		if ($stored !== '' && $provided !== '' && hash_equals($stored, $provided)) {
+			return true;
+		}
+
+		return false;
+	}
 
 	public function index()
 	{
@@ -169,11 +213,6 @@ class Update extends CI_Controller {
 
 	    // give it 10 minutes...
 	    set_time_limit(600);
-	
-		// Load Migration data if any.
-		$this->load->library('migration');
-		$this->fix_migrations();
-		$this->migration->latest();
 
 		// Download latest file.
 		$url = "https://cdn.clublog.org/cty.php?api=a11c3235cd74b88212ce726857056939d52372bd";
@@ -260,18 +299,6 @@ class Update extends CI_Controller {
 	}
 
 
-	private function fix_migrations(){
-        $res = $this->db->query("select version from migrations");
-        if ($res->num_rows() >0){
-            $row = $res->row();
-            $version = $row->version;
-
-            if ($version < 7){
-                $this->db->query("update migrations set version=7");
-            }
-        }
-	}
-	
 	public function check_missing_dxcc($all = false){
 	    $this->load->model('logbook_model');
         $this->logbook_model->check_missing_dxcc_id($all);

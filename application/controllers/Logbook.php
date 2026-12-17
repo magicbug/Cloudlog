@@ -1379,16 +1379,35 @@ class Logbook extends CI_Controller
 	}
 
 	/*
-	 * Provide a dxcc search, returning results json encoded
+	 * Provide a dxcc search, returning results json encoded.
+	 * Prefer the query-builder lookup (dxcc_lookup); fall back to the
+	 * parameterized stored-proc helper only if needed for compatibility.
 	 */
 	function local_find_dxcc($call = "", $date = "")
 	{
 		$this->load->model("logbook_model");
-		if ($date == '') {
-			$date = date("Y-m-d");
+
+		$call = strtoupper(trim((string) $call));
+		if ($call === '' || !preg_match('/^[A-Z0-9\/]{1,32}$/', $call)) {
+			$this->output
+				->set_status_header(400)
+				->set_content_type('application/json')
+				->set_output(json_encode(array('country' => '', 'adif' => 0, 'cqz' => 0)));
+			return;
 		}
-		$ans = $this->logbook_model->check_dxcc_stored_proc($call, $date);
-		print json_encode($ans);
+
+		$date = $this->logbook_model->normalize_qso_date($date === '' ? date('Y-m-d') : $date);
+		$ans = $this->logbook_model->dxcc_lookup($call, $date);
+		if (!is_array($ans)) {
+			$ans = array('country' => '', 'adif' => 0, 'cqz' => 0);
+		} elseif (!isset($ans['country']) && isset($ans['entity'])) {
+			// Match the historical stored-proc JSON shape (country vs entity).
+			$ans['country'] = $ans['entity'];
+		}
+
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode($ans));
 	}
 
 	function dxcheck($call = "", $date = "")

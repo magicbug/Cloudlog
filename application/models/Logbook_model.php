@@ -6201,18 +6201,31 @@ class Logbook_model extends CI_Model
 
   /*
      * Same as check_dxcc_table, but the functionality is in
-     * a stored procedure which we call
+     * a stored procedure which we call.
+     * Callsign/date are validated and bound — never concatenated into SQL.
      */
   public function check_dxcc_stored_proc($call, $date)
   {
-    $this->db->query("call find_country('" . $call . "','" . $date . "', @country, @adif, @cqz)");
-    $res = $this->db->query("select @country as country, @adif as adif, @cqz as cqz");
-    $d = $res->result_array();
+    $call = strtoupper(trim((string) $call));
+    if ($call === '' || !preg_match('/^[A-Z0-9\/]{1,32}$/', $call)) {
+      return array('country' => '', 'adif' => 0, 'cqz' => 0);
+    }
+
+    $date = trim((string) $date);
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+      $date = date('Y-m-d');
+    }
+
+    $this->db->query('CALL find_country(?, ?, @country, @adif, @cqz)', array($call, $date));
+    $res = $this->db->query('SELECT @country AS country, @adif AS adif, @cqz AS cqz');
+    if ($res === false || $res->num_rows() === 0) {
+      return array('country' => '', 'adif' => 0, 'cqz' => 0);
+    }
 
     // Should only be one result.
     // NOTE: might cause unexpected data if there's an
     // error with clublog.org data.
-    return $d[0];
+    return $res->row_array();
   }
 
   public function check_missing_dxcc_id($all)

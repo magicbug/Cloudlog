@@ -68,8 +68,15 @@ if($_POST) {
 			curl_setopt($ch, CURLOPT_VERBOSE, 0);
 			curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 			$result = curl_exec($ch);
-			curl_setopt($ch, CURLOPT_URL,$cloudlog_url."/index.php/update/dxcc");
-			$result = curl_exec($ch);
+			curl_close($ch);
+
+			// Seed DXCC via CLI (update/dxcc is no longer an open HTTP URL).
+			$index = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'index.php';
+			$php = (defined('PHP_BINARY') && PHP_BINARY) ? PHP_BINARY : 'php';
+			if (is_file($index)) {
+				@exec(escapeshellarg($php) . ' ' . escapeshellarg($index) . ' update dxcc');
+			}
+
 			delDir(__DIR__.'/');
 			header('Location: '.$protocol."://".$_SERVER['HTTP_HOST'].$_POST['directory']);
 			echo "<h1>Install successful</h1>";

@@ -81,17 +81,18 @@
             # Update LoTW Users Database <br>
             @weekly curl --silent <?php echo site_url();?>/lotw/load_users &>/dev/null <br>
             <br>
+            # Prefer Admin → Cron Scheduler (php index.php cron run /cron/run?key=…). Legacy update URLs need the same key: <br>
             # Update Clublog SCP Database File <br>
-            @weekly curl --silent <?php echo site_url();?>/update/update_clublog_scp &>/dev/null <br>
+            @weekly curl --silent "<?php echo site_url();?>/update/update_clublog_scp?key=YOUR_CRON_KEY" &>/dev/null <br>
             <br>
             # Update DOK File for autocomplete <br>
-            @monthly curl --silent <?php echo site_url();?>/update/update_dok &>/dev/null <br>
+            @monthly curl --silent "<?php echo site_url();?>/update/update_dok?key=YOUR_CRON_KEY" &>/dev/null <br>
             <br>
             # Update SOTA File for autocomplete <br>
-            @monthly curl --silent <?php echo site_url();?>/update/update_sota &>/dev/null <br>
+            @monthly curl --silent "<?php echo site_url();?>/update/update_sota?key=YOUR_CRON_KEY" &>/dev/null <br>
             <br>
             # Update WWFF File for autocomplete <br>
-            @monthly curl --silent <?php echo site_url();?>/update/update_wwff &>/dev/null <br>
+            @monthly curl --silent "<?php echo site_url();?>/update/update_wwff?key=YOUR_CRON_KEY" &>/dev/null <br>
             <br>
             # Run enabled plugin cron hooks (ignore cron job if no plugin needs it) <br>
             0 * * * * curl --silent <?php echo site_url();?>/plugins/cron &>/dev/null <br>
