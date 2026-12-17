@@ -24,6 +24,8 @@ Notes
 
 Installation and the operator guide are at [docs.cloudlog.org](https://docs.cloudlog.org/).
 
+**Production:** after a successful install, delete the entire `install/` directory from the web root. Leaving it reachable is a security risk even when locked.
+
 ## Docker
 
 Cloudlog ships a Docker setup, and it is the one used for development. Development is on the `dev` branch. The full notes are in [Installing Cloudlog with Docker](https://docs.cloudlog.org/Installing-Cloudlog-with-Docker/).

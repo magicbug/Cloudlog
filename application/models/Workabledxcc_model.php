@@ -391,16 +391,16 @@ class Workabledxcc_model extends CI_Model
     public function GetThisWeek()
     {
         try {
-            $json = @file_get_contents($this->optionslib->get_option('dxped_url'));
+            $CI =& get_instance();
+            $CI->load->helper('outbound_url');
+            $json = fetch_dxped_feed($this->optionslib->get_option('dxped_url'));
 
             // Catch any errors from opening the file
             if ($json === false) {
                 return array('error' => 'Failed to fetch DXpedition data');
-                exit;
             }
         } catch (Exception $e) {
             return array('error' => 'Error fetching DXpedition data: ' . $e->getMessage());
-            exit;
         }
 
         $data = json_decode($json, true);

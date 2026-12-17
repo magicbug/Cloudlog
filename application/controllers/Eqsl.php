@@ -724,8 +724,12 @@ class eqsl extends CI_Controller
 				$password = $station_mapping['eqsl_password'];
 			}
 
-			$image_url = $this->electronicqsl->card_image($username, urlencode($password), $callsign, $band, $mode, $year, $month, $day, $hour, $minute);
-			$file = file_get_contents($image_url, true);
+			$image_url = $this->electronicqsl->card_image($username, $password, $callsign, $band, $mode, $year, $month, $day, $hour, $minute);
+			$file = $this->electronicqsl->fetch_eqsl_url($image_url);
+			if ($file === false) {
+				echo "No response";
+				exit;
+			}
 
 			$dom = new domDocument;
 			$dom->loadHTML($file);
@@ -738,8 +742,13 @@ class eqsl extends CI_Controller
 			}
 
 			foreach ($images as $image) {
+				$resource_url = $this->electronicqsl->resolve_eqsl_resource_url($image->getAttribute('src'));
+				if ($resource_url === false) {
+					echo "No response";
+					exit;
+				}
 				header('Content-Type: image/jpg');
-				$content = file_get_contents("https://www.eqsl.cc" . $image->getAttribute('src'));
+				$content = $this->electronicqsl->fetch_eqsl_url($resource_url);
 				if ($content === false) {
 					echo "No response";
 					exit;
@@ -787,8 +796,11 @@ class eqsl extends CI_Controller
 		}
 		$error = '';
 
-		$image_url = $this->electronicqsl->card_image($username, urlencode($password), $callsign, $band, $mode, $year, $month, $day, $hour, $minute);
-		$file = file_get_contents($image_url, true);
+		$image_url = $this->electronicqsl->card_image($username, $password, $callsign, $band, $mode, $year, $month, $day, $hour, $minute);
+		$file = $this->electronicqsl->fetch_eqsl_url($image_url);
+		if ($file === false) {
+			return "No response";
+		}
 		if (strpos($file, 'Error') !== false) {
 			$error = rtrim(preg_replace('/^\s*Error: /', '', $file));
 			return $error;
@@ -805,7 +817,11 @@ class eqsl extends CI_Controller
 		}
 
 		foreach ($images as $image) {
-			$content = file_get_contents("https://www.eqsl.cc" . $image->getAttribute('src'));
+			$resource_url = $this->electronicqsl->resolve_eqsl_resource_url($image->getAttribute('src'));
+			if ($resource_url === false) {
+				return "No response";
+			}
+			$content = $this->electronicqsl->fetch_eqsl_url($resource_url);
 			if ($content === false) {
 				$error = "No response";
 				return $error;

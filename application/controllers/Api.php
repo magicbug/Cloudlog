@@ -6,7 +6,43 @@ class API extends CI_Controller
 	// Do absolutely nothing
 	function index()
 	{
-		echo "nothing to see";
+		http_response_code(401);
+		header('Content-type: application/json');
+		echo json_encode(array('status' => 'failed', 'reason' => 'unauthorized'));
+	}
+
+	/**
+	 * Require a valid API key (when provided) or an authenticated session.
+	 * Sends 401 JSON and returns false when neither is present.
+	 *
+	 * @param string|null $key
+	 * @return string|null|false API key string, null for session-only, or false if rejected
+	 */
+	private function require_api_key_or_session($key = null)
+	{
+		$this->load->model('api_model');
+		$this->load->model('user_model');
+
+		$key = ($key !== null && $key !== '') ? (string) $key : null;
+
+		if ($key !== null) {
+			if ($this->api_model->authorize($key) == 0) {
+				http_response_code(401);
+				header('Content-type: application/json');
+				echo json_encode(array('status' => 'failed', 'reason' => 'missing or invalid api key'));
+				return false;
+			}
+			return $key;
+		}
+
+		if ($this->user_model->validate_session() == 0) {
+			http_response_code(401);
+			header('Content-type: application/json');
+			echo json_encode(array('status' => 'failed', 'reason' => 'missing or invalid api key'));
+			return false;
+		}
+
+		return null;
 	}
 
 	function help()
@@ -1307,15 +1343,26 @@ class API extends CI_Controller
 	function statistics($key = null)
 	{
 		header('Content-type: application/json');
+
+		$auth = $this->require_api_key_or_session($key);
+		if ($auth === false) {
+			return;
+		}
+
 		$this->load->model('logbook_model');
 
-		$data['todays_qsos'] = $this->logbook_model->todays_qsos(null, $key);
-		$data['total_qsos'] = $this->logbook_model->total_qsos(null, $key);
-		$data['month_qsos'] = $this->logbook_model->month_qsos(null, $key);
-		$data['year_qsos'] = $this->logbook_model->year_qsos(null, $key);
+		$data['todays_qsos'] = $this->logbook_model->todays_qsos(null, $auth);
+		$data['total_qsos'] = $this->logbook_model->total_qsos(null, $auth);
+		$data['month_qsos'] = $this->logbook_model->month_qsos(null, $auth);
+		$data['year_qsos'] = $this->logbook_model->year_qsos(null, $auth);
 
-		http_response_code(201);
-		echo json_encode(['Today' => $data['todays_qsos'], 'total_qsos' => $data['total_qsos'], 'month_qsos' => $data['month_qsos'], 'year_qsos' => $data['year_qsos']]);
+		http_response_code(200);
+		echo json_encode(array(
+			'Today' => $data['todays_qsos'],
+			'total_qsos' => $data['total_qsos'],
+			'month_qsos' => $data['month_qsos'],
+			'year_qsos' => $data['year_qsos'],
+		));
 	}
 
 	function lookup()
@@ -1340,6 +1387,9 @@ class API extends CI_Controller
 		// Make sure users logged in
 		$this->load->model('user_model');
 		if (!$this->user_model->authorize($this->config->item('auth_mode'))) {
+			http_response_code(401);
+			header('Content-type: application/json');
+			echo json_encode(array('status' => 'failed', 'reason' => 'unauthorized'));
 			return;
 		}
 

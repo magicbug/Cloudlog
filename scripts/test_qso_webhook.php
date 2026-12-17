@@ -32,8 +32,12 @@ function assert_true($condition, $message) {
 	echo "OK: {$message}\n";
 }
 
-assert_true($webhook->is_allowed_webhook_url('https://example.com/hook'), 'HTTPS URL allowed');
-assert_true($webhook->is_allowed_webhook_url('http://127.0.0.1:8080/path'), 'HTTP URL allowed');
+assert_true($webhook->is_allowed_webhook_url('https://example.com/hook'), 'HTTPS public URL allowed');
+assert_true(!$webhook->is_allowed_webhook_url('http://127.0.0.1:8080/path'), 'Loopback IP rejected');
+assert_true(!$webhook->is_allowed_webhook_url('http://192.168.1.10/hook'), 'RFC1918 IP rejected');
+assert_true(!$webhook->is_allowed_webhook_url('http://169.254.169.254/latest/meta-data/'), 'Link-local / metadata IP rejected');
+assert_true(!$webhook->is_allowed_webhook_url('http://localhost/hook'), 'localhost hostname rejected');
+assert_true(!$webhook->is_allowed_webhook_url('https://user:pass@example.com/hook'), 'URL userinfo rejected');
 assert_true(!$webhook->is_allowed_webhook_url('ftp://example.com/x'), 'FTP rejected');
 assert_true(!$webhook->is_allowed_webhook_url('not-a-url'), 'Invalid URL rejected');
 

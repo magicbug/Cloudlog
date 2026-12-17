@@ -670,21 +670,35 @@ class Logbook_model extends CI_Model
     $CI->load->model('logbooks_model');
     $logbooks_locations_array = $CI->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
 
-    // Build WHERE conditions for the inner query - use JOIN instead of subquery for better performance
-    $inner_join = 'INNER JOIN station_profile sp_filter ON qsos_inner.station_id = sp_filter.station_id ';
-    $inner_where = 'WHERE sp_filter.station_gridsquare LIKE "%' . $searchphrase . '%" ';
+    if (empty($logbooks_locations_array)) {
+      return $this->db->query("SELECT * FROM " . $this->config->item('table_name') . " WHERE 1=0");
+    }
+
+    $table = $this->config->item('table_name');
+    $params = array();
+
+    $inner_where = 'WHERE sp_filter.station_gridsquare LIKE ? ';
+    $params[] = '%' . $this->db->escape_like_str($searchphrase) . '%';
+
+    $location_ids = array_map('intval', $logbooks_locations_array);
+    $inner_where .= 'AND qsos_inner.station_id IN (' . implode(',', array_fill(0, count($location_ids), '?')) . ') ';
+    foreach ($location_ids as $location_id) {
+      $params[] = $location_id;
+    }
 
     if ($band != 'All') {
-      if ($band != "SAT") {
-        $inner_where .= 'AND qsos_inner.COL_PROP_MODE != "SAT" AND ';
-        $inner_where .= 'qsos_inner.COL_BAND = "' . $band . '" ';
+      if ($band != 'SAT') {
+        $inner_where .= 'AND qsos_inner.COL_PROP_MODE != "SAT" AND qsos_inner.COL_BAND = ? ';
+        $params[] = $band;
       } else {
-        $inner_where .= 'AND qsos_inner.COL_PROP_MODE = "SAT"';
+        $inner_where .= 'AND qsos_inner.COL_PROP_MODE = "SAT" ';
       }
     }
 
     if ($mode != 'All') {
-      $inner_where .= ' AND (qsos_inner.COL_MODE = "' . $mode . '" OR qsos_inner.COL_SUBMODE="' . $mode . '")';
+      $inner_where .= 'AND (qsos_inner.COL_MODE = ? OR qsos_inner.COL_SUBMODE = ?) ';
+      $params[] = $mode;
+      $params[] = $mode;
     }
 
     $sql = 'SELECT qsos.COL_FREQ, qsos.COL_SOTA_REF, qsos.COL_OPERATOR, qsos.COL_IOTA, qsos.COL_VUCC_GRIDS, qsos.COL_STATE, qsos.COL_GRIDSQUARE, qsos.COL_PRIMARY_KEY, qsos.COL_CALL, qsos.COL_TIME_ON, qsos.COL_BAND, qsos.COL_SAT_NAME, qsos.COL_MODE, qsos.COL_SUBMODE, qsos.COL_RST_SENT, ';
@@ -692,18 +706,18 @@ class Logbook_model extends CI_Model
     $sql .= 'qsos.COL_QSLSDATE, qsos.COL_QSL_RCVD, qsos.COL_QSL_RCVD_VIA, qsos.COL_QSLRDATE, qsos.COL_EQSL_QSL_SENT, qsos.COL_EQSL_QSLSDATE, qsos.COL_EQSL_QSLRDATE, ';
     $sql .= 'qsos.COL_EQSL_QSL_RCVD, qsos.COL_LOTW_QSL_SENT, qsos.COL_LOTW_QSLSDATE, qsos.COL_LOTW_QSL_RCVD, qsos.COL_LOTW_QSLRDATE, qsos.COL_CONTEST_ID, station_profile.station_gridsquare, dxcc_entities.name as name, dxcc_entities.end as end, lotw_users.callsign, lotw_users.lastupload ';
     $sql .= 'FROM ( ';
-    $sql .= 'SELECT qsos_inner.COL_PRIMARY_KEY FROM ' . $this->config->item('table_name') . ' qsos_inner ';
-    $sql .= $inner_join;
+    $sql .= 'SELECT qsos_inner.COL_PRIMARY_KEY FROM ' . $table . ' qsos_inner ';
+    $sql .= 'INNER JOIN station_profile sp_filter ON qsos_inner.station_id = sp_filter.station_id ';
     $sql .= $inner_where;
-    $sql .= ' ORDER BY qsos_inner.COL_TIME_ON DESC LIMIT 500 ';
+    $sql .= 'ORDER BY qsos_inner.COL_TIME_ON DESC LIMIT 500 ';
     $sql .= ') AS FilteredIDs ';
-    $sql .= 'INNER JOIN ' . $this->config->item('table_name') . ' qsos ON qsos.COL_PRIMARY_KEY = FilteredIDs.COL_PRIMARY_KEY ';
+    $sql .= 'INNER JOIN ' . $table . ' qsos ON qsos.COL_PRIMARY_KEY = FilteredIDs.COL_PRIMARY_KEY ';
     $sql .= 'JOIN `station_profile` ON station_profile.station_id = qsos.station_id ';
     $sql .= 'LEFT OUTER JOIN `dxcc_entities` ON dxcc_entities.adif = qsos.COL_DXCC ';
     $sql .= 'LEFT JOIN lotw_users lotw ON lotw.callsign = qsos.COL_CALL ';
     $sql .= 'ORDER BY qsos.COL_TIME_ON DESC';
 
-    return $this->db->query($sql);
+    return $this->db->query($sql, $params);
   }
 
   public function vucc_qso_details($gridsquare, $band)

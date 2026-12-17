@@ -35,6 +35,12 @@
         </ul>
       </div>
     </div>
+    <div class="mt-2">
+      <label class="form-check-label">
+        <input type="checkbox" class="form-check-input" name="import_secrets" value="1">
+        Also restore station third-party API keys (QRZ, WebADIF, HRDLog). Off by default.
+      </label>
+    </div>
     <button type="submit" class="btn btn-primary mt-2">Import Selected</button>
     <?php if ($diary_count > 0): ?>
       <label class="form-check-label ms-2"><input type="checkbox" class="form-check-input" name="import_diary" value="1" checked> Restore diary entries with images (<?php echo (int)$diary_count; ?>)</label>

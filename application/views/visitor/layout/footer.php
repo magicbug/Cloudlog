@@ -34,7 +34,7 @@
 ?>
 
     <script type="text/javascript" src="<?php echo base_url();?>assets/js/leaflet/L.Maidenhead.js"></script>
-    <script id="leafembed" type="text/javascript" src="<?php echo base_url();?>assets/js/leaflet/leafembed.js" tileUrl="<?php echo $this->optionslib->get_option('map_tile_server');?>"></script>
+    <script id="leafembed" type="text/javascript" src="<?php echo base_url();?>assets/js/leaflet/leafembed.js" tileUrl="<?php echo html_escape($this->optionslib->get_option('map_tile_server'));?>"></script>
     <script type="text/javascript">
       $(function () {
         $('[data-bs-toggle="tooltip"]').tooltip()
@@ -85,8 +85,8 @@
   var grid_four_confirmed = <?php echo $grid_4char_confirmed; ?>;
   var grid_six_confirmed = <?php echo $grid_6char_confirmed; ?>;
 
-  var jslayer = '<?php echo $this->optionslib->get_option('option_map_tile_server');?>';
-  var jsattribution = '<?php echo $this->optionslib->get_option('option_map_tile_server_copyright');?>';
+  var jslayer = <?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>;
+  var jsattribution = <?php echo json_encode($this->optionslib->get_option('option_map_tile_server_copyright')); ?>;
   var gridsquares_gridsquares = "<?php echo lang('gridsquares_gridsquares'); ?>";
   var gridsquares_gridsquares_confirmed = "<?php echo lang('gridsquares_gridsquares_confirmed'); ?>";
   var gridsquares_gridsquares_not_confirmed = "<?php echo lang('gridsquares_gridsquares_not_confirmed'); ?>";

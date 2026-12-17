@@ -274,6 +274,7 @@ class Backup extends CI_Controller {
 		$import_stations = $this->input->post('import_stations');
 		$import_logbooks = $this->input->post('import_logbooks');
 		$include_diary = $this->input->post('import_diary') === '1';
+		$include_secrets = $this->input->post('import_secrets') === '1';
 		if (!is_array($import_stations)) $import_stations = array();
 		if (!is_array($import_logbooks)) $import_logbooks = array();
 		if (empty($import_stations) && empty($import_logbooks) && !$include_diary) { echo '<div class="alert alert-warning">Please select at least one station, logbook or diary to import.</div>'; return; }
@@ -306,6 +307,14 @@ class Backup extends CI_Controller {
 		if (!$this->db->trans_begin()) throw new RuntimeException('Could not start the restore transaction.');
 		$transaction_started = true;
 
+		$station_fields = array_flip($this->db->list_fields('station_profile'));
+		$logbook_fields = array_flip($this->db->list_fields('station_logbooks'));
+		$qso_table = $this->config->item('table_name');
+		$qso_fields = array_flip($this->db->list_fields($qso_table));
+		if (!$include_secrets && !empty($import_stations)) {
+			$imported['conflicts'][] = 'Station third-party API keys were not restored (QRZ / WebADIF / HRDLog). Enable that option to import them.';
+		}
+
 		// Stations
 		$imported['step'] = 'Importing stations';
 		foreach ($data['stations'] as $station) {
@@ -317,7 +326,9 @@ class Backup extends CI_Controller {
 			$this->db->where('user_id', $current_user_id);
 			$conflict = $this->db->get('station_profile')->row_array();
 			if ($conflict) { $imported['conflicts'][] = 'Station exists (reusing): '.$station['station_callsign'].' - '.$station['station_profile_name'].' (ID '.$conflict['station_id'].')'; $station_id_map[$old_station_id] = $conflict['station_id']; continue; }
-			unset($station['station_id']); $station['user_id'] = $current_user_id; $station['station_active'] = 0; // never active on import
+			$station = $this->filter_backup_station_row($station, $station_fields, $include_secrets);
+			$station['user_id'] = $current_user_id;
+			$station['station_active'] = 0; // never active on import
 			if ($this->db->insert('station_profile', $station) === false) throw new RuntimeException('Could not restore a station.');
 			$new_station_id = $this->db->insert_id();
 			if (!$new_station_id) throw new RuntimeException('Could not restore a station.');
@@ -333,7 +344,8 @@ class Backup extends CI_Controller {
 			if ($old_logbook_id === null) throw new RuntimeException('Invalid logbook identifier in backup.');
 			$this->db->where('logbook_name', $logbook['logbook_name']); $this->db->where('user_id', $current_user_id); $conflict = $this->db->get('station_logbooks')->row_array();
 			if ($conflict) { $imported['conflicts'][] = 'Logbook exists (reusing): '.$logbook['logbook_name']; $logbook_id_map[$old_logbook_id] = $conflict['logbook_id']; continue; }
-			$logbook_copy = $logbook; unset($logbook_copy['qsos']); unset($logbook_copy['logbook_id']); if (isset($logbook_copy['active_logbook'])) unset($logbook_copy['active_logbook']); $logbook_copy['user_id'] = $current_user_id;
+			$logbook_copy = $this->filter_backup_logbook_row($logbook, $logbook_fields);
+			$logbook_copy['user_id'] = $current_user_id;
 			$logbook_station = isset($logbook_copy['station_id']) ? $logbook_copy['station_id'] : null;
 			if ($this->backup_id($logbook_station) !== null && isset($station_id_map[$logbook_station])) $logbook_copy['station_id'] = $station_id_map[$logbook_station];
 			if ($this->db->insert('station_logbooks', $logbook_copy) === false) throw new RuntimeException('Could not restore a logbook.');
@@ -365,7 +377,6 @@ class Backup extends CI_Controller {
 
 		// QSOs from station_qsos
 		$imported['step'] = 'Importing QSOs';
-		$qso_table = $this->config->item('table_name');
 		if (isset($data['station_qsos'])) {
 			foreach ($data['station_qsos'] as $old_station_id => $qsos) {
 				if (!in_array($old_station_id, $import_stations)) continue; if (!isset($station_id_map[$old_station_id])) continue; $new_station_id = $station_id_map[$old_station_id];
@@ -373,7 +384,8 @@ class Backup extends CI_Controller {
 					foreach ($qso_chunk as $qso) {
 						$old_qso_id = $this->backup_id(isset($qso['COL_PRIMARY_KEY']) ? $qso['COL_PRIMARY_KEY'] : null);
 						if ($old_qso_id === null) throw new RuntimeException('Invalid QSO identifier in backup.');
-						unset($qso['COL_PRIMARY_KEY']); $qso['station_id'] = $new_station_id;
+						$qso = $this->filter_backup_qso_row($qso, $qso_fields);
+						$qso['station_id'] = $new_station_id;
 						$this->db->where('COL_TIME_ON', $qso['COL_TIME_ON']); $this->db->where('COL_CALL', $qso['COL_CALL']); $this->db->where('station_id', $qso['station_id']);
 						foreach (array('COL_BAND', 'COL_MODE', 'COL_SUBMODE', 'COL_SAT_NAME') as $field) {
 							if (array_key_exists($field, $qso)) $this->db->where($field, $qso[$field]);
@@ -399,7 +411,8 @@ class Backup extends CI_Controller {
 					if (!isset($station_id_map[$station_key])) { $skipped_qsos++; continue; }
 					$old_qso_id = $this->backup_id(isset($qso['COL_PRIMARY_KEY']) ? $qso['COL_PRIMARY_KEY'] : null);
 					if ($old_qso_id === null) throw new RuntimeException('Invalid QSO identifier in backup.');
-					unset($qso['COL_PRIMARY_KEY']); $qso['station_id'] = $station_id_map[$station_key];
+					$qso = $this->filter_backup_qso_row($qso, $qso_fields);
+					$qso['station_id'] = $station_id_map[$station_key];
 					$this->db->where('COL_TIME_ON', $qso['COL_TIME_ON']); $this->db->where('COL_CALL', $qso['COL_CALL']); $this->db->where('station_id', $qso['station_id']);
 					foreach (array('COL_BAND', 'COL_MODE', 'COL_SUBMODE', 'COL_SAT_NAME') as $field) {
 						if (array_key_exists($field, $qso)) $this->db->where($field, $qso[$field]);
@@ -534,6 +547,83 @@ class Backup extends CI_Controller {
 		if (!preg_match('/^[0-9]+$/D', (string)$value)) return null;
 		$id = (int)$value;
 		return $id > 0 ? $id : null;
+	}
+
+	/**
+	 * Third-party credentials stored on station_profile. Omitted unless import_secrets=1.
+	 */
+	private function backup_station_secret_columns() {
+		return array(
+			'qrzapikey',
+			'webadifapikey',
+			'webadifapiurl',
+			'hrdlog_code',
+			'hrdlog_username',
+		);
+	}
+
+	private function filter_backup_station_row($station, array $allowed_fields, $include_secrets) {
+		if (!is_array($station)) {
+			throw new RuntimeException('Invalid station in backup.');
+		}
+
+		$out = array();
+		$secrets = array_flip($this->backup_station_secret_columns());
+		foreach ($station as $key => $value) {
+			if ($key === 'station_id' || !isset($allowed_fields[$key])) {
+				continue;
+			}
+			if (!$include_secrets && isset($secrets[$key])) {
+				continue;
+			}
+			$out[$key] = $value;
+		}
+
+		// Never trust a backup-supplied WebADIF endpoint (SSRF). Match Stations model.
+		if ($include_secrets && !empty($out['webadifapikey'])) {
+			$out['webadifapiurl'] = 'https://qo100dx.club/api';
+		} else {
+			unset($out['webadifapiurl']);
+		}
+
+		return $out;
+	}
+
+	private function filter_backup_logbook_row($logbook, array $allowed_fields) {
+		if (!is_array($logbook)) {
+			throw new RuntimeException('Invalid logbook in backup.');
+		}
+
+		$deny = array('logbook_id' => true, 'qsos' => true, 'active_logbook' => true);
+		$out = array();
+		foreach ($logbook as $key => $value) {
+			if (isset($deny[$key]) || !isset($allowed_fields[$key])) {
+				continue;
+			}
+			$out[$key] = $value;
+		}
+
+		return $out;
+	}
+
+	private function filter_backup_qso_row($qso, array $allowed_fields) {
+		if (!is_array($qso)) {
+			throw new RuntimeException('Invalid QSO in backup.');
+		}
+
+		$out = array();
+		foreach ($qso as $key => $value) {
+			if ($key === 'COL_PRIMARY_KEY' || !isset($allowed_fields[$key])) {
+				continue;
+			}
+			$out[$key] = $value;
+		}
+
+		if (!isset($out['COL_CALL']) || !isset($out['COL_TIME_ON'])) {
+			throw new RuntimeException('QSO in backup is missing required fields.');
+		}
+
+		return $out;
 	}
 
 	// QSO and qsl_images tables are MyISAM on existing installs, so a transaction rollback does not remove them.

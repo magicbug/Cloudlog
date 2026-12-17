@@ -1230,7 +1230,7 @@ class User extends CI_Controller
 
 		$this->load->library('qso_webhook');
 		if (!$this->qso_webhook->is_allowed_webhook_url($url)) {
-			$this->form_validation->set_message('check_qso_webhook_url', 'The webhook URL must be a valid http or https address.');
+			$this->form_validation->set_message('check_qso_webhook_url', 'The webhook URL must be a public http or https address (private, localhost, and metadata targets are not allowed).');
 			return false;
 		}
 
