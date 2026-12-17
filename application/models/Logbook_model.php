@@ -5065,6 +5065,19 @@ class Logbook_model extends CI_Model
     }
   }
 
+  /*
+   * True when the user has at least one QSO in any of their station locations.
+   */
+  function user_has_qsos($user_id)
+  {
+    $sql = "SELECT 1
+		    FROM " . $this->config->item('table_name') . " INNER JOIN station_profile ON (" . $this->config->item('table_name') . ".station_id = station_profile.station_id)
+		    WHERE station_profile.user_id = ? LIMIT 1";
+    $query = $this->db->query($sql, array($user_id));
+
+    return $query->num_rows() > 0;
+  }
+
   function lotw_last_qsl_date($user_id)
   {
     $sql = "SELECT MAX(COALESCE(COL_LOTW_QSLRDATE, '1900-01-01 00:00:00')) MAXDATE
