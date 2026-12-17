@@ -27,10 +27,7 @@ class Search extends CI_Controller {
         parent::__construct();
 
         $this->load->helper(array('form', 'url'));
-        if($this->optionslib->get_option('global_search') != "true") {
-            $this->load->model('user_model');
-            if(!$this->user_model->authorize(2)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
-        }
+        $this->load->model('user_model');
 
         // Load language files
         $this->lang->load(array(
@@ -40,14 +37,30 @@ class Search extends CI_Controller {
         ));
     }
 
+	/**
+	 * Require a logged-in operator for any Search action that reads/writes
+	 * log data, stored queries, or exports. Public access (when enabled) is
+	 * limited to index() — the simple callsign search page only.
+	 */
     private function require_search_write_access()
     {
-        $this->load->model('user_model');
         if (!$this->user_model->authorize(2)) {
             $this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
             redirect('dashboard');
         }
     }
+
+	/**
+	 * Allow anonymous viewing of the simple search page only when
+	 * global_search is enabled. All other Search methods always require login.
+	 */
+	private function require_search_page_access()
+	{
+		if ($this->optionslib->get_option('global_search') == 'true') {
+			return;
+		}
+		$this->require_search_write_access();
+	}
 
 	/**
 	 * Allowlisted QSO table columns for advanced search filters.
@@ -67,6 +80,8 @@ class Search extends CI_Controller {
 
 	public function index()
 	{
+		$this->require_search_page_access();
+
 		$postedCallsign = trim((string) $this->security->xss_clean($this->input->post('callsign')));
 		if ($postedCallsign !== '') {
 			redirect('search?callsign=' . rawurlencode($postedCallsign));
@@ -90,6 +105,7 @@ class Search extends CI_Controller {
 
     // Filter is for advanced searching and filtering of the logbook
     public function filter() {
+		$this->require_search_write_access();
         $data['page_title'] = "Search & Filter Logbook";
 
         $this->load->library('form_validation');
@@ -117,6 +133,7 @@ class Search extends CI_Controller {
 
 	// Searches for duplicate QSOs within 30m of time difference
     public function duplicates() {
+		$this->require_search_write_access();
 		$this->load->model('stations');
 
 		$data['station_profile'] = $this->stations->all_of_user();
@@ -218,6 +235,7 @@ class Search extends CI_Controller {
 
 	// Searches for incorrect CQ Zones
 	public function incorrect_cq_zones() {
+		$this->require_search_write_access();
 		$this->load->model('stations');
 
 		$data['station_profile'] = $this->stations->all_of_user();
@@ -230,6 +248,7 @@ class Search extends CI_Controller {
 
 	// Searches for unconfirmed Lotw QSOs where QSO partner has uploaded to LoTW after the QSO date
 	public function lotw_unconfirmed() {
+		$this->require_search_write_access();
 		$this->load->model('stations');
 
 		$data['station_profile'] = $this->stations->all_of_user();
@@ -241,6 +260,7 @@ class Search extends CI_Controller {
 	}
 
     function json_result() {
+		  $this->require_search_write_access();
           if(isset($_POST['search'])) {
 			  $result = $this->fetchQueryResult($_POST['search'], false);
 			  if ($result === false) {
@@ -252,12 +272,14 @@ class Search extends CI_Controller {
     }
 
 	function get_stored_queries() {
+		$this->require_search_write_access();
 		$this->load->model('Search_filter');
 		$data['result'] = $this->Search_filter->get_stored_queries();
 		$this->load->view('search/stored_queries', $data);
 	}
 
 	function search_result() {
+		$this->require_search_write_access();
 		if(isset($_POST['search'])) {
 			$results = $this->fetchQueryResult($_POST['search'], false);
 			if ($results === false) {
@@ -270,6 +292,7 @@ class Search extends CI_Controller {
 	}
 
 	function export_to_adif() {
+		$this->require_search_write_access();
 		if(isset($_POST['search'])) {
 			$qsos = $this->fetchQueryResult($_POST['search'], false);
 			if ($qsos === false) {
