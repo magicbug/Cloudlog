@@ -1189,7 +1189,10 @@ class Logbook extends CI_Controller
 
 	function search_duplicates($station_id)
 	{
-		$station_id = $this->security->xss_clean($station_id);
+		$station_id = $this->normalize_station_id_filter($station_id);
+		if ($station_id === null) {
+			return;
+		}
 
 		$this->load->model('user_model');
 
@@ -1204,13 +1207,13 @@ class Logbook extends CI_Controller
 			return null;
 		}
 
-		$location_list = "'" . implode("','", $logbooks_locations_array) . "'";
+		$location_list = $this->sql_int_list($logbooks_locations_array);
 
 		$sql = 'select count(*) as occurence, COL_CALL, COL_MODE, COL_SUBMODE, COL_STATION_CALLSIGN, station_callsign, COL_SAT_NAME, COL_BAND,  min(col_time_on) Mintime, max(col_time_on) Maxtime from ' . $this->config->item('table_name') .
 			' join station_profile on ' . $this->config->item('table_name') . '.station_id = station_profile.station_id where ' . $this->config->item('table_name') . '.station_id in (' . $location_list . ')';
 
-		if ($station_id != 'All') {
-			$sql .= ' and station_profile.station_id = ' . $station_id;
+		if ($station_id !== 'All') {
+			$sql .= ' and station_profile.station_id = ' . (int) $station_id;
 		}
 
 		$sql .= ' group by col_call, col_mode, COL_SUBMODE, STATION_CALLSIGN, col_band, COL_SAT_NAME having count(*) > 1 and timediff(maxtime, mintime) < 3000';
@@ -1219,7 +1222,7 @@ class Logbook extends CI_Controller
 
 		$this->load->model('logbook_model');
 		$location_ids = $logbooks_locations_array;
-		if ($station_id != 'All') {
+		if ($station_id !== 'All') {
 			$location_ids = [(int) $station_id];
 		}
 
@@ -1240,7 +1243,10 @@ class Logbook extends CI_Controller
 
 	function search_lotw_unconfirmed($station_id)
 	{
-		$station_id = $this->security->xss_clean($station_id);
+		$station_id = $this->normalize_station_id_filter($station_id);
+		if ($station_id === null) {
+			return;
+		}
 
 		$this->load->model('user_model');
 
@@ -1255,15 +1261,15 @@ class Logbook extends CI_Controller
 			return null;
 		}
 
-		$location_list = "'" . implode("','", $logbooks_locations_array) . "'";
+		$location_list = $this->sql_int_list($logbooks_locations_array);
 
 		$sql = 'select COL_CALL, COL_MODE, COL_SUBMODE, station_callsign, COL_SAT_NAME, COL_BAND, COL_TIME_ON, lotw_users.lastupload from ' . $this->config->item('table_name') .
 			' join station_profile on ' . $this->config->item('table_name') . '.station_id = station_profile.station_id
 		join lotw_users on ' . $this->config->item('table_name') . '.col_call = lotw_users.callsign
 		where ' . $this->config->item('table_name') . '.station_id in (' . $location_list . ')';
 
-		if ($station_id != 'All') {
-			$sql .= ' and station_profile.station_id = ' . $station_id;
+		if ($station_id !== 'All') {
+			$sql .= ' and station_profile.station_id = ' . (int) $station_id;
 		}
 
 		$sql .= " and COL_LOTW_QSL_RCVD <> 'Y' and " . $this->config->item('table_name') . ".COL_TIME_ON < lotw_users.lastupload";
@@ -1277,7 +1283,10 @@ class Logbook extends CI_Controller
 
 	function search_incorrect_cq_zones($station_id)
 	{
-		$station_id = $this->security->xss_clean($station_id);
+		$station_id = $this->normalize_station_id_filter($station_id);
+		if ($station_id === null) {
+			return;
+		}
 
 		$this->load->model('user_model');
 
@@ -1292,15 +1301,15 @@ class Logbook extends CI_Controller
 			return null;
 		}
 
-		$location_list = "'" . implode("','", $logbooks_locations_array) . "'";
+		$location_list = $this->sql_int_list($logbooks_locations_array);
 
 		$sql = 'select *, (select group_concat(distinct cqzone order by cqzone) from dxcc_master where countrycode = thcv.col_dxcc and cqzone <> \'\' order by cqzone asc) as correctcqzone from ' . $this->config->item('table_name') .
 			' thcv join station_profile on thcv.station_id = station_profile.station_id where thcv.station_id in (' . $location_list . ')
 		and not exists (select 1 from dxcc_master where countrycode = thcv.col_dxcc and cqzone = col_cqz) and col_dxcc > 0
 		';
 
-		if ($station_id != 'All') {
-			$sql .= ' and station_profile.station_id = ' . $station_id;
+		if ($station_id !== 'All') {
+			$sql .= ' and station_profile.station_id = ' . (int) $station_id;
 		}
 
 		$query = $this->db->query($sql);
@@ -1308,6 +1317,36 @@ class Logbook extends CI_Controller
 		$data['qsos'] = $query;
 
 		$this->load->view('search/cqzones_result.php', $data);
+	}
+
+	/**
+	 * Station filter from the URL: "All", a positive int, or null if invalid.
+	 */
+	private function normalize_station_id_filter($station_id)
+	{
+		$station_id = trim((string) $station_id);
+		if ($station_id === '' || strcasecmp($station_id, 'All') === 0) {
+			return 'All';
+		}
+
+		$id = (int) $station_id;
+		return $id > 0 ? $id : null;
+	}
+
+	/**
+	 * Comma-separated positive integers for an IN (…) clause (never quoted strings).
+	 */
+	private function sql_int_list($ids)
+	{
+		$safe = array();
+		foreach ((array) $ids as $id) {
+			$i = (int) $id;
+			if ($i > 0) {
+				$safe[$i] = $i;
+			}
+		}
+
+		return empty($safe) ? '0' : implode(',', $safe);
 	}
 
 	/*

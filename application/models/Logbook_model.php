@@ -2648,7 +2648,8 @@ class Logbook_model extends CI_Model
 
     $CI = &get_instance();
     $CI->load->model('stations');
-    $station_id = $CI->stations->find_active();
+    $station_id = (int) $CI->stations->find_active();
+    $user_id = (int) $this->session->userdata('user_id');
 
     $sql = 'SELECT
 				STATION_CALLSIGN,
@@ -2673,14 +2674,18 @@ class Logbook_model extends CI_Model
 			WHERE
 				COL_QSL_SENT in (\'R\', \'Q\')';
 
-    if ($station_id2 == NULL) {
+    if ($station_id2 === null || $station_id2 === '') {
       $sql .= ' and thcv.station_id = ' . $station_id;
-    } else if ($station_id2 != 'All') {
-      $sql .= ' and thcv.station_id = ' . $station_id2;
+    } else if (strcasecmp((string) $station_id2, 'All') !== 0) {
+      $filter_station_id = (int) $station_id2;
+      if ($filter_station_id < 1) {
+        return $this->db->query($sql . ' and 1 = 0');
+      }
+      $sql .= ' and thcv.station_id = ' . $filter_station_id;
     }
 
     // always filter user. this ensures that even if the station_id is from another user no inaccesible QSOs will be returned
-    $sql .= ' and station_profile.user_id = ' . $this->session->userdata('user_id');
+    $sql .= ' and station_profile.user_id = ' . $user_id;
 
     $sql .= ' ORDER BY ADIF, COL_ROUTING';
 
