@@ -18,6 +18,19 @@ class User_Model extends CI_Model {
 	// call update_session() directly for immediate updates.
 	const SESSION_REFRESH_INTERVAL = 60;
 
+	/** Password-reset codes expire after this many seconds. */
+	const PASSWORD_RESET_TTL = 3600;
+
+	/** Failed login attempts allowed per IP / username before a cool-down. */
+	const LOGIN_RATE_LIMIT = 5;
+	const LOGIN_RATE_WINDOW = 900;
+
+	/** Forgot-password requests allowed per IP and per email. */
+	const FORGOT_IP_RATE_LIMIT = 5;
+	const FORGOT_IP_RATE_WINDOW = 900;
+	const FORGOT_EMAIL_RATE_LIMIT = 3;
+	const FORGOT_EMAIL_RATE_WINDOW = 3600;
+
 	private $validated_user_id = null;
 	private $validated_user_row = null;
 
@@ -756,23 +769,166 @@ class User_Model extends CI_Model {
 		$this->db->update('users', $data);
 	}
 
+	/**
+	 * Whether a password-reset code is present and still within PASSWORD_RESET_TTL.
+	 * Expired codes are cleared so they cannot be reused.
+	 */
+	function is_password_reset_code_valid($reset_code) {
+		$reset_code = trim((string) $reset_code);
+		if ($reset_code === '') {
+			return false;
+		}
+
+		$this->db->select('user_id, reset_password_code, reset_password_date');
+		$this->db->where('reset_password_code', $reset_code);
+		$query = $this->db->get($this->config->item('auth_table'));
+		if ($query->num_rows() !== 1) {
+			return false;
+		}
+
+		$row = $query->row();
+		if ($this->password_reset_code_is_expired($row->reset_password_date)) {
+			$this->clear_password_reset_code($row->user_id);
+			return false;
+		}
+
+		return true;
+	}
+
 	/*
 	 * FUNCTION: reset_password
 	 *
-	 * Sets new password for users account where the reset code matches then clears the password reset code and password reset date.
-	 *
-	 * @param string $password
-	 * @return string $reset_code
+	 * Sets a new password when the reset code matches and is still within TTL,
+	 * then clears the code (single-use). Returns true on success.
 	 */
 	function reset_password($password, $reset_code) {
+		$reset_code = trim((string) $reset_code);
+		if ($reset_code === '') {
+			return false;
+		}
+
+		$this->db->select('user_id, reset_password_code, reset_password_date');
+		$this->db->where('reset_password_code', $reset_code);
+		$query = $this->db->get($this->config->item('auth_table'));
+		if ($query->num_rows() !== 1) {
+			return false;
+		}
+
+		$row = $query->row();
+		if ($this->password_reset_code_is_expired($row->reset_password_date)) {
+			$this->clear_password_reset_code($row->user_id);
+			return false;
+		}
+
+		$hashed = $this->_hash($password);
+		if ($hashed === EPASSWORDINVALID) {
+			return false;
+		}
+
 		$data = array(
-			'user_password' => $this->_hash($password),
+			'user_password' => $hashed,
 			'reset_password_code' => NULL,
 			'reset_password_date' => NULL
 		);
 
+		$this->db->where('user_id', (int) $row->user_id);
 		$this->db->where('reset_password_code', $reset_code);
-		$this->db->update('users', $data);
+		$this->db->update($this->config->item('auth_table'), $data);
+
+		return $this->db->affected_rows() > 0;
+	}
+
+	private function password_reset_code_is_expired($reset_password_date) {
+		if ($reset_password_date === null || $reset_password_date === '') {
+			return true;
+		}
+
+		$issued = strtotime((string) $reset_password_date);
+		if ($issued === false) {
+			return true;
+		}
+
+		return (time() - $issued) > self::PASSWORD_RESET_TTL;
+	}
+
+	private function clear_password_reset_code($user_id) {
+		$this->db->where('user_id', (int) $user_id);
+		$this->db->update($this->config->item('auth_table'), array(
+			'reset_password_code' => NULL,
+			'reset_password_date' => NULL,
+		));
+	}
+
+	private function get_auth_cache() {
+		$CI =& get_instance();
+		if (!isset($CI->cache)) {
+			$CI->load->driver('cache', array('adapter' => 'file'));
+		}
+		return $CI->cache;
+	}
+
+	private function auth_throttle_key($action, $identifier) {
+		return 'auth_throttle_' . $action . '_' . md5(strtolower(trim((string) $identifier)));
+	}
+
+	/**
+	 * True when the bucket has already hit max attempts inside the window.
+	 */
+	public function is_auth_throttled($action, $identifier, $max_attempts, $window_seconds) {
+		$identifier = trim((string) $identifier);
+		if ($identifier === '') {
+			return false;
+		}
+
+		$key = $this->auth_throttle_key($action, $identifier);
+		$entry = $this->get_auth_cache()->get($key);
+		if (!is_array($entry) || !isset($entry['count'], $entry['start'])) {
+			return false;
+		}
+
+		if ((time() - (int) $entry['start']) >= (int) $window_seconds) {
+			$this->get_auth_cache()->delete($key);
+			return false;
+		}
+
+		return (int) $entry['count'] >= (int) $max_attempts;
+	}
+
+	/**
+	 * Record one attempt against a throttle bucket.
+	 */
+	public function record_auth_throttle($action, $identifier, $window_seconds) {
+		$identifier = trim((string) $identifier);
+		if ($identifier === '') {
+			return;
+		}
+
+		$key = $this->auth_throttle_key($action, $identifier);
+		$cache = $this->get_auth_cache();
+		$entry = $cache->get($key);
+		$now = time();
+
+		if (!is_array($entry) || !isset($entry['count'], $entry['start']) || ($now - (int) $entry['start']) >= (int) $window_seconds) {
+			$entry = array('count' => 1, 'start' => $now);
+		} else {
+			$entry['count'] = (int) $entry['count'] + 1;
+		}
+
+		$cache->save($key, $entry, (int) $window_seconds);
+	}
+
+	public function clear_auth_throttle($action, $identifier) {
+		$identifier = trim((string) $identifier);
+		if ($identifier === '') {
+			return;
+		}
+
+		$this->get_auth_cache()->delete($this->auth_throttle_key($action, $identifier));
+	}
+
+	public function client_ip_for_throttle() {
+		$ip = $this->input->ip_address();
+		return is_string($ip) && $ip !== '' ? $ip : 'unknown';
 	}
 
 	// Derive a per-install secret for fast HMAC session integrity tokens.
