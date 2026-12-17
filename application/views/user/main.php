@@ -137,7 +137,8 @@
 							<td class="text-center align-middle">
 								<?php if ($_SESSION['user_id'] != $row->user_id) { ?>
 									<button class="btn btn-danger btn-sm" 
-											hx-delete="<?php echo site_url('user/delete_new/' . $row->user_id); ?>"
+											hx-post="<?php echo site_url('user/delete_new/' . $row->user_id); ?>"
+											hx-confirm="Delete this user?"
 											title="Delete User">
 										<i class="fas fa-user-minus"></i>
 									</button>

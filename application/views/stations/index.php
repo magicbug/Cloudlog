@@ -63,7 +63,9 @@
 					<td><?php echo $row->station_gridsquare;?></td>
 					<td style="text-align: center" data-order="<?php echo $row->station_id;?>">
 						<?php if($row->station_active != 1) { ?>
-							<a href="<?php echo site_url('station/set_active/').$current_active."/".$row->station_id; ?>" class="btn btn-outline-secondary btn-sm" onclick="return confirm('Are you sure you want to make station <?php echo $row->station_profile_name; ?> the active station?');">Set Active</a>
+							<form method="post" action="<?php echo site_url('station/set_active/').$current_active."/".$row->station_id; ?>" class="d-inline" onsubmit="return confirm('Are you sure you want to make station <?php echo htmlspecialchars($row->station_profile_name, ENT_QUOTES, 'UTF-8'); ?> the active station?');">
+								<button type="submit" class="btn btn-outline-secondary btn-sm">Set Active</button>
+							</form>
 						<?php } else { ?>
 							<span class="badge text-bg-success">Active Station</span>
 						<?php } ?>
@@ -89,11 +91,15 @@
 						<a href="<?php echo site_url('station/copy')."/".$row->station_id; ?>" title="Copy" class="btn btn-outline-primary btn-sm"><i class="fas fa-copy"></i></a>
 					</td>
                     <td>
-                        <a href="<?php echo site_url('station/deletelog')."/".$row->station_id; ?>" class="btn btn-danger btn-sm" title="Empty Log" onclick="return confirm('Are you sure you want to delete all QSOs within this station profile?');"><i class="fas fa-trash-alt"></i></a></td>
-                    </td>
+                        <form method="post" action="<?php echo site_url('station/deletelog')."/".$row->station_id; ?>" class="d-inline" onsubmit="return confirm('Are you sure you want to delete all QSOs within this station profile?');">
+							<button type="submit" class="btn btn-danger btn-sm" title="Empty Log"><i class="fas fa-trash-alt"></i></button>
+						</form>
+					</td>
 					<td>
 						<?php if($row->station_active != 1) { ?>
-							<a href="<?php echo site_url('station/delete')."/".$row->station_id; ?>" class="btn btn-danger btn-sm" title="Delete" onclick="return confirm('Are you sure you want delete station profile <?php echo $row->station_profile_name; ?> this will delete all QSOs within this station profile?');"><i class="fas fa-trash-alt"></i></a>
+							<form method="post" action="<?php echo site_url('station/delete')."/".$row->station_id; ?>" class="d-inline" onsubmit="return confirm('Are you sure you want delete station profile <?php echo htmlspecialchars($row->station_profile_name, ENT_QUOTES, 'UTF-8'); ?> this will delete all QSOs within this station profile?');">
+								<button type="submit" class="btn btn-danger btn-sm" title="Delete"><i class="fas fa-trash-alt"></i></button>
+							</form>
 						<?php } ?>
 					</td>
 				</tr>

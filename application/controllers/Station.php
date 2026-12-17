@@ -157,10 +157,7 @@ class Station extends CI_Controller {
 
 	// Claim ownership of an orphan station location (user_id NULL/empty only).
 	function claim_user($id) {
-		if (strtoupper((string) $this->input->method(TRUE)) !== 'POST') {
-			show_error('Method Not Allowed', 405);
-			return;
-		}
+		require_post();
 
 		$this->load->model('stations');
 		if ($this->stations->claim_user($id)) {
@@ -174,10 +171,7 @@ class Station extends CI_Controller {
 
 	// Attach orphan QSOs matching this profile onto a station the user owns.
 	function reassign_profile($id) {
-		if (strtoupper((string) $this->input->method(TRUE)) !== 'POST') {
-			show_error('Method Not Allowed', 405);
-			return;
-		}
+		require_post();
 
 		$this->load->model('stations');
 		if (!$this->stations->reassign($id)) {
@@ -188,6 +182,8 @@ class Station extends CI_Controller {
 	}
 
 	function set_active($current, $new) {
+		require_post();
+
 		$this->load->model('stations');
 		$this->stations->set_active($current, $new);
 
@@ -202,6 +198,8 @@ class Station extends CI_Controller {
 	}
 
 	public function delete($id) {
+		require_post();
+
 		$this->load->model('stations');
 		if ($this->stations->check_station_is_accessible($id)) {
 			$this->stations->delete($id);
@@ -214,13 +212,15 @@ class Station extends CI_Controller {
 		redirect('station');
 	}
 
-    	public function deletelog($id) {
-        $this->load->model('stations');
-	if ($this->stations->check_station_is_accessible($id)) {
-        	$this->stations->deletelog($id);
+	public function deletelog($id) {
+		require_post();
+
+		$this->load->model('stations');
+		if ($this->stations->check_station_is_accessible($id)) {
+			$this->stations->deletelog($id);
+		}
+		redirect('station');
 	}
-        redirect('station');
-    }
 
     /*
 	 * Function is used for autocompletion of Counties in the station profile form

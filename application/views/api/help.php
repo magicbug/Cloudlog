@@ -10,12 +10,14 @@
 				'url' => site_url('api/generate/rw'),
 				'icon' => 'fas fa-plus',
 				'class' => 'btn-primary',
+				'method' => 'POST',
 			),
 			array(
 				'label' => 'Create Read-Only Key',
 				'url' => site_url('api/generate/r'),
 				'icon' => 'fas fa-plus',
 				'class' => 'btn-outline-secondary',
+				'method' => 'POST',
 			),
 		),
 	)); ?>
@@ -92,9 +94,11 @@
 									<a href="<?php echo site_url('api/auth/'.$row->key); ?>" target="_blank" class="btn btn-outline-info btn-sm">
 										<i class="fas fa-vial"></i>
 									</a>
-									<a href="<?php echo site_url('api/delete/'.$row->key); ?>" class="btn btn-outline-danger btn-sm" onclick="return confirm('Are you sure you want delete API Key <?php echo $row->key; ?>?');">
-										<i class="fas fa-trash-alt"></i>
-									</a>
+									<form method="post" action="<?php echo site_url('api/delete/'.$row->key); ?>" class="d-inline" onsubmit="return confirm('Are you sure you want delete API Key <?php echo htmlspecialchars($row->key, ENT_QUOTES, 'UTF-8'); ?>?');">
+										<button type="submit" class="btn btn-outline-danger btn-sm">
+											<i class="fas fa-trash-alt"></i>
+										</button>
+									</form>
 								</td>
 							</tr>
 						<?php } ?>

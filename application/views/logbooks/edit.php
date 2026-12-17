@@ -202,7 +202,9 @@
 							// Only show unlink button if user is owner of logbook OR owner of this station location
 							if (isset($is_owner) && ($is_owner || $row->is_shared == 0)) { 
 							?>
-								<a href="<?php echo site_url('logbooks/delete_relationship/'); ?><?php echo $station_logbook_details->logbook_id; ?>/<?php echo $row->station_id;?>" class="btn btn-danger"><i class="fas fa-unlink"></i></a>
+								<form method="post" action="<?php echo site_url('logbooks/delete_relationship/'.$station_logbook_details->logbook_id.'/'.$row->station_id); ?>" class="d-inline" onsubmit="return confirm('Unlink this station location from the logbook?');">
+									<button type="submit" class="btn btn-danger"><i class="fas fa-unlink"></i></button>
+								</form>
 							<?php } else { ?>
 								<span class="text-muted"><i class="fas fa-lock"></i></span>
 							<?php } ?>

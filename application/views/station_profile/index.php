@@ -149,12 +149,13 @@
                                 </td>
                                 <td class="align-middle text-center" data-order="<?php echo $row->station_id;?>">
                                     <?php if($row->station_active != 1) { ?>
-                                        <a href="<?php echo site_url('station/set_active/').$current_active."/".$row->station_id; ?>" 
-                                           class="btn btn-outline-success btn-sm" 
-                                           onclick="return confirm('<?php echo lang('station_location_confirm_active'); ?> <?php echo $row->station_profile_name; ?>');",
-                                           title="<?php echo lang('station_location_set_active'); ?>">
-                                            <i class="fas fa-power-off me-1"></i><?php echo lang('station_location_set_active'); ?>
-                                        </a>
+                                        <form method="post" action="<?php echo site_url('station/set_active/').$current_active."/".$row->station_id; ?>" class="d-inline" onsubmit="return confirm('<?php echo lang('station_location_confirm_active'); ?> <?php echo htmlspecialchars($row->station_profile_name, ENT_QUOTES, 'UTF-8'); ?>');">
+                                            <button type="submit"
+                                               class="btn btn-outline-success btn-sm"
+                                               title="<?php echo lang('station_location_set_active'); ?>">
+                                                <i class="fas fa-power-off me-1"></i><?php echo lang('station_location_set_active'); ?>
+                                            </button>
+                                        </form>
                                     <?php } else { ?>
                                         <span class="badge bg-success">
                                             <i class="fas fa-check me-1"></i><?php echo lang('station_location_active'); ?>
@@ -182,19 +183,21 @@
                                            class="btn btn-secondary btn-sm">
                                             <i class="fas fa-copy"></i>
                                         </a>
-                                        <a href="<?php echo site_url('station/deletelog')."/".$row->station_id; ?>" 
-                                           class="btn btn-warning btn-sm" 
-                                           title="<?php echo lang('station_location_emptylog'); ?>" 
-                                           onclick="return confirm('<?php echo lang('station_location_confirm_del_qso'); ?>');">
-                                            <i class="fas fa-broom"></i>
-                                        </a>
+                                        <form method="post" action="<?php echo site_url('station/deletelog')."/".$row->station_id; ?>" class="d-inline" onsubmit="return confirm('<?php echo lang('station_location_confirm_del_qso'); ?>');">
+                                            <button type="submit"
+                                               class="btn btn-warning btn-sm"
+                                               title="<?php echo lang('station_location_emptylog'); ?>">
+                                                <i class="fas fa-broom"></i>
+                                            </button>
+                                        </form>
                                         <?php if($row->station_active != 1) { ?>
-                                            <a href="<?php echo site_url('station/delete')."/".$row->station_id; ?>" 
-                                               class="btn btn-danger btn-sm" 
-                                               title="<?php echo lang('admin_delete'); ?>" 
-                                               onclick="return confirm('<?php echo lang('station_location_confirm_del_stationlocation'); ?> <?php echo $row->station_profile_name; ?> <?php echo lang('station_location_confirm_del_stationlocation_qso'); ?>');">
-                                                <i class="fas fa-trash"></i>
-                                            </a>
+                                            <form method="post" action="<?php echo site_url('station/delete')."/".$row->station_id; ?>" class="d-inline" onsubmit="return confirm('<?php echo lang('station_location_confirm_del_stationlocation'); ?> <?php echo htmlspecialchars($row->station_profile_name, ENT_QUOTES, 'UTF-8'); ?> <?php echo lang('station_location_confirm_del_stationlocation_qso'); ?>');">
+                                                <button type="submit"
+                                                   class="btn btn-danger btn-sm"
+                                                   title="<?php echo lang('admin_delete'); ?>">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </form>
                                         <?php } ?>
                                     </div>
                                 </td>

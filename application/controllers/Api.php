@@ -109,6 +109,8 @@ class API extends CI_Controller
 
 	function generate($rights)
 	{
+		require_post();
+
 		$this->load->model('user_model');
 
 		// Check if users logged in
@@ -128,6 +130,8 @@ class API extends CI_Controller
 
 	function delete($key)
 	{
+		require_post();
+
 		$this->load->model('user_model');
 
 		// Check if users logged in

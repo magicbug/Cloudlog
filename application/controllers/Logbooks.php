@@ -191,6 +191,8 @@ class Logbooks extends CI_Controller {
 	}
 
     public function delete($id) {
+		require_post();
+
 		$this->load->model('logbooks_model');
 		$this->logbooks_model->delete($id);
 		
@@ -198,6 +200,8 @@ class Logbooks extends CI_Controller {
 	}
 
 	public function delete_relationship($logbook_id, $station_id) {
+		require_post();
+
 		$this->load->model('logbooks_model');
 		$this->load->model('stations');
 		

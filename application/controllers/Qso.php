@@ -795,6 +795,8 @@ class QSO extends CI_Controller {
 
 	/* Delete QSO */
 	public function delete($id) {
+		require_post();
+
 		$this->load->model('logbook_model');
 
 		if ($this->logbook_model->check_qso_is_writable($id)) {
@@ -818,6 +820,8 @@ class QSO extends CI_Controller {
 
     /* Delete QSO */
     public function delete_ajax() {
+		require_post();
+
         $id = str_replace('"', "", $this->input->post("id"));
 
         $this->load->model('logbook_model');
