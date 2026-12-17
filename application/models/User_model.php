@@ -285,27 +285,22 @@ class User_Model extends CI_Model {
 
 			// Add user and insert bandsettings for user
 			$this->db->insert($this->config->item('auth_table'), $data);
-			$insert_id = $this->db->insert_id();
-			$this->db->query("insert into bandxuser (bandid, userid, active, cq, dok, dxcc, iota, pota, sig, sota, uscounties, was, wwff, vucc) select bands.id, " . $insert_id . ", 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 from bands;");
-			$this->db->query("insert into awardxuser (userid, cq, dok, dxcc, ffma, iota, gridmaster_dl, gridmaster_lx, gridmaster_ja, gridmaster_us, gridmaster_uk, gmdxsummer, pota, sig, sota, uscounties, vucc, wab, waja, was, wwff) values (" . $insert_id . ", 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);");
-			$this->db->query("insert into paper_types (user_id,paper_name,metric,width,orientation,height) SELECT ".$insert_id.", paper_name, metric, width, orientation,height FROM paper_types where user_id = -1;");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'hamsat','hamsat_key','api','".xss_clean($user_hamsat_key)."');");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'hamsat','hamsat_key','workable','".xss_clean($user_hamsat_workable_only)."');");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'oscarwatch','api_token','value','');");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'oscarwatch','status_upload','enabled','0');");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'oscarwatch','force_amsat','enabled','0');");
+			$insert_id = (int) $this->db->insert_id();
+			$this->db->query("insert into bandxuser (bandid, userid, active, cq, dok, dxcc, iota, pota, sig, sota, uscounties, was, wwff, vucc) select bands.id, ?, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 from bands;", array($insert_id));
+			$this->db->query("insert into awardxuser (userid, cq, dok, dxcc, ffma, iota, gridmaster_dl, gridmaster_lx, gridmaster_ja, gridmaster_us, gridmaster_uk, gmdxsummer, pota, sig, sota, uscounties, vucc, wab, waja, was, wwff) values (?, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);", array($insert_id));
+			$this->db->query("insert into paper_types (user_id,paper_name,metric,width,orientation,height) SELECT ?, paper_name, metric, width, orientation,height FROM paper_types where user_id = -1;", array($insert_id));
 
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'callbook','callbook_type','value','".xss_clean($callbook_type)."');");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'callbook','callbook_username','value','".xss_clean($callbook_username)."');");
+			$this->upsert_user_option($insert_id, 'hamsat', 'hamsat_key', 'api', (string) $user_hamsat_key);
+			$this->upsert_user_option($insert_id, 'hamsat', 'hamsat_key', 'workable', (string) $user_hamsat_workable_only);
+			$this->upsert_user_option($insert_id, 'oscarwatch', 'api_token', 'value', '');
+			$this->upsert_user_option($insert_id, 'oscarwatch', 'status_upload', 'enabled', '0');
+			$this->upsert_user_option($insert_id, 'oscarwatch', 'force_amsat', 'enabled', '0');
+			$this->upsert_user_option($insert_id, 'callbook', 'callbook_type', 'value', (string) $callbook_type);
+			$this->upsert_user_option($insert_id, 'callbook', 'callbook_username', 'value', (string) $callbook_username);
 
-			// Load the encryption library
 			$this->load->library('encryption');
-
-			// Encrypt the password
 			$encrypted_password = $this->encryption->encrypt($callbook_password);
-
-			// Insert the encrypted password into the database
-			$this->db->query("INSERT INTO user_options (user_id, option_type, option_name, option_key, option_value) VALUES (" . $insert_id . ", 'callbook', 'callbook_password', 'value', '" . xss_clean($encrypted_password) . "');");
+			$this->upsert_user_option($insert_id, 'callbook', 'callbook_password', 'value', (string) $encrypted_password);
 
 			return OK;
 		} else {
@@ -359,11 +354,12 @@ class User_Model extends CI_Model {
 					'remote_operation' => isset($fields['user_remote_operation']) ? xss_clean($fields['user_remote_operation']) : 0,
 				);
 
-				$this->db->query("replace into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $fields['id'] . ", 'hamsat','hamsat_key','api','".xss_clean($fields['user_hamsat_key'])."');");
-				$this->db->query("replace into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $fields['id'] . ", 'hamsat','hamsat_key','workable','".xss_clean($fields['user_hamsat_workable_only'])."');");
-				$this->db->query("replace into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $fields['id'] . ", 'oscarwatch','api_token','value','".xss_clean($fields['user_oscarwatch_token'] ?? '')."');");
-				$this->db->query("replace into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $fields['id'] . ", 'oscarwatch','status_upload','enabled','".(int)($fields['user_oscarwatch_status_upload'] ?? 0)."');");
-				$this->db->query("replace into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $fields['id'] . ", 'oscarwatch','force_amsat','enabled','".(int)($fields['user_force_amsat_status_upload'] ?? 0)."');");
+				$user_id = (int) $fields['id'];
+				$this->upsert_user_option($user_id, 'hamsat', 'hamsat_key', 'api', (string) ($fields['user_hamsat_key'] ?? ''));
+				$this->upsert_user_option($user_id, 'hamsat', 'hamsat_key', 'workable', (string) ($fields['user_hamsat_workable_only'] ?? ''));
+				$this->upsert_user_option($user_id, 'oscarwatch', 'api_token', 'value', (string) ($fields['user_oscarwatch_token'] ?? ''));
+				$this->upsert_user_option($user_id, 'oscarwatch', 'status_upload', 'enabled', (string) (int) ($fields['user_oscarwatch_status_upload'] ?? 0));
+				$this->upsert_user_option($user_id, 'oscarwatch', 'force_amsat', 'enabled', (string) (int) ($fields['user_force_amsat_status_upload'] ?? 0));
 
 				// Check to see if the user is allowed to change user levels
 				if($this->session->userdata('user_type') == 99) {
@@ -434,13 +430,33 @@ class User_Model extends CI_Model {
 		}
 	}
 
+	/**
+	 * Insert or update a user_options row without interpolating values into SQL.
+	 */
+	private function upsert_user_option($user_id, $option_type, $option_name, $option_key, $option_value)
+	{
+		$sql = 'INSERT INTO user_options (user_id, option_type, option_name, option_key, option_value)
+			VALUES (?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE option_value = VALUES(option_value)';
+		$this->db->query($sql, array(
+			(int) $user_id,
+			(string) $option_type,
+			(string) $option_name,
+			(string) $option_key,
+			(string) $option_value,
+		));
+	}
+
 	// FUNCTION: bool delete()
 	// Deletes a user
 	function delete($user_id) {
 
 		if($this->exists_by_id($user_id)) {
-			$this->db->query("DELETE FROM ".$this->config->item('auth_table')." WHERE user_id = '".$user_id."'");
-			$this->db->query("delete from user_options where user_id=?",$user_id);
+			$user_id = (int) $user_id;
+			$this->db->where('user_id', $user_id);
+			$this->db->delete($this->config->item('auth_table'));
+			$this->db->where('user_id', $user_id);
+			$this->db->delete('user_options');
 			$CI =& get_instance();
 			$CI->load->model('clublog_model');
 			$CI->clublog_model->invalidate_station_warning_cache($user_id);

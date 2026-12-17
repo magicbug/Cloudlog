@@ -153,7 +153,7 @@ class Note extends CI_Model {
  		$data = array(
 			'cat' => xss_clean($chosen_category),
 			'title' => xss_clean($this->input->post('title')),
-			'note' => xss_clean($this->input->post('content')),
+			'note' => sanitize_rich_html($this->input->post('content')),
 			'user_id' => $this->session->userdata('user_id'),
 			'is_public' => $is_public,
 			'include_qso_summary' => $include_qso_summary,
@@ -198,7 +198,7 @@ class Note extends CI_Model {
 		$data = array(
 			'cat' => xss_clean($chosen_category),
 			'title' => xss_clean($this->input->post('title')),
-			'note' => xss_clean($this->input->post('content')),
+			'note' => sanitize_rich_html($this->input->post('content')),
 			'is_public' => $is_public,
 			'include_qso_summary' => $include_qso_summary,
 			'logbook_id' => $logbook_id ? xss_clean($logbook_id) : NULL,
@@ -1129,7 +1129,8 @@ class Note extends CI_Model {
  * @return array ['content' => processed HTML, 'used_image_ids' => array of IDs used inline]
  */
 public function process_image_shortcodes($content, $images = array()) {
-	if (empty($images) || empty($content)) {
+	$content = sanitize_rich_html($content);
+	if (empty($images) || $content === '') {
 		return array('content' => $content, 'used_image_ids' => array());
 	}
 	
@@ -1239,8 +1240,9 @@ public function process_image_shortcodes($content, $images = array()) {
 		}
 		
 		// Build the HTML
-		$html = '<div class="' . $wrapperClass . '"' . (!empty($styles) ? ' style="' . implode('; ', $styles) . '"' : '') . '>';
-		$html .= '<img src="' . base_url() . ltrim($image->filename, '/') . '" alt="' . htmlspecialchars($image->caption ?? 'Diary image', ENT_QUOTES) . '" class="' . $imgClass . '">';
+		$img_src = html_escape(base_url() . ltrim((string) $image->filename, '/'));
+		$html = '<div class="' . html_escape($wrapperClass) . '"' . (!empty($styles) ? ' style="' . html_escape(implode('; ', $styles)) . '"' : '') . '>';
+		$html .= '<img src="' . $img_src . '" alt="' . htmlspecialchars($image->caption ?? 'Diary image', ENT_QUOTES) . '" class="' . html_escape($imgClass) . '">';
 		if (!empty($image->caption)) {
 			$html .= '<div class="small text-muted mt-1">' . htmlspecialchars($image->caption, ENT_QUOTES) . '</div>';
 		}

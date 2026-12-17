@@ -13,9 +13,14 @@ class Sstv_model extends CI_Model
             return;
         }
 
+        $safe_filename = safe_media_basename($filename);
+        if ($safe_filename === null) {
+            return;
+        }
+
         $data = array(
             'qsoid' => $clean_id,
-            'filename' => $filename
+            'filename' => $safe_filename
         );
 
         $this->db->insert('sstv_images', $data);

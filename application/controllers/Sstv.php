@@ -82,7 +82,10 @@ class Sstv extends CI_Controller {
             $data = $this->upload->data();
 
             // Now we need to insert info into database about file
-            $filename = $data['file_name'];
+            $filename = safe_media_basename($data['file_name']);
+            if ($filename === null) {
+                return array('error' => 'Invalid uploaded filename.');
+            }
             $insertid = $this->Sstv_model->saveSstvImages($qsoid, $filename);
 
             $result['status']  = 'Success';
@@ -108,9 +111,7 @@ class Sstv extends CI_Controller {
 
         $path = './assets/sstvimages/';
         $filename = $query->row()->filename;
-        if (is_file($path . $filename)) {
-            unlink($path . $filename);
-        }
+        safe_unlink_in_dir($path, $filename);
 
         $this->Sstv_model->deleteSstv($id);
     }

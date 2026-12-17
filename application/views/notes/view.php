@@ -70,7 +70,7 @@
 						<div class="row g-3">
 							<?php foreach ($remainingImages as $image) { ?>
 								<div class="col-12 col-sm-6 col-md-4">
-									<img src="<?php echo base_url() . ltrim($image->filename, '/'); ?>" class="img-fluid rounded border" alt="Diary image">
+									<img src="<?php echo html_escape(base_url() . ltrim($image->filename, '/')); ?>" class="img-fluid rounded border" alt="Diary image">
 									<?php if (!empty($image->caption)) { ?>
 										<div class="small text-body-secondary mt-1"><?php echo htmlspecialchars($image->caption, ENT_QUOTES); ?></div>
 									<?php } ?>

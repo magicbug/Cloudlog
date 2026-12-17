@@ -249,7 +249,8 @@ class Update extends CI_Controller {
 		$status_file = $this->make_update_path("status.html");
 		if (file_exists($status_file)) {
 			$content = file_get_contents($status_file);
-			echo $content;
+			// Status is plain text written by update_status(); escape on output.
+			echo nl2br(html_escape($content), false);
 		} else {
 			echo "No status available";
 		}
@@ -262,12 +263,13 @@ class Update extends CI_Controller {
             if ($done == ""){
                 $done = "Updating...";
             }
-            $html = $done."<br/>";
-            $html .= "Dxcc Entities: ".$this->db->count_all('dxcc_entities')."<br/>";
-            $html .= "Dxcc Exceptions: ".$this->db->count_all('dxcc_exceptions')."<br/>";
-            $html .= "Dxcc Prefixes: ".$this->db->count_all('dxcc_prefixes')."<br/>";
+            // Store plain text; get_status() escapes for HTML display.
+            $html = $done."\n";
+            $html .= "Dxcc Entities: ".(int) $this->db->count_all('dxcc_entities')."\n";
+            $html .= "Dxcc Exceptions: ".(int) $this->db->count_all('dxcc_exceptions')."\n";
+            $html .= "Dxcc Prefixes: ".(int) $this->db->count_all('dxcc_prefixes')."\n";
         }else{
-            $html = $done."....<br/>";
+            $html = $done."....\n";
         }
 
         $status_file = $this->make_update_path("status.html");
