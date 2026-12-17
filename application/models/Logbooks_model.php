@@ -115,7 +115,11 @@ class Logbooks_model extends CI_Model {
 		// Delete logbook
 		$this->db->where('user_id', $this->session->userdata('user_id'));
 		$this->db->where('logbook_id', $id);
-		$this->db->delete('station_logbooks'); 
+		$this->db->delete('station_logbooks');
+
+		if ($this->db->affected_rows() > 0) {
+			$this->reassign_users_away_from_logbook($clean_id);
+		}
 	}
 
 	function edit() {
@@ -692,7 +696,10 @@ class Logbooks_model extends CI_Model {
 		$this->db->where('logbook_id', $clean_logbook_id);
 		$this->db->where('user_id', $clean_user_id);
 		$this->db->delete('station_logbooks_permissions');
-		
+
+		// The removed user may still have this logbook stored as active.
+		$this->ensure_active_logbook_accessible((int) $clean_user_id);
+
 		return true;
 	}
 
@@ -740,13 +747,120 @@ class Logbooks_model extends CI_Model {
 		$this->db->where('user_id', $userid);
 		$query = $this->db->get('users');
 		if ($query->num_rows() > 0){
-			foreach ($query->result() as $row)
-			{
-				return $row->active_station_logbook;
-			}
+			return $this->ensure_active_logbook_accessible((int) $userid, $query->row()->active_station_logbook);
 		} else {
 			return 0;
 		}
+	}
+
+	/**
+	 * Keep users.active_station_logbook on a logbook this user can still open.
+	 * A removed collaborator, or a deleted logbook, must not stay selected.
+	 * Returns the logbook id to use, or null when the user has none.
+	 */
+	public function ensure_active_logbook_accessible($user_id, $active_logbook_id = null) {
+		$user_id = (int) $user_id;
+		if ($user_id <= 0) {
+			return null;
+		}
+
+		if ($active_logbook_id === null) {
+			$this->db->select('active_station_logbook');
+			$this->db->where('user_id', $user_id);
+			$row = $this->db->get('users')->row();
+			if (!$row) {
+				return null;
+			}
+			$active_logbook_id = $row->active_station_logbook;
+		}
+
+		$active_id = ($active_logbook_id === null || $active_logbook_id === '' || $active_logbook_id === false) ? 0 : (int) $active_logbook_id;
+
+		if ($active_id > 0 && $this->user_can_open_logbook($user_id, $active_id)) {
+			return $active_logbook_id;
+		}
+
+		$fallback_id = $this->first_accessible_logbook_id($user_id, $active_id);
+		$stored_id = $active_id > 0 ? $active_id : null;
+
+		if ($fallback_id !== $stored_id) {
+			$this->db->where('user_id', $user_id);
+			$this->db->update('users', array(
+				'active_station_logbook' => $fallback_id,
+			));
+		}
+
+		return $fallback_id === null ? null : (string) $fallback_id;
+	}
+
+	/**
+	 * Point every user whose active logbook is $logbook_id at one they can still open.
+	 */
+	public function reassign_users_away_from_logbook($logbook_id) {
+		$logbook_id = (int) $logbook_id;
+		if ($logbook_id <= 0) {
+			return;
+		}
+
+		$this->db->select('user_id');
+		$this->db->where('active_station_logbook', $logbook_id);
+		$query = $this->db->get('users');
+
+		foreach ($query->result() as $row) {
+			$this->ensure_active_logbook_accessible((int) $row->user_id, $logbook_id);
+		}
+	}
+
+	private function user_can_open_logbook($user_id, $logbook_id) {
+		$permission = $this->get_user_permission($logbook_id, $user_id);
+		if ($permission === null) {
+			return false;
+		}
+		if ($permission === 'owner') {
+			return true;
+		}
+
+		$this->db->select('logbook_id');
+		$this->db->where('logbook_id', (int) $logbook_id);
+		$this->db->limit(1);
+		return $this->db->get('station_logbooks')->num_rows() === 1;
+	}
+
+	private function first_accessible_logbook_id($user_id, $exclude_logbook_id = 0) {
+		$user_id = (int) $user_id;
+		$exclude_logbook_id = (int) $exclude_logbook_id;
+
+		$this->db->select('logbook_id');
+		$this->db->where('user_id', $user_id);
+		if ($exclude_logbook_id > 0) {
+			$this->db->where('logbook_id !=', $exclude_logbook_id);
+		}
+		$this->db->order_by('logbook_id', 'ASC');
+		$this->db->limit(1);
+		$owned = $this->db->get('station_logbooks');
+		if ($owned->num_rows() === 1) {
+			return (int) $owned->row()->logbook_id;
+		}
+
+		if (!$this->db->table_exists('station_logbooks_permissions')) {
+			return null;
+		}
+
+		$this->db->select('slp.logbook_id');
+		$this->db->from('station_logbooks_permissions slp');
+		$this->db->join('station_logbooks sl', 'sl.logbook_id = slp.logbook_id');
+		$this->db->where('slp.user_id', $user_id);
+		if ($exclude_logbook_id > 0) {
+			$this->db->where('slp.logbook_id !=', $exclude_logbook_id);
+		}
+		$this->db->order_by('slp.logbook_id', 'ASC');
+		$this->db->limit(1);
+		$shared = $this->db->get();
+		if ($shared->num_rows() === 1) {
+			return (int) $shared->row()->logbook_id;
+		}
+
+		return null;
 	}
 
 	function public_search_enabled($logbook_id) {

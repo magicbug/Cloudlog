@@ -491,6 +491,7 @@ class User_Model extends CI_Model {
 			$u = $this->get_by_id($id);
 		}
 		$user_row = $u->row();
+		$user_row->active_station_logbook = $this->resolve_active_logbook($user_row->user_id, $user_row->active_station_logbook);
 
 		$has_eqsl_credentials = ($user_row->user_eqsl_name != '' && $user_row->user_eqsl_password != '');
 		if (!$has_eqsl_credentials) {
@@ -609,6 +610,14 @@ class User_Model extends CI_Model {
 				// Freshen full session data (and upgrade any legacy bcrypt user_hash to HMAC)
 				$this->update_session($user_id, $u);
 			} else {
+				// Active logbook is copied into the session and then trusted by log reads.
+				// Re-check it on every request so a revocation applies before the next full refresh.
+				$resolved_logbook = $this->resolve_active_logbook($user_id, $this->session->userdata('active_station_logbook'));
+				if ((string) $resolved_logbook !== (string) $this->session->userdata('active_station_logbook')) {
+					$this->session->set_userdata('active_station_logbook', $resolved_logbook);
+					$user_row->active_station_logbook = $resolved_logbook;
+				}
+
 				// Keep cookie-backed radio/station selections immediately in sync when changed
 				$cookie_radio = isset($_COOKIE['radio']) ? $_COOKIE['radio'] : '';
 				$cookie_station_profile_id = isset($_COOKIE['station_profile_id']) ? $_COOKIE['station_profile_id'] : '';
@@ -648,6 +657,16 @@ class User_Model extends CI_Model {
 		
 		$this->db->where('user_id', $user_id);
 		$this->db->update('users', $data);
+	}
+
+	// Drop a stored active logbook the user no longer owns or is shared on.
+	// An empty session value is not a selected logbook: read the stored one instead of replacing it.
+	private function resolve_active_logbook($user_id, $active_logbook_id) {
+		$this->load->model('logbooks_model');
+		if ($active_logbook_id === null || $active_logbook_id === '' || $active_logbook_id === false) {
+			return $this->logbooks_model->ensure_active_logbook_accessible((int) $user_id);
+		}
+		return $this->logbooks_model->ensure_active_logbook_accessible((int) $user_id, $active_logbook_id);
 	}
 
 	// FUNCTION: bool authorize($level)
