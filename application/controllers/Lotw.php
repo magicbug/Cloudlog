@@ -963,6 +963,17 @@ class Lotw extends CI_Controller {
 					continue;
 				}
 
+				// A download can only confirm QSOs that are already in the log. With an empty
+				// log, skip it: the request would fetch the account's whole history for nothing,
+				// and storing its time would make later runs start there, missing the older
+				// confirmations of a log imported afterwards. Forget a time stored by an earlier
+				// run for the same reason.
+				if (!$this->logbook_model->user_has_qsos($user->user_id)) {
+					$this->lotw_clear_since($user->user_id);
+					$result = "No QSOs in log. LoTW download skipped.";
+					continue;
+				}
+
 				$file = './uploads/lotwreport_download.adi';
 				$lotw_last_qsl_date = date('Y-m-d', strtotime($this->logbook_model->lotw_last_qsl_date($user->user_id)));
 				$saved_since = $this->lotw_saved_since($user->user_id, $user->user_lotw_name);
@@ -1040,6 +1051,12 @@ class Lotw extends CI_Controller {
 			'login' => substr(strtolower($login), 0, 45),
 			'since' => $since,
 		), $user_id);
+	}
+
+	private function lotw_clear_since($user_id)
+	{
+		$this->db->where(array('user_id' => $user_id, 'option_type' => 'lotw', 'option_name' => 'download_since'));
+		$this->db->delete('user_options');
 	}
 
 	/*
