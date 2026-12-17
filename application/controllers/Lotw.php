@@ -4,6 +4,9 @@ class Lotw extends CI_Controller {
 
 	const LOTW_UPLOAD_BATCH_SIZE = 500;
 
+	// Longest wait, in seconds, before a sync started from a crontab line contacts LoTW.
+	const CRON_START_DELAY_MAX_SECONDS = 30;
+
 	/** @var int[] QSO primary keys written during the current ADIF export view render */
 	public $lotw_written_qso_ids = array();
 
@@ -265,6 +268,14 @@ class Lotw extends CI_Controller {
 			}
 		} elseif (!$this->cron_runner->begin('lotw_sync')) {
 			return;
+		}
+
+		// A crontab line starts the sync in the first second of its minute, on every install
+		// that uses the same line. Wait a random few seconds so that those installs do not all
+		// log in to LoTW at the same moment. Runs started from the page or by the scheduler
+		// are not delayed.
+		if (!$manual_sync && $this->cron_runner->get_execution_source() === 'legacy') {
+			sleep(mt_rand(0, self::CRON_START_DELAY_MAX_SECONDS));
 		}
 
 		$lotw_sync_cron_error = null;
