@@ -89,8 +89,7 @@ if ($this->session->userdata('user_id') != null) {
         $this->optionslib->update('version_dialog_header', $this->lang->line('options_version_dialog'), 'yes');
     }
     if ($versionDialog != "disabled") {
-        $confirmed = $this->user_options_model->get_options('version_dialog', array('option_name' => 'confirmed'))->result();
-        $confirmation_value = (isset($confirmed[0]->option_value)) ? $confirmed[0]->option_value : 'false';
+        $confirmation_value = $this->user_options_model->get_version_dialog_confirmed();
         if ($confirmation_value != 'true') {
             $this->user_options_model->set_option('version_dialog', 'confirmed', array('boolean' => $confirmation_value));
 ?><script>

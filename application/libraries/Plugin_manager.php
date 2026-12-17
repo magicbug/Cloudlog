@@ -250,6 +250,15 @@ class Plugin_manager {
 
     public function get_award_menu_entries()
     {
+        if (!isset($this->CI->cache)) {
+            $this->CI->load->driver('cache', array('adapter' => 'file'));
+        }
+        $cache_key = 'nav_plugin_award_menu_entries';
+        $cached = $this->CI->cache->get($cache_key);
+        if ($cached !== FALSE && is_array($cached)) {
+            return $cached;
+        }
+
         if (!$this->CI->plugins_model->table_exists()) {
             return array();
         }
@@ -297,6 +306,8 @@ class Plugin_manager {
             }
             return $a['order'] <=> $b['order'];
         });
+
+        $this->CI->cache->save($cache_key, $entries, 300);
 
         return $entries;
     }
