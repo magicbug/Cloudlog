@@ -69,7 +69,9 @@
 						<?php } ?>
 
 						<?php if($is_there_qsos_with_no_station_id >= 1) { ?>
-							<a href="<?php echo site_url('station/reassign_profile/').$row->station_id; ?>" class="btn btn-outline-secondary btn-sm" onclick="return confirm('Are you sure you want to reassign QSOs to the <?php echo $row->station_profile_name; ?> profile?');">Reassign</a>
+							<form method="post" action="<?php echo site_url('station/reassign_profile/').$row->station_id; ?>" class="d-inline" onsubmit="return confirm('Are you sure you want to reassign QSOs to the <?php echo htmlspecialchars($row->station_profile_name, ENT_QUOTES, 'UTF-8'); ?> profile?');">
+								<button type="submit" class="btn btn-outline-secondary btn-sm">Reassign</button>
+							</form>
 						<?php } ?>
 						<br>
 						<span class="badge text-bg-info">ID: <?php echo $row->station_id;?></span>
@@ -77,7 +79,9 @@
 					</td>
 					<td>
 						<?php if($row->user_id == "") { ?>
-							<a href="<?php echo site_url('station/claim_user')."/".$row->station_id; ?>" class="btn btn-outline-primary btn-sm"><i class="fas fa-user-plus"></i> Claim Ownership</a>
+							<form method="post" action="<?php echo site_url('station/claim_user')."/".$row->station_id; ?>" class="d-inline">
+								<button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-user-plus"></i> Claim Ownership</button>
+							</form>
 						<?php } ?>
 						<a href="<?php echo site_url('station/edit')."/".$row->station_id; ?>" title="Edit" class="btn btn-outline-primary btn-sm"><i class="fas fa-edit"></i></a>
 						</td>

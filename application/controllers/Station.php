@@ -155,21 +155,35 @@ class Station extends CI_Controller {
 		return $data;
 	}
 
-	// This function allows a user to claim ownership of a station location
+	// Claim ownership of an orphan station location (user_id NULL/empty only).
 	function claim_user($id) {
-		// $id is the profile id
+		if (strtoupper((string) $this->input->method(TRUE)) !== 'POST') {
+			show_error('Method Not Allowed', 405);
+			return;
+		}
+
 		$this->load->model('stations');
-		$this->stations->claim_user($id);
-		
+		if ($this->stations->claim_user($id)) {
+			$this->session->set_flashdata('notice', 'Station location claimed successfully.');
+		} else {
+			$this->session->set_flashdata('notice', 'That station location cannot be claimed (missing or already owned).');
+		}
+
 		redirect('station');
 	}
 
+	// Attach orphan QSOs matching this profile onto a station the user owns.
 	function reassign_profile($id) {
-		// $id is the profile that needs reassigned to QSOs
-		$this->load->model('stations');
-		$this->stations->reassign($id);
+		if (strtoupper((string) $this->input->method(TRUE)) !== 'POST') {
+			show_error('Method Not Allowed', 405);
+			return;
+		}
 
-		//$this->stations->logbook_session_data();
+		$this->load->model('stations');
+		if (!$this->stations->reassign($id)) {
+			$this->session->set_flashdata('notice', 'You are not allowed to reassign QSOs to that station location.');
+		}
+
 		redirect('station');
 	}
 

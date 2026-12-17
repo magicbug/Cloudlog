@@ -164,11 +164,13 @@
                                 <td class="align-middle text-center">
                                     <div class="d-flex justify-content-center gap-1">
                                         <?php if($row->user_id == "") { ?>
-                                            <a href="<?php echo site_url('station/claim_user')."/".$row->station_id; ?>" 
-                                               class="btn btn-info btn-sm" 
-                                               title="<?php echo lang('station_location_claim_ownership'); ?>">
-                                                <i class="fas fa-user-plus"></i>
-                                            </a>
+                                            <form method="post" action="<?php echo site_url('station/claim_user')."/".$row->station_id; ?>" class="d-inline">
+                                                <button type="submit"
+                                                   class="btn btn-info btn-sm"
+                                                   title="<?php echo lang('station_location_claim_ownership'); ?>">
+                                                    <i class="fas fa-user-plus"></i>
+                                                </button>
+                                            </form>
                                         <?php } ?>
                                         <a href="<?php echo site_url('station/edit')."/".$row->station_id; ?>" 
                                            title="<?php echo lang('admin_edit'); ?>" 
