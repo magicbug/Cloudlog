@@ -285,9 +285,9 @@ class API extends CI_Controller
 			}
 		}
 
-		if (!isset($obj['key']) || $this->api_model->authorize($obj['key']) == 0) {
+		if (!isset($obj['key']) || !$this->api_model->authorize_write($obj['key'])) {
 			http_response_code(401);
-			echo json_encode(['status' => 'failed', 'reason' => "missing api key"]);
+			echo json_encode(['status' => 'failed', 'reason' => "missing api key or insufficient rights (rw required)"]);
 			die();
 		}
 
@@ -871,9 +871,9 @@ class API extends CI_Controller
 		// Decode JSON and store
 		$obj = json_decode(file_get_contents("php://input"), true);
 
-		if (!isset($obj['key']) || $this->api_model->authorize($obj['key']) == 0) {
+		if (!isset($obj['key']) || !$this->api_model->authorize_write($obj['key'])) {
 			http_response_code(401);
-			echo json_encode(['status' => 'failed', 'reason' => "missing api key"]);
+			echo json_encode(['status' => 'failed', 'reason' => "missing api key or insufficient rights (rw required)"]);
 			die();
 		}
 
@@ -1030,10 +1030,10 @@ class API extends CI_Controller
 		$this->load->model('api_model');
 		$this->load->model('cat');
 
-		// Check API key
-		if (!$key || $this->api_model->authorize($key) == 0) {
+		// Check API key (rw required — updates command state)
+		if (!$key || !$this->api_model->authorize_write($key)) {
 			http_response_code(401);
-			echo json_encode(['status' => 'failed', 'reason' => 'unauthorized']);
+			echo json_encode(['status' => 'failed', 'reason' => 'unauthorized or insufficient rights (rw required)']);
 			return;
 		}
 
@@ -1127,10 +1127,10 @@ class API extends CI_Controller
 		$this->load->model('api_model');
 		$this->load->model('cat');
 
-		// Check API key
-		if (!$key || $this->api_model->authorize($key) == 0) {
+		// Check API key (rw required — queues radio commands)
+		if (!$key || !$this->api_model->authorize_write($key)) {
 			http_response_code(401);
-			echo json_encode(['status' => 'failed', 'reason' => 'unauthorized']);
+			echo json_encode(['status' => 'failed', 'reason' => 'unauthorized or insufficient rights (rw required)']);
 			return;
 		}
 
@@ -1265,10 +1265,10 @@ class API extends CI_Controller
 		$this->load->model('api_model');
 		$this->load->model('cat');
 
-		// Check API key
-		if (!$key || $this->api_model->authorize($key) == 0) {
+		// Check API key (rw required — deletes command rows)
+		if (!$key || !$this->api_model->authorize_write($key)) {
 			http_response_code(401);
-			echo json_encode(['status' => 'failed', 'reason' => 'unauthorized']);
+			echo json_encode(['status' => 'failed', 'reason' => 'unauthorized or insufficient rights (rw required)']);
 			return;
 		}
 

@@ -128,6 +128,22 @@ class API_Model extends CI_Model
 		}
 	}
 
+	/**
+	 * Active API key with at least read rights (r or rw).
+	 */
+	function authorize_read($key)
+	{
+		return $this->authorize($key) >= 1;
+	}
+
+	/**
+	 * Active API key with read-write rights (rw only).
+	 */
+	function authorize_write($key)
+	{
+		return $this->authorize($key) >= 2;
+	}
+
 	function update_last_used($key)
 	{
 		$this->db->set('last_used', 'NOW()', FALSE);
