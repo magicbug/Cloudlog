@@ -383,7 +383,9 @@ class Update extends CI_Controller {
         $ch = curl_init($file);
         curl_setopt($ch, CURLOPT_FILE, $handle);
         curl_setopt($ch, CURLOPT_TIMEOUT, 60);
-        curl_setopt($ch, CURLOPT_USERAGENT, 'Cloudlog LoTW User Updater');
+        // Identify Cloudlog and its version to LoTW.
+        $this->load->helper('useragent');
+        curl_setopt($ch, CURLOPT_USERAGENT, cloudlog_user_agent());
         curl_setopt($ch, CURLOPT_ENCODING, '');
         curl_setopt($ch, CURLOPT_FILETIME, true);
         if ($last_modified > 0) {

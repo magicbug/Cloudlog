@@ -390,6 +390,10 @@ class Lotw extends CI_Controller {
 					//Tell cURL to return the output as a string.
 					curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 
+					//Identify Cloudlog and its version to LoTW.
+					$this->load->helper('useragent');
+					curl_setopt($ch, CURLOPT_USERAGENT, cloudlog_user_agent());
+
 					curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
 					curl_setopt($ch, CURLOPT_TIMEOUT, 300);
 
@@ -1133,6 +1137,10 @@ class Lotw extends CI_Controller {
 		$bytes = 0;
 		$saved = false;
 
+		// Identify Cloudlog and its version to LoTW.
+		$this->load->helper('useragent');
+		$user_agent = cloudlog_user_agent();
+
 		for ($attempt = 1; $attempt <= $max_retries; $attempt++) {
 			if ($verbose && $attempt > 1) {
 				echo "  retry {$attempt} of {$max_retries}\n";
@@ -1151,7 +1159,7 @@ class Lotw extends CI_Controller {
 			curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
 			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
 			curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-			curl_setopt($ch, CURLOPT_USERAGENT, 'Cloudlog LoTW Client/1.0');
+			curl_setopt($ch, CURLOPT_USERAGENT, $user_agent);
 			curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($ch, $header) use (&$retry_after) {
 				if (stripos($header, 'Retry-After:') === 0) {
 					$retry_after = trim(substr($header, strlen('Retry-After:')));
