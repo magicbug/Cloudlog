@@ -51,7 +51,7 @@ $load_fancybox = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbook
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/Control.FullScreen.js"></script>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Maidenhead.qrb.js"></script>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Terminator.js"></script>
-    <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Moon.js"></script>
+    <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Moon.js?v=<?php echo @filemtime(FCPATH . 'assets/js/leaflet/L.Moon.js'); ?>"></script>
     <?php if ($this->uri->segment(1) == "activators") { ?>
         <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Maidenhead.activators.js"></script>
     <?php } ?>
@@ -1150,8 +1150,8 @@ $(document).ready(function() {
             var moonEnabled = <?php echo (isset($dashboard_map_moon) && $dashboard_map_moon) ? 'true' : 'false'; ?>;
             var moonLayer = L.moon({
                 color: '#3d7ea6',
-                fillColor: '#9ec9e8',
-                fillOpacity: 0.28,
+                fillColor: '#001f3f',
+                fillOpacity: 0.18,
                 weight: 1.5,
                 interactive: false
             });
