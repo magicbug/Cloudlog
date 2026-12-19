@@ -82,6 +82,9 @@ class EqslImporter
 		// an HTML page, which contains a link to the generated ADI file that we want.
 		// Adapted from Original PHP code by Chirp Internet: www.chirp.com.au (regex)
 
+		$this->CI->load->helper('http_client');
+		$this->CI->load->library('electronicqsl');
+
 		// Let's use cURL instead of file_get_contents
 		// begin script
 		$ch = curl_init();
@@ -89,6 +92,7 @@ class EqslImporter
 			// basic curl options for all requests
 			curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
 			curl_setopt($ch, CURLOPT_HEADER, 1);
+			cloudlog_http_apply_curl_timeouts($ch);
 
 			// use the URL and params we built
 			curl_setopt($ch, CURLOPT_URL, $eqsl_url);
@@ -96,7 +100,13 @@ class EqslImporter
 			curl_setopt($ch, CURLOPT_POSTFIELDS, $eqsl_params);
 
 			$input = curl_exec($ch);
+			$curl_errno = curl_errno($ch);
 			$chi = curl_getinfo($ch);
+
+			if ($input === false || cloudlog_http_curl_errno_is_transport_failure($curl_errno)) {
+				log_message('error', 'eQSL inbox request failed (cURL errno ' . $curl_errno . ')');
+				return $this->result('eQSL.cc is not responding. Please try importing QSOs later.');
+			}
 
 			// "You have no log entries" -> Nothing else to do here
 			// "Your ADIF log file has been built" -> We've got an ADIF file we need to grab.
@@ -114,7 +124,13 @@ class EqslImporter
 							foreach ($matches[2] as $match) {
 								// Look for the link that has the .adi file, and download it to $file
 								if (substr($match, -4, 4) == ".adi") {
-									file_put_contents($this->adif_file, file_get_contents("https://eqsl.cc/qslcard/" . $match));
+									$adi_url = 'https://eqsl.cc/qslcard/' . $match;
+									$adi_body = $this->CI->electronicqsl->fetch_eqsl_url($adi_url);
+									if ($adi_body === false) {
+										log_message('error', 'eQSL ADIF download failed for ' . $adi_url);
+										return $this->result('eQSL.cc is not responding. Please try importing QSOs later.');
+									}
+									file_put_contents($this->adif_file, $adi_body);
 									return $this->import();
 								}
 							}

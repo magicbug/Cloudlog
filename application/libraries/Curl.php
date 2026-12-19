@@ -268,6 +268,10 @@ class Curl {
 		{
 			$this->options[CURLOPT_TIMEOUT] = 30;
 		}
+		if ( ! isset($this->options[CURLOPT_CONNECTTIMEOUT]))
+		{
+			$this->options[CURLOPT_CONNECTTIMEOUT] = 10;
+		}
 		if ( ! isset($this->options[CURLOPT_RETURNTRANSFER]))
 		{
 			$this->options[CURLOPT_RETURNTRANSFER] = TRUE;

@@ -119,6 +119,8 @@ class Clublog extends CI_Controller {
 
 							// output the response
 							curl_setopt($request, CURLOPT_RETURNTRANSFER, true);
+							$this->load->helper('http_client');
+							cloudlog_http_apply_curl_timeouts($request, CLOUDLOG_HTTP_CONNECT_TIMEOUT, CLOUDLOG_HTTP_TIMEOUT_BULK);
 							$response = curl_exec($request);
 							$info = curl_getinfo($request);
 
@@ -207,7 +209,8 @@ class Clublog extends CI_Controller {
 
 		$request = curl_init($url);
 		curl_setopt($request, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($request, CURLOPT_TIMEOUT, 120);
+		$this->load->helper('http_client');
+		cloudlog_http_apply_curl_timeouts($request, CLOUDLOG_HTTP_CONNECT_TIMEOUT, 120);
 		curl_setopt($request, CURLOPT_USERAGENT, 'Cloudlog');
 		$response = curl_exec($request);
 		$http_code = curl_getinfo($request, CURLINFO_HTTP_CODE);
@@ -262,8 +265,9 @@ class Clublog extends CI_Controller {
 		// Live lookup against Clublogs API
 		$url = "https://clublog.org/dxcc?call=".$clean_callsign."&api=a11c3235cd74b88212ce726857056939d52372bd&full=1";
 
-		$json = file_get_contents($url);
-		$data = json_decode($json, TRUE);
+		$this->load->helper('http_client');
+		$json = cloudlog_http_fetch_url($url, array('timeout' => 30, 'user_agent' => 'Cloudlog'));
+		$data = json_decode($json !== false ? $json : '', TRUE);
 
 		// echo ucfirst(strtolower($data['Name']));
 		return $data;

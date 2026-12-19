@@ -1496,6 +1496,8 @@ class Lotw extends CI_Controller {
 			curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
 			curl_setopt($ch, CURLOPT_COOKIEFILE, $cookie_file_path);
 			curl_setopt($ch, CURLOPT_COOKIEJAR, $cookie_file_path);
+			$this->load->helper('http_client');
+			cloudlog_http_apply_curl_timeouts($ch, CLOUDLOG_HTTP_CONNECT_TIMEOUT, CLOUDLOG_HTTP_TIMEOUT_BULK);
 
 			// Set login URL
 			curl_setopt($ch, CURLOPT_URL, $config['lotw_login_url']);
@@ -1563,7 +1565,12 @@ class Lotw extends CI_Controller {
 
 		$this->load->library('cron_runner');
 		$this->cron_runner->run_guarded('lotw_load_users', function () {
-		$contents = file_get_contents('https://lotw.arrl.org/lotw-user-activity.csv', true);
+		$this->load->helper('http_client');
+		$this->load->helper('useragent');
+		$contents = cloudlog_http_fetch_url('https://lotw.arrl.org/lotw-user-activity.csv', array(
+			'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
+			'user_agent' => cloudlog_user_agent(),
+		));
 
         if($contents === FALSE) {
             echo "Something went wrong with fetching the LoTW users file.";

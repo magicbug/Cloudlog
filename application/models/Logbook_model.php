@@ -949,13 +949,11 @@ class Logbook_model extends CI_Model
         $qso = $this->get_qso($last_id, true)->result();
 
         $adif = $CI->adifhelper->getAdifLine($qso[0]);
-        $result = $this->push_qso_to_webadif(
+        if ($this->push_qso_to_webadif(
           $result->webadifapiurl,
           $result->webadifapikey,
           $adif
-        );
-
-        if ($result) {
+        )) {
           $this->mark_webadif_qsos_sent([$last_id]);
         }
       }
@@ -1049,6 +1047,8 @@ class Logbook_model extends CI_Model
       ];
     }
 
+    $this->load->helper('http_client');
+
     // initialise the curl request
     $returner = [];
     $request = curl_init('https://clublog.org/realtime.php');
@@ -1068,8 +1068,19 @@ class Logbook_model extends CI_Model
 
     // output the response
     curl_setopt($request, CURLOPT_RETURNTRANSFER, true);
+    cloudlog_http_apply_curl_timeouts($request);
     $response = curl_exec($request);
+    $curl_errno = curl_errno($request);
     $info = curl_getinfo($request);
+
+    if ($response === false || cloudlog_http_curl_errno_is_transport_failure($curl_errno)) {
+      $returner['status'] = 'error';
+      $returner['message'] = 'Curl error: ' . $curl_errno;
+      $returner['transport_failure'] = true;
+      $returner['http_code'] = isset($info['http_code']) ? $info['http_code'] : 0;
+      curl_close($request);
+      return $returner;
+    }
 
     // If Clublog Accepts mark the QSOs
     if (preg_match('/\bOK\b/', $response)) {
@@ -1080,6 +1091,7 @@ class Logbook_model extends CI_Model
     
     // Include HTTP status code for error handling
     $returner['http_code'] = $info['http_code'];
+    $returner['transport_failure'] = false;
     
     curl_close($request);
     return ($returner);
@@ -1091,6 +1103,7 @@ class Logbook_model extends CI_Model
    */
   function push_qso_to_hrdlog($hrdlog_username, $apikey, $adif, $replaceoption = false)
   {
+    $this->load->helper('http_client');
     $url = 'https://robot.hrdlog.net/newentry.aspx';
 
     $post_data['Code'] = $apikey;
@@ -1112,32 +1125,46 @@ class Logbook_model extends CI_Model
     curl_setopt($ch, CURLOPT_HEADER, 0);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: application/x-www-form-urlencoded'));
+    cloudlog_http_apply_curl_timeouts($ch);
     $content = curl_exec($ch);
+    $curl_errno = curl_errno($ch);
     if ($content) {
       if (stristr($content, '<insert>1')) {
         $result['status'] = 'OK';
+        $result['transport_failure'] = false;
+        curl_close($ch);
         return $result;
       } elseif (stristr($content, '<insert>0')) {
         $result['status'] = 'duplicate';
         $result['message'] = $content;
+        $result['transport_failure'] = false;
+        curl_close($ch);
         return $result;
       } elseif (stristr($content, 'Unknown user</error>')) {
         $result['status'] = 'auth_error';
         $result['message'] = $content;
+        $result['transport_failure'] = false;
+        curl_close($ch);
         return $result;
       } elseif (stristr($content, 'Invalid token</error>')) {
         $result['status'] = 'auth_error';
         $result['message'] = $content;
+        $result['transport_failure'] = false;
+        curl_close($ch);
         return $result;
       } else {
         $result['status'] = 'error';
         $result['message'] = $content;
+        $result['transport_failure'] = false;
+        curl_close($ch);
         return $result;
       }
     }
     if (curl_errno($ch)) {
       $result['status'] = 'error';
-      $result['message'] = 'Curl error: ' . curl_errno($ch);
+      $result['message'] = 'Curl error: ' . $curl_errno;
+      $result['transport_failure'] = cloudlog_http_curl_errno_is_transport_failure($curl_errno);
+      curl_close($ch);
       return $result;
     }
     curl_close($ch);
@@ -1149,6 +1176,7 @@ class Logbook_model extends CI_Model
    */
   function push_qso_to_qrz($apikey, $adif, $replaceoption = false)
   {
+    $this->load->helper('http_client');
     $url = 'https://logbook.qrz.com/api';
 
     // Build compliant User-Agent using helper for reuse across future calls
@@ -1170,21 +1198,29 @@ class Logbook_model extends CI_Model
     curl_setopt($ch, CURLOPT_HEADER, 0);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_USERAGENT, $ua);
+    cloudlog_http_apply_curl_timeouts($ch, CLOUDLOG_HTTP_CONNECT_TIMEOUT, 300);
 
     $content = curl_exec($ch);
+    $curl_errno = curl_errno($ch);
     if ($content) {
       if (stristr($content, 'RESULT=OK') || stristr($content, 'RESULT=REPLACE')) {
         $result['status'] = 'OK';
+        $result['transport_failure'] = false;
+        curl_close($ch);
         return $result;
       } else {
         $result['status'] = 'error';
         $result['message'] = $content;
+        $result['transport_failure'] = false;
+        curl_close($ch);
         return $result;
       }
     }
     if (curl_errno($ch)) {
       $result['status'] = 'error';
-      $result['message'] = 'Curl error: ' . curl_errno($ch);
+      $result['message'] = 'Curl error: ' . $curl_errno;
+      $result['transport_failure'] = cloudlog_http_curl_errno_is_transport_failure($curl_errno);
+      curl_close($ch);
       return $result;
     }
     curl_close($ch);
@@ -1194,8 +1230,9 @@ class Logbook_model extends CI_Model
 	 * Function uploads a QSO to WebADIF consumer with the API given.
 	 * $adif contains a line with the QSO in the ADIF format.
 	 */
-  function push_qso_to_webadif($url, $apikey, $adif): bool
+  function push_qso_to_webadif($url, $apikey, $adif, &$transport_failure = null): bool
   {
+    $this->load->helper('http_client');
 
     $headers = array(
       'Content-Type: text/plain',
@@ -1213,12 +1250,29 @@ class Logbook_model extends CI_Model
     curl_setopt($ch, CURLOPT_HEADER, 0);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    cloudlog_http_apply_curl_timeouts($ch);
 
-    $content = curl_exec($ch); // TODO: better error handling
+    $content = curl_exec($ch);
+    $curl_errno = curl_errno($ch);
     $errors = curl_error($ch);
     $response = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-    return $response === 200;
+    if ($response === 200) {
+      if ($transport_failure !== null) {
+        $transport_failure = false;
+      }
+      return true;
+    }
+
+    $failed_transport = cloudlog_http_curl_errno_is_transport_failure($curl_errno) || $content === false;
+    if ($transport_failure !== null) {
+      $transport_failure = $failed_transport;
+    }
+    if ($failed_transport) {
+      log_message('error', 'webADIF upload transport failure: ' . ($errors !== '' ? $errors : 'HTTP ' . $response));
+    }
+
+    return false;
   }
 
   /*
