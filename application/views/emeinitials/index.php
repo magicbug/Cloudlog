@@ -149,6 +149,24 @@
         });
     }
 
+    function syncEmeGridMapFullscreenState() {
+        const body = document.querySelector('.eme-grid-map-body');
+        if (!body || !emeMap) {
+            return;
+        }
+        const container = emeMap.getContainer();
+        const isFullscreen = !!emeMap._isFullscreen
+            || (container && container.classList.contains('leaflet-pseudo-fullscreen'));
+        body.classList.toggle('eme-grid-map-fs', isFullscreen);
+    }
+
+    function clearEmeGridMapFullscreenState() {
+        const body = document.querySelector('.eme-grid-map-body');
+        if (body) {
+            body.classList.remove('eme-grid-map-fs');
+        }
+    }
+
     function destroyEmeGridMap() {
         if (!emeMap) {
             return;
@@ -165,6 +183,7 @@
         if (container) {
             L.DomUtil.removeClass(container, 'leaflet-pseudo-fullscreen');
         }
+        clearEmeGridMapFullscreenState();
 
         emeMap.remove();
         emeMap = null;
@@ -228,6 +247,8 @@
             maxZoom: 12,
             attribution: tileAttrib
         }).addTo(emeMap);
+
+        emeMap.on('enterFullscreen exitFullscreen', syncEmeGridMapFullscreenState);
 
         grids.forEach(function (item) {
             const b = maidenheadBounds(item.grid);

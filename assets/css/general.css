@@ -2388,15 +2388,18 @@ tr.htmx-swapping td {
 	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
-/* EME initials grid map: clip Leaflet layers inside the card (Safari + HTMX reloads). */
-.awards-page .eme-grid-map-body {
-	overflow: hidden;
-	isolation: isolate;
+/* EME initials grid map: clip Leaflet inside the card; do not trap pseudo-fullscreen. */
+.awards-page .eme-grid-map-body.eme-grid-map-fs,
+.awards-page .eme-grid-map-body:has(> .leaflet-pseudo-fullscreen) {
+	overflow: visible;
 }
 
-.awards-page #emeGridMap.leaflet-container {
+.awards-page #emeGridMap.leaflet-container:not(.leaflet-pseudo-fullscreen) {
 	position: relative;
 	z-index: 0;
+	overflow: hidden;
+	contain: paint;
+	clip-path: inset(0);
 }
 
 .awards-page .stats-card {

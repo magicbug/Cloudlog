@@ -43,7 +43,7 @@ if ($timeline_array) {
                     </button>
                 </div>
             </div>
-            <div class="card-body p-0 position-relative overflow-hidden eme-grid-map-body">
+            <div class="card-body p-0 position-relative eme-grid-map-body">
                 <div id="emeGridMap" class="map-leaflet eme-grid-map" style="height: 540px; min-height: 400px; width: 100%;"></div>
                 <?php if ($grid_count === 0) { ?>
                     <div class="position-absolute top-50 start-50 translate-middle bg-body bg-opacity-75 border rounded px-3 py-2 small text-muted text-center" style="z-index: 500;">
