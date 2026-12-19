@@ -71,6 +71,8 @@ class Qrz extends CI_Controller {
 		$has_more_qsos = true;
 
 		$this->load->library('AdifHelper');
+		$this->load->helper('http_client');
+		$transport_failures = 0;
 
 		// Process QSOs in batches to prevent memory exhaustion
 		while ($has_more_qsos) {
@@ -95,6 +97,7 @@ class Qrz extends CI_Controller {
 					$successful_uploads[] = $qso->COL_PRIMARY_KEY;
 					$i++;
 					$result['status'] = 'OK';
+					$transport_failures = 0;
 					
 					// Process batch updates in chunks for memory efficiency
 					if (count($successful_uploads) >= $update_batch_size) {
@@ -114,6 +117,13 @@ class Qrz extends CI_Controller {
 					log_message('error', 'QRZ upload failed with the following message: ' .$result['message']);
 					$errormessages[] = $result['message'] . ' Call: ' . $qso->COL_CALL . ' Band: ' . $qso->COL_BAND . ' Mode: ' . $qso->COL_MODE . ' Time: ' . $qso->COL_TIME_ON;
 					$result['status'] = 'Error';
+					if (!empty($result['transport_failure'])) {
+						$transport_failures++;
+						if (cloudlog_http_should_abort_upload_loop($transport_failures)) {
+							log_message('error', 'QRZ upload stopped for station_id ' . $station_id . ' after ' . $transport_failures . ' consecutive transport failures');
+							break 2;
+						}
+					}
 				}
 			}
 			

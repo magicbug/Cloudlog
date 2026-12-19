@@ -334,6 +334,7 @@ class eqsl extends CI_Controller
 	function uploadQso($adif, $qsl, &$successful_uploads = null)
 	{
 		$this->load->model('eqslmethods_model');
+		$this->load->helper('http_client');
 		$status = "";
 
 		// begin script
@@ -342,13 +343,20 @@ class eqsl extends CI_Controller
 		// basic curl options for all requests
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
 		curl_setopt($ch, CURLOPT_HEADER, 1);
+		cloudlog_http_apply_curl_timeouts($ch);
 
 		// use the URL we built
 		curl_setopt($ch, CURLOPT_URL, $adif);
 
 		$result = curl_exec($ch);
+		$curl_errno = curl_errno($ch);
 		$chi = curl_getinfo($ch);
 		curl_close($ch);
+
+		if ($result === false || cloudlog_http_curl_errno_is_transport_failure($curl_errno)) {
+			log_message('error', 'eQSL QSO upload failed (cURL errno ' . $curl_errno . ') for QSO ID ' . ($qsl['COL_PRIMARY_KEY'] ?? ''));
+			return 'TransportError';
+		}
 
 		/*  Time for some error handling
 			Things we might get back
@@ -372,8 +380,12 @@ class eqsl extends CI_Controller
 				}
 			} else {
 				if (stristr($result, "Error: No match on eQSL_User/eQSL_Pswd")) {
-					$this->session->set_flashdata('warning', 'Your eQSL username and/or password is incorrect.');
-					redirect('eqsl/export');
+					if (!is_cli()) {
+						$this->session->set_flashdata('warning', 'Your eQSL username and/or password is incorrect.');
+						redirect('eqsl/export');
+					}
+					log_message('error', 'eQSL credentials rejected during upload');
+					return 'AuthError';
 				} else {
 					if (stristr($result, "Result: 0 out of 0 records added")) {
 						$this->session->set_flashdata('warning', 'Something went wrong with eQSL.cc!');
@@ -1243,6 +1255,7 @@ class eqsl extends CI_Controller
 
 	private function uploadMapping($mapping)
 	{
+		$this->load->helper('http_client');
 		$this->load->model('eqslmethods_model');
 
 		$data['user_eqsl_name'] = $mapping['eqsl_username'];
@@ -1250,11 +1263,24 @@ class eqsl extends CI_Controller
 
 		$qslsnotsent = $this->eqslmethods_model->eqsl_not_yet_sent_for_station($mapping['station_id'], $mapping['eqsl_qth_nickname']);
 		$successful_uploads = array();
+		$transport_failures = 0;
 
 		foreach ($qslsnotsent->result_array() as $qsl) {
 			$qsl['eqslqthnickname'] = $mapping['eqsl_qth_nickname'];
 			$adif = $this->generateAdif($qsl, $data);
-			$this->uploadQso($adif, $qsl, $successful_uploads);
+			$status = $this->uploadQso($adif, $qsl, $successful_uploads);
+			if ($status === 'TransportError') {
+				$transport_failures++;
+				if (cloudlog_http_should_abort_upload_loop($transport_failures)) {
+					log_message('error', 'eQSL sync: stopping upload after ' . $transport_failures . ' consecutive transport failures (mapping station ' . $mapping['station_id'] . ')');
+					break;
+				}
+			} else {
+				$transport_failures = 0;
+			}
+			if ($status === 'AuthError') {
+				break;
+			}
 		}
 
 		if (!empty($successful_uploads)) {
@@ -1264,16 +1290,30 @@ class eqsl extends CI_Controller
 
 	function uploadUser($userid, $username, $password)
 	{
+		$this->load->helper('http_client');
 		$data['user_eqsl_name'] = $this->security->xss_clean($username);
 		$data['user_eqsl_password'] = $this->security->xss_clean($password);
 		$clean_userid = $this->security->xss_clean($userid);
 
 		$qslsnotsent = $this->eqslmethods_model->eqsl_not_yet_sent($clean_userid);
+		$transport_failures = 0;
 
 		foreach ($qslsnotsent->result_array() as $qsl) {
 			$adif = $this->generateAdif($qsl, $data);
 
 			$status = $this->uploadQso($adif, $qsl);
+			if ($status === 'TransportError') {
+				$transport_failures++;
+				if (cloudlog_http_should_abort_upload_loop($transport_failures)) {
+					log_message('error', 'eQSL sync: stopping upload for user ' . $clean_userid . ' after ' . $transport_failures . ' consecutive transport failures');
+					break;
+				}
+			} else {
+				$transport_failures = 0;
+			}
+			if ($status === 'AuthError') {
+				break;
+			}
 		}
 	}
 

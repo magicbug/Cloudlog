@@ -64,6 +64,8 @@ class Hrdlog extends CI_Controller {
 	    $has_more_qsos = true;
 
 	    $this->load->library('AdifHelper');
+	    $this->load->helper('http_client');
+	    $transport_failures = 0;
 
 	    // Process QSOs in batches to prevent memory exhaustion
 	    while ($has_more_qsos) {
@@ -87,6 +89,7 @@ class Hrdlog extends CI_Controller {
 				    $this->markqso($qso->COL_PRIMARY_KEY);
 				    $i++;
 				    $result['status'] = 'OK';
+				    $transport_failures = 0;
 			    } elseif ((substr($result['status'], 0, 11)  == 'auth_error')) {
 				    log_message('error', 'hrdlog upload failed for qso: Call: ' . $qso->COL_CALL . ' Band: ' . $qso->COL_BAND . ' Mode: ' . $qso->COL_MODE . ' Time: ' . $qso->COL_TIME_ON);
 				    log_message('error', 'hrdlog upload failed with the following message: ' . $result['message']);
@@ -99,6 +102,13 @@ class Hrdlog extends CI_Controller {
 				    log_message('error', 'hrdlog upload failed with the following message: ' . $result['message']);
 				    $result['status'] = 'Error';
 				    $errormessages[] = $result['message'] . ' Call: ' . $qso->COL_CALL . ' Band: ' . $qso->COL_BAND . ' Mode: ' . $qso->COL_MODE . ' Time: ' . $qso->COL_TIME_ON;
+				    if (!empty($result['transport_failure'])) {
+					    $transport_failures++;
+					    if (cloudlog_http_should_abort_upload_loop($transport_failures)) {
+						    log_message('error', 'HRDLog upload stopped for station_id ' . $station_id . ' after ' . $transport_failures . ' consecutive transport failures');
+						    break 2;
+					    }
+				    }
 			    }
 		    }
 		    

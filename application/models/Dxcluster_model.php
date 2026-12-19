@@ -22,12 +22,14 @@ class Dxcluster_model extends CI_Model {
 			$CI->load->model('logbook_model');
 			$logbooks_locations_array = $CI->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
 
+			$this->load->helper('http_client');
 			// CURL Functions
 			$ch = curl_init();
 			curl_setopt($ch, CURLOPT_URL, $dxcache_url);
 			curl_setopt($ch, CURLOPT_USERAGENT, 'Cloudlog '.$this->optionslib->get_option('version').' DXLookup');
 			curl_setopt($ch, CURLOPT_HEADER, false);
 			curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+			cloudlog_http_apply_curl_timeouts($ch, CLOUDLOG_HTTP_CONNECT_TIMEOUT, 30);
 			$jsonraw = curl_exec($ch);
 			curl_close($ch);
 			$json = json_decode($jsonraw);
@@ -86,12 +88,14 @@ class Dxcluster_model extends CI_Model {
 	    if ( ($this->optionslib->get_option('dxcache_url') != '') && (is_numeric($qrg)) ) {
 		    $dxcache_url = $this->optionslib->get_option('dxcache_url').'/spot/'.$qrg;
 
+		    $this->load->helper('http_client');
 		    // CURL Functions
 		    $ch = curl_init();
 		    curl_setopt($ch, CURLOPT_URL, $dxcache_url);
 		    curl_setopt($ch, CURLOPT_USERAGENT, 'Cloudlog '.$this->optionslib->get_option('version').' DXLookup by QRG');
 		    curl_setopt($ch, CURLOPT_HEADER, false);
 		    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		    cloudlog_http_apply_curl_timeouts($ch, CLOUDLOG_HTTP_CONNECT_TIMEOUT, 30);
 		    $jsonraw = curl_exec($ch);
 		    curl_close($ch);
 		    $json = json_decode($jsonraw);
