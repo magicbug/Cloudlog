@@ -2388,6 +2388,17 @@ tr.htmx-swapping td {
 	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
+/* EME initials grid map: clip Leaflet layers inside the card (Safari + HTMX reloads). */
+.awards-page .eme-grid-map-body {
+	overflow: hidden;
+	isolation: isolate;
+}
+
+.awards-page #emeGridMap.leaflet-container {
+	position: relative;
+	z-index: 0;
+}
+
 .awards-page .stats-card {
 	border-radius: 0.65rem !important;
 	background-color: var(--bs-tertiary-bg, #f8f9fa) !important;

@@ -149,12 +149,50 @@
         });
     }
 
-    function initEmeGridMap() {
-        if (emeMap) {
-            emeMap.remove();
-            emeMap = null;
+    function destroyEmeGridMap() {
+        if (!emeMap) {
+            return;
         }
+
+        const container = emeMap.getContainer();
+        if (emeMap._isFullscreen) {
+            try {
+                emeMap.toggleFullscreen();
+            } catch (e) {
+                /* ignore teardown errors */
+            }
+        }
+        if (container) {
+            L.DomUtil.removeClass(container, 'leaflet-pseudo-fullscreen');
+        }
+
+        emeMap.remove();
+        emeMap = null;
         emeGridLayers = {};
+    }
+
+    function refreshEmeGridMapLayout() {
+        if (!emeMap) {
+            return;
+        }
+        emeMap.invalidateSize();
+        if (emeAllBounds.length > 0) {
+            emeMap.fitBounds(emeAllBounds, { padding: [20, 20], maxZoom: 6 });
+        }
+    }
+
+    function scheduleEmeGridMapLayout() {
+        if (!emeMap) {
+            return;
+        }
+        requestAnimationFrame(function () {
+            refreshEmeGridMapLayout();
+            requestAnimationFrame(refreshEmeGridMapLayout);
+        });
+    }
+
+    function initEmeGridMap() {
+        destroyEmeGridMap();
         emeAllBounds = [];
         activeGridFilter = '';
 
@@ -162,6 +200,10 @@
         const dataEl = document.getElementById('emeGridMapData');
         if (!mapEl || !dataEl || typeof L === 'undefined') {
             return;
+        }
+
+        if (mapEl._leaflet_id) {
+            mapEl._leaflet_id = undefined;
         }
 
         let grids = [];
@@ -174,7 +216,7 @@
         emeMap = L.map(mapEl, {
             center: [20, 0],
             zoom: 2,
-            minZoom: 2,
+            minZoom: 1,
             maxZoom: 12,
             worldCopyJump: true,
             fullscreenControl: true,
@@ -182,6 +224,7 @@
         });
 
         L.tileLayer(tileUrl, {
+            minZoom: 1,
             maxZoom: 12,
             attribution: tileAttrib
         }).addTo(emeMap);
@@ -231,9 +274,7 @@
             };
         });
 
-        if (emeAllBounds.length > 0) {
-            emeMap.fitBounds(emeAllBounds, { padding: [20, 20], maxZoom: 6 });
-        }
+        emeMap.whenReady(scheduleEmeGridMapLayout);
     }
 
     function openEmeAliasesModal(prefillCallsign) {
@@ -333,13 +374,30 @@
         }
     });
 
-    document.addEventListener('htmx:afterSwap', function (event) {
+    document.addEventListener('htmx:beforeSwap', function (event) {
+        if (event.detail && event.detail.target && event.detail.target.id === 'emeResults') {
+            destroyEmeGridMap();
+        }
+    });
+
+    function onEmeResultsLoaded() {
+        initEmeGridMap();
+    }
+
+    document.addEventListener('htmx:afterSettle', function (event) {
         if (!event.detail || !event.detail.target) {
             return;
         }
         if (event.detail.target.id === 'emeResults') {
-            initEmeGridMap();
-        } else if (event.detail.target.id === 'emeAliasesModalBody') {
+            onEmeResultsLoaded();
+        }
+    });
+
+    document.addEventListener('htmx:afterSwap', function (event) {
+        if (!event.detail || !event.detail.target) {
+            return;
+        }
+        if (event.detail.target.id === 'emeAliasesModalBody') {
             const aliasInput = document.getElementById('emeAliasInput');
             const canonicalInput = document.getElementById('emeCanonicalInput');
             if (aliasInput && aliasInput.value.trim() !== '' && canonicalInput) {
