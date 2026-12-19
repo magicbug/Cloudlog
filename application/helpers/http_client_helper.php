@@ -117,6 +117,45 @@ function cloudlog_http_fetch_url($url, $options = array())
 	return $body;
 }
 
+/**
+ * True when a response body is a raw gzip file (RFC 1952), not HTTP Content-Encoding alone.
+ */
+function cloudlog_http_payload_is_gzip($body)
+{
+	if (!is_string($body) || strlen($body) < 2) {
+		return false;
+	}
+
+	return $body[0] === "\x1f" && $body[1] === "\x8b";
+}
+
+/**
+ * If the body is raw gzip, decompress with gzdecode(); otherwise return unchanged.
+ *
+ * @return string|false Decompressed or plain text; false when gzip was expected but decode failed.
+ */
+function cloudlog_http_inflate_fetched_body($body)
+{
+	if ($body === false || $body === '') {
+		return false;
+	}
+
+	if (!cloudlog_http_payload_is_gzip($body)) {
+		return $body;
+	}
+
+	if (!function_exists('gzdecode')) {
+		return false;
+	}
+
+	$decoded = @gzdecode($body);
+	if ($decoded === false) {
+		return false;
+	}
+
+	return $decoded;
+}
+
 function cloudlog_http_should_abort_upload_loop($consecutive_transport_failures)
 {
 	return (int) $consecutive_transport_failures >= CLOUDLOG_HTTP_TRANSPORT_ABORT_THRESHOLD;

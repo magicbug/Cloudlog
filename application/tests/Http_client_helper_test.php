@@ -28,4 +28,15 @@ if (function_exists('curl_init')) {
 	curl_close($ch);
 }
 
+$plain = "<?xml version=\"1.0\"?><cty></cty>";
+assert(cloudlog_http_payload_is_gzip($plain) === false);
+assert(cloudlog_http_inflate_fetched_body($plain) === $plain);
+
+$gz_payload = gzencode($plain, 9);
+assert(cloudlog_http_payload_is_gzip($gz_payload) === true);
+assert(cloudlog_http_inflate_fetched_body($gz_payload) === $plain);
+
+$truncated_gzip = "\x1f\x8b\x08not-a-valid-gzip-stream";
+assert(cloudlog_http_inflate_fetched_body($truncated_gzip) === false);
+
 echo "Http_client_helper_test: OK\n";

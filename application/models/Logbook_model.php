@@ -949,13 +949,11 @@ class Logbook_model extends CI_Model
         $qso = $this->get_qso($last_id, true)->result();
 
         $adif = $CI->adifhelper->getAdifLine($qso[0]);
-        $webadif_result = $this->push_qso_to_webadif(
+        if ($this->push_qso_to_webadif(
           $result->webadifapiurl,
           $result->webadifapikey,
           $adif
-        );
-
-        if (is_array($webadif_result) && ($webadif_result['status'] ?? '') === 'OK') {
+        )) {
           $this->mark_webadif_qsos_sent([$last_id]);
         }
       }
@@ -1232,7 +1230,7 @@ class Logbook_model extends CI_Model
 	 * Function uploads a QSO to WebADIF consumer with the API given.
 	 * $adif contains a line with the QSO in the ADIF format.
 	 */
-  function push_qso_to_webadif($url, $apikey, $adif)
+  function push_qso_to_webadif($url, $apikey, $adif, &$transport_failure = null): bool
   {
     $this->load->helper('http_client');
 
@@ -1260,13 +1258,21 @@ class Logbook_model extends CI_Model
     $response = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
     if ($response === 200) {
-      return array('status' => 'OK', 'transport_failure' => false);
+      if ($transport_failure !== null) {
+        $transport_failure = false;
+      }
+      return true;
     }
-    return array(
-      'status' => 'error',
-      'message' => $errors !== '' ? $errors : 'HTTP ' . $response,
-      'transport_failure' => cloudlog_http_curl_errno_is_transport_failure($curl_errno) || $content === false,
-    );
+
+    $failed_transport = cloudlog_http_curl_errno_is_transport_failure($curl_errno) || $content === false;
+    if ($transport_failure !== null) {
+      $transport_failure = $failed_transport;
+    }
+    if ($failed_transport) {
+      log_message('error', 'webADIF upload transport failure: ' . ($errors !== '' ? $errors : 'HTTP ' . $response));
+    }
+
+    return false;
   }
 
   /*

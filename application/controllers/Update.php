@@ -194,26 +194,33 @@ class Update extends CI_Controller {
 		$this->load->helper('http_client');
 		$this->load->helper('useragent');
 
-		// Download latest file (gzip; cURL decompresses via CURLOPT_ENCODING).
+		// Club Log serves raw .gz bytes without Content-Encoding; inflate after fetch.
 		$url = "https://cdn.clublog.org/cty.php?api=a11c3235cd74b88212ce726857056939d52372bd";
-		$data = cloudlog_http_fetch_url($url, array(
+		$raw = cloudlog_http_fetch_url($url, array(
 			'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
 			'user_agent' => cloudlog_user_agent(),
 		));
-		if ($data === false) {
+		if ($raw === false) {
             // If the download from clublog.org fails, try cloudlog.org CDN.
             $url = "https://cdn.cloudlog.org/clublogxml.gz";
             log_message('info', 'Failed to download cty.xml from clublog.org, trying cloudlog.org CDN');
-			$data = cloudlog_http_fetch_url($url, array(
+			$raw = cloudlog_http_fetch_url($url, array(
 				'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
 				'user_agent' => cloudlog_user_agent(),
 			));
 
-            if ($data === false) {
+            if ($raw === false) {
                 $this->update_status("FAILED: Could not download from clublog.org or cloudlog.org");
                 log_message('error', 'FAILED: Could not download exceptions from clublog.org or cloudlog.org');
                 return;
             }
+		}
+
+		$data = cloudlog_http_inflate_fetched_body($raw);
+		if ($data === false) {
+			$this->update_status("FAILED: Could not decompress DXCC data from Club Log");
+			log_message('error', 'FAILED: gzip decompression failed for cty.xml download');
+			return;
 		}
 
 		if (file_put_contents($this->make_update_path("cty.xml"), $data) === FALSE) {
@@ -315,12 +322,18 @@ class Update extends CI_Controller {
         $url = "https://cdn.clublog.org/clublog.scp.gz";
         set_time_limit(300);
         echo "Downloading Club Log SCP file...<br>";
-        $data = cloudlog_http_fetch_url($url, array(
+        $raw = cloudlog_http_fetch_url($url, array(
             'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
             'user_agent' => cloudlog_user_agent(),
         ));
-        if ($data !== false)
+        if ($raw !== false)
         {
+            $data = cloudlog_http_inflate_fetched_body($raw);
+            if ($data === false) {
+                echo "FAILED: Could not decompress Club Log SCP data";
+                log_message('error', 'FAILED: gzip decompression failed for clublog.scp.gz');
+                return;
+            }
             if (file_put_contents($strFile, $data) !== FALSE)
             {
                 $nCount = count(file($strFile));

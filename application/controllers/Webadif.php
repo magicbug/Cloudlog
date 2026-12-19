@@ -66,9 +66,10 @@ class Webadif extends CI_Controller {
 		if ($data['qsos']) {
 			foreach ($data['qsos']->result() as $qso) {
 				$adif = $CI->adifhelper->getAdifLine($qso);
-				$result = $this->logbook_model->push_qso_to_webadif($webadif_api_url, $webadif_api_key, $adif);
+				$transport_failure = false;
+				$result = $this->logbook_model->push_qso_to_webadif($webadif_api_url, $webadif_api_key, $adif, $transport_failure);
 
-				if (is_array($result) && ($result['status'] ?? '') === 'OK') {
+				if ($result) {
 					$this->logbook_model->mark_webadif_qsos_sent([$qso->COL_PRIMARY_KEY]);
 					$i++;
 					$transport_failures = 0;
@@ -76,7 +77,7 @@ class Webadif extends CI_Controller {
 					$errorMessage = 'QO-100 Dx Club upload failed for qso: Call: ' . $qso->COL_CALL . ' Band: ' . $qso->COL_BAND . ' Mode: ' . $qso->COL_MODE . ' Time: ' . $qso->COL_TIME_ON;
 					log_message('error', $errorMessage);
 					$errormessages[] = $errorMessage;
-					if (is_array($result) && !empty($result['transport_failure'])) {
+					if ($transport_failure) {
 						$transport_failures++;
 						if (cloudlog_http_should_abort_upload_loop($transport_failures)) {
 							log_message('error', 'webADIF upload stopped for station_id ' . $station_id . ' after ' . $transport_failures . ' consecutive transport failures');
