@@ -1669,7 +1669,7 @@ $(document).ready(function() {
         <script src="<?php echo base_url(); ?>assets/js/winkey.js"></script>
     <?php } elseif ($this->session->userdata('isWinkeyEnabled') && $this->session->userdata('isWinkeyWebsocketEnabled')) { ?>
         <script>
-            console.log('Winkey Websocket enabled');
+            console.log('CW Websocket enabled');
             
             // Mode detection for WebSocket Winkey
             document.addEventListener('DOMContentLoaded', function() {

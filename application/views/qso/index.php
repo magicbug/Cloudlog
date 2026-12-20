@@ -952,7 +952,7 @@
       <?php if ($this->session->userdata('isWinkeyEnabled') && $this->session->userdata('isWinkeyWebsocketEnabled')) { ?>
         <div id="winkey" class="card winkey-settings" style="margin-bottom: 10px; display: none;">
           <div class="card-header">
-            <h4 style="font-size: 16px; font-weight: bold;" class="card-title">Winkey Web Sockets
+            <h4 style="font-size: 16px; font-weight: bold;" class="card-title">CW Web Sockets
 
               <div id="cw_socket_status" class="badge text-bg-danger">
                 Status: Disconnected
@@ -978,7 +978,7 @@
             <div class="modal-dialog modal-dialog-centered">
               <div class="modal-content">
                 <div class="modal-header">
-                  <h5 class="modal-title" id="winkeyRelaySettingsLabel">Winkey Relay Settings</h5>
+                  <h5 class="modal-title" id="winkeyRelaySettingsLabel">CW Relay Settings</h5>
                   <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
@@ -1100,7 +1100,7 @@
 
         <div id="winkey" class="card winkey-settings" style="margin-bottom: 10px; display: none;">
           <div class="card-header">
-            <h4 style="font-size: 16px; font-weight: bold;" class="card-title">Winkey
+            <h4 style="font-size: 16px; font-weight: bold;" class="card-title">Winkey (browser serial)
 
               <button id="connectButton" class="btn btn-primary">Connect</button>
 

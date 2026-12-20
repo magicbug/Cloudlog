@@ -1492,8 +1492,8 @@ $submit_label = $is_add ? lang('account_create_account') : lang('account_save_ac
 
 									<div class="setting-switch-row">
 										<div>
-											<label class="setting-switch-label" for="user_winkey_websocket">Winkey Web Sockets</label>
-											<p class="setting-switch-desc text-muted">Connect to your Winkeyer interface over WebSockets.</p>
+											<label class="setting-switch-label" for="user_winkey_websocket">CW Web Sockets</label>
+											<p class="setting-switch-desc text-muted">Connect to Cloudlog Aurora over WebSockets. Aurora can key a Winkeyer or a DTR/RTS serial interface.</p>
 										</div>
 										<div class="form-check form-switch">
 											<input name="user_winkey_websocket" class="form-check-input" type="checkbox" role="switch" id="user_winkey_websocket" value="1" <?php if ($user_winkey_websocket == 1) echo 'checked'; ?>>
