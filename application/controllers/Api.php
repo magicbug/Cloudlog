@@ -206,8 +206,10 @@ class API extends CI_Controller
 				$result['station_id'] = $row->station_id;
 				$result['station_profile_name'] = $row->station_profile_name;
 				$result['station_gridsquare'] = $row->station_gridsquare;
-				$result['station_callsign'] = $row->station_callsign;;
+				$result['station_callsign'] = $row->station_callsign;
 				$result['station_active'] = $row->station_active;
+				$result['station_city'] = $row->station_city;
+				$result['station_country'] = $row->station_country;
 				array_push($station_ids, $result);
 			}
 			echo json_encode($station_ids);
