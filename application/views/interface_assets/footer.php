@@ -1283,12 +1283,21 @@ $(document).ready(function() {
                     $('.status').html(result).show();
                 });
             }
+
+            function loadRotatorStatus() {
+                $.get('rotator/status/', function(result) {
+                    $('#rotator-loading').hide();
+                    $('.rotator-status').html(result).show();
+                });
+            }
             
             // Load immediately
             loadRadioStatus();
+            loadRotatorStatus();
             
             // Then refresh every 2 seconds
             setInterval(loadRadioStatus, 2000);
+            setInterval(loadRotatorStatus, 2000);
         });
     </script>
 <?php } ?>
@@ -1651,6 +1660,7 @@ $(document).ready(function() {
 
     <script src="<?php echo base_url(); ?>assets/js/offline-qso-queue.js?<?php echo filemtime(FCPATH . 'assets/js/offline-qso-queue.js'); ?>"></script>
     <script src="<?php echo base_url(); ?>assets/js/sections/qso.js?<?php echo filemtime(FCPATH . 'assets/js/sections/qso.js'); ?>"></script>
+    <script src="<?php echo base_url(); ?>assets/js/sections/rotator.js?<?php echo filemtime(FCPATH . 'assets/js/sections/rotator.js'); ?>"></script>
     <script src="<?php echo base_url(); ?>assets/js/cw-sidetone.js"></script>
     <?php if (isset($isRemoteOperationEnabled) ? $isRemoteOperationEnabled : $this->session->userdata('isRemoteOperationEnabled')) { ?>
         <script src="<?php echo base_url(); ?>assets/js/remote-operation.js"></script>
@@ -5143,6 +5153,7 @@ $(document).ready(function() {
     </script>
     <script src="<?php echo base_url(); ?>assets/js/offline-qso-queue.js?<?php echo filemtime(FCPATH . 'assets/js/offline-qso-queue.js'); ?>"></script>
     <script src="<?php echo base_url(); ?>assets/js/sections/contesting.js?<?php echo filemtime(FCPATH . 'assets/js/sections/contesting.js'); ?>"></script>
+    <script src="<?php echo base_url(); ?>assets/js/sections/rotator.js?<?php echo filemtime(FCPATH . 'assets/js/sections/rotator.js'); ?>"></script>
 <?php } ?>
 
 <?php if ($this->uri->segment(1) == "station") { ?>

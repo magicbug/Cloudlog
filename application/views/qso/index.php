@@ -215,6 +215,7 @@
           <span class="qso-pill-sep">|</span>
           <span id="qso-topbar-freq" class="font-monospace fw-bold small text-primary px-1"><?php echo $this->session->userdata('freq') ? htmlspecialchars($this->session->userdata('freq')) : '&mdash;'; ?></span>
         </div>
+        <?php $this->load->view('components/rotator_point_controls', array('rotators' => isset($rotators) ? $rotators : array(), 'rotator_ui_context' => 'qso')); ?>
       </div>
 
       <!-- Right: Favorites Dropdown + Bandmap -->
@@ -333,6 +334,9 @@
                     <small id="callsign_info" class="badge text-bg-secondary"></small>
                     <a id="lotw_link"><small id="lotw_info" class="badge text-bg-success"></small></a>
                     <small id="locator_info" class="badge text-bg-info font-monospace"></small>
+                    <?php if (!empty($rotators)) { ?>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" id="rotator-beam-lookup-btn" title="Beam to this station">Beam</button>
+                    <?php } ?>
                     <small id="qrz_info"></small>
                     <small id="hamqth_info"></small>
                   </div>

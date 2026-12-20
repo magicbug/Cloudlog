@@ -21,6 +21,7 @@ class QSO extends CI_Controller {
 	public function index()
 	{
 		$this->load->model('cat');
+		$this->load->model('rotator_model');
 		$this->load->model('stations');
 		$this->load->model('logbook_model');
 		$this->load->model('user_model');
@@ -33,6 +34,7 @@ class QSO extends CI_Controller {
 		$data['notice'] = false;
 		$data['stations'] = $this->stations->all_of_user();
 		$data['radios'] = $this->cat->radios();
+		$data['rotators'] = $this->db->table_exists('rotators') ? $this->rotator_model->rotators()->result() : array();
 		$data['query'] = $this->logbook_model->last_custom_paginated(5, 0);
 		$data['total_rows'] = $this->logbook_model->last_custom_count();
 		$data['total_pages'] = ceil($data['total_rows'] / 5);

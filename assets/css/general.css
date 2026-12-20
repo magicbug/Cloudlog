@@ -3805,3 +3805,25 @@ tr.htmx-swapping td {
 		padding: 0.3rem 0.5rem;
 	}
 }
+
+.rotator-point-pill {
+	background-color: var(--bs-tertiary-bg, rgba(127, 127, 127, 0.08));
+	border: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.12));
+	border-radius: 0.5rem;
+}
+
+.rotator-inline-select {
+	width: auto;
+	max-width: 140px;
+	text-overflow: ellipsis;
+	border: none !important;
+	background-color: transparent !important;
+	box-shadow: none !important;
+	padding-top: 0.1rem;
+	padding-bottom: 0.1rem;
+}
+
+.rotator-pill-sep {
+	opacity: 0.3;
+	user-select: none;
+}

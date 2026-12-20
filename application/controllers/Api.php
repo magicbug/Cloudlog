@@ -931,6 +931,199 @@ class API extends CI_Controller
 		echo json_encode($arr);
 	}
 
+	/* ENDPOINT for Rotator Status */
+
+	function rotator()
+	{
+		header('Content-type: application/json');
+
+		$this->load->model('api_model');
+		$this->load->model('rotator_model');
+
+		$obj = json_decode(file_get_contents("php://input"), true);
+
+		if (!isset($obj['key']) || !$this->api_model->authorize_write($obj['key'])) {
+			http_response_code(401);
+			echo json_encode(['status' => 'failed', 'reason' => "missing api key or insufficient rights (rw required)"]);
+			die();
+		}
+
+		$this->api_model->update_last_used($obj['key']);
+		$user_id = $this->api_model->key_userid($obj['key']);
+
+		if (!isset($obj['rotator']) || trim((string) $obj['rotator']) === '') {
+			http_response_code(400);
+			echo json_encode(['status' => 'failed', 'reason' => 'missing rotator']);
+			return;
+		}
+
+		$this->rotator_model->update($obj, $user_id);
+		echo json_encode(array('status' => 'success'));
+	}
+
+	/**
+	 * Get all pending rotator commands for Aurora
+	 * GET /api/rotator_commands_all_pending/{key}
+	 */
+	function rotator_commands_all_pending($key)
+	{
+		header('Content-type: application/json');
+
+		$this->load->model('api_model');
+		$this->load->model('rotator_model');
+
+		if (!$key || $this->api_model->authorize($key) == 0) {
+			http_response_code(401);
+			echo json_encode(['status' => 'failed', 'reason' => 'unauthorized']);
+			return;
+		}
+
+		$this->api_model->update_last_used($key);
+		$user_id = $this->api_model->key_userid($key);
+		$cleaned = $this->rotator_model->cleanup_expired_commands($user_id);
+		$commands = $this->rotator_model->get_all_pending_commands($user_id);
+
+		echo json_encode([
+			'status' => 'success',
+			'commands' => $commands,
+			'total_commands' => count($commands),
+			'expired_cleaned' => $cleaned,
+			'timestamp' => date('Y-m-d H:i:s')
+		]);
+	}
+
+	/**
+	 * Update rotator command status
+	 * POST /api/rotator_commands_update_status/{key}
+	 */
+	function rotator_commands_update_status($key)
+	{
+		header('Content-type: application/json');
+
+		$this->load->model('api_model');
+		$this->load->model('rotator_model');
+
+		if (!$key || !$this->api_model->authorize_write($key)) {
+			http_response_code(401);
+			echo json_encode(['status' => 'failed', 'reason' => 'unauthorized or insufficient rights (rw required)']);
+			return;
+		}
+
+		$this->api_model->update_last_used($key);
+		$user_id = $this->api_model->key_userid($key);
+		$input = json_decode(file_get_contents("php://input"), true);
+
+		if (!isset($input['command_id']) || !isset($input['status'])) {
+			http_response_code(400);
+			echo json_encode(['status' => 'failed', 'reason' => 'missing command_id or status']);
+			return;
+		}
+
+		$valid_statuses = ['PROCESSING', 'COMPLETED', 'FAILED'];
+		if (!in_array($input['status'], $valid_statuses)) {
+			http_response_code(400);
+			echo json_encode(['status' => 'failed', 'reason' => 'invalid status']);
+			return;
+		}
+
+		$command = $this->rotator_model->get_command($input['command_id'], $user_id);
+		if (!$command) {
+			http_response_code(404);
+			echo json_encode(['status' => 'failed', 'reason' => 'command not found']);
+			return;
+		}
+
+		$error_message = isset($input['error_message']) ? $input['error_message'] : null;
+		$result = $this->rotator_model->update_command_status($input['command_id'], $input['status'], $error_message);
+
+		if ($result) {
+			echo json_encode(['status' => 'success', 'updated' => true]);
+		} else {
+			http_response_code(500);
+			echo json_encode(['status' => 'failed', 'reason' => 'update failed']);
+		}
+	}
+
+	/**
+	 * Queue a rotator command
+	 * POST /api/rotator_commands_queue/{key}
+	 */
+	function rotator_commands_queue($key)
+	{
+		header('Content-type: application/json');
+
+		$this->load->model('api_model');
+		$this->load->model('rotator_model');
+
+		if (!$key || !$this->api_model->authorize_write($key)) {
+			http_response_code(401);
+			echo json_encode(['status' => 'failed', 'reason' => 'unauthorized or insufficient rights (rw required)']);
+			return;
+		}
+
+		$this->api_model->update_last_used($key);
+		$user_id = $this->api_model->key_userid($key);
+		$input = json_decode(file_get_contents("php://input"), true);
+
+		if (!isset($input['command_type'])) {
+			http_response_code(400);
+			echo json_encode(['status' => 'failed', 'reason' => 'missing command_type']);
+			return;
+		}
+
+		$valid_types = ['SET_POS', 'SET_AZ', 'SET_EL'];
+		if (!in_array($input['command_type'], $valid_types)) {
+			http_response_code(400);
+			echo json_encode(['status' => 'failed', 'reason' => 'invalid command_type']);
+			return;
+		}
+
+		$rotator_id = null;
+		if (isset($input['rotator_name'])) {
+			$rotator_query = $this->db->select('id')
+				->where('rotator', $input['rotator_name'])
+				->where('user_id', $user_id)
+				->get('rotators');
+
+			if ($rotator_query->num_rows() == 0) {
+				http_response_code(404);
+				echo json_encode(['status' => 'failed', 'reason' => 'rotator not found']);
+				return;
+			}
+
+			$rotator_id = $rotator_query->row()->id;
+		} elseif (isset($input['rotator_id'])) {
+			$rotator_id = $input['rotator_id'];
+		} else {
+			http_response_code(400);
+			echo json_encode(['status' => 'failed', 'reason' => 'missing rotator_id or rotator_name']);
+			return;
+		}
+
+		$command_data = array(
+			'rotator_id' => $rotator_id,
+			'user_id' => $user_id,
+			'command_type' => $input['command_type'],
+			'expires_at' => date('Y-m-d H:i:s', strtotime('+30 minutes'))
+		);
+
+		if (isset($input['azimuth'])) $command_data['azimuth'] = $input['azimuth'];
+		if (isset($input['elevation'])) $command_data['elevation'] = $input['elevation'];
+		if (isset($input['station_id'])) $command_data['station_id'] = $input['station_id'];
+
+		$command_id = $this->rotator_model->queue_command($command_data);
+		if ($command_id) {
+			echo json_encode([
+				'status' => 'success',
+				'command_id' => $command_id,
+				'message' => 'Command queued successfully'
+			]);
+		} else {
+			http_response_code(500);
+			echo json_encode(['status' => 'failed', 'reason' => 'failed to queue command']);
+		}
+	}
+
 	/*
 	 * Radio Commands API Functions for Aurora Desktop App
 	 */

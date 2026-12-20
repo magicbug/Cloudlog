@@ -261,6 +261,21 @@ class Dashboard extends CI_Controller
 		$this->load->view('components/radio_display_table', $data);
 	}
 
+	function rotator_display_component()
+	{
+		if ($this->user_model->validate_session() == 0) {
+			return;
+		}
+
+		if (!$this->db->table_exists('rotators')) {
+			return;
+		}
+
+		$this->load->model('rotator_model');
+		$data['rotator_status'] = $this->rotator_model->recent_status();
+		$this->load->view('components/rotator_display_table', $data);
+	}
+
 	function upcoming_dxcc_component()
 	{
 

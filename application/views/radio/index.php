@@ -2,7 +2,7 @@
 
 	<?php $this->load->view('awards/components/topbar', array(
 		'title' => $page_title,
-		'subtitle' => 'Monitor connected radios and CAT hardware interfaces',
+		'subtitle' => 'Monitor connected radios, rotators, and CAT hardware interfaces',
 		'icon' => 'fas fa-plug',
 		'actions' => array(
 			array(
@@ -10,6 +10,12 @@
 				'url' => site_url('commands'),
 				'icon' => 'fas fa-terminal',
 				'class' => 'btn-primary',
+			),
+			array(
+				'label' => 'Rotator Commands',
+				'url' => site_url('commands#rotator-commands'),
+				'icon' => 'fas fa-compass',
+				'class' => 'btn-outline-primary',
 			),
 		),
 	)); ?>
@@ -47,6 +53,24 @@
 				<span class="badge text-bg-info"><i class="fas fa-book me-1"></i>Info</span> 
 				You can find out how to use the <a href="https://docs.cloudlog.org/guide/radios/" target="_blank">radio functions <i class="fas fa-external-link-alt ms-1"></i></a> in the documentation.
 			</p>
+		</div>
+	</div>
+
+	<div class="card mt-3">
+		<div class="card-header">
+			<h5 class="mb-0"><i class="fas fa-compass me-2"></i>Active Rotators</h5>
+		</div>
+		<div class="card-body">
+			<p class="card-text"><i class="fas fa-info-circle me-2"></i>Below is a list of rotators reported by Cloudlog Aurora.</p>
+			<div class="table-responsive">
+				<div id="rotator-loading" class="text-center py-4">
+					<div class="spinner-border text-primary" role="status">
+						<span class="visually-hidden">Loading...</span>
+					</div>
+					<p class="mt-2 text-muted">Loading rotator status...</p>
+				</div>
+				<table class="table table-striped rotator-status" style="display: none;"></table>
+			</div>
 		</div>
 	</div>
 
