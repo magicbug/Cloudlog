@@ -38,6 +38,9 @@ class Wwff
 	public function info($ref) {
 		$url = 'https://www.cqgma.org/wwff_ref.php?ref='.$ref;
 
+		$CI =& get_instance();
+		$CI->load->helper('http_client');
+
 		// Let's use cURL instead of file_get_contents
 		// begin script
 		$ch = curl_init();
@@ -45,6 +48,7 @@ class Wwff
 		// basic curl options for all requests
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
 		curl_setopt($ch, CURLOPT_HEADER, 0);
+		cloudlog_http_apply_curl_timeouts($ch, CLOUDLOG_HTTP_CONNECT_TIMEOUT, 30);
 
 		// use the URL we built
 		curl_setopt($ch, CURLOPT_URL, $url);

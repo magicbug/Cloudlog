@@ -3,6 +3,12 @@
 /*	Controller to interact with the webADIF API */
 class Webadif extends CI_Controller {
 
+	function __construct()
+	{
+		parent::__construct();
+		require_cron_or_operator($this);
+	}
+
     /*
      * Upload QSO to webADIF
      * When called from the url cloudlog/webadif/upload, the function loops through all station_id's with a webADIF
@@ -41,9 +47,6 @@ class Webadif extends CI_Controller {
     function setOptions() {
         $this->config->load('config');
         ini_set('memory_limit', '-1');
-        ini_set('display_errors', 1);
-        ini_set('display_startup_errors', 1);
-        error_reporting(E_ALL);
     }
 
     /*
@@ -54,22 +57,33 @@ class Webadif extends CI_Controller {
         $i = 0;
         $data['qsos'] = $this->logbook_model->get_webadif_qsos($station_id, null, null, $trusted);
         $errormessages=array();
+        $transport_failures = 0;
 
         $CI =& get_instance();
         $CI->load->library('AdifHelper');
+        $CI->load->helper('http_client');
 
 		if ($data['qsos']) {
 			foreach ($data['qsos']->result() as $qso) {
 				$adif = $CI->adifhelper->getAdifLine($qso);
-				$result = $this->logbook_model->push_qso_to_webadif($webadif_api_url, $webadif_api_key, $adif);
+				$transport_failure = false;
+				$result = $this->logbook_model->push_qso_to_webadif($webadif_api_url, $webadif_api_key, $adif, $transport_failure);
 
 				if ($result) {
 					$this->logbook_model->mark_webadif_qsos_sent([$qso->COL_PRIMARY_KEY]);
 					$i++;
+					$transport_failures = 0;
 				} else {
 					$errorMessage = 'QO-100 Dx Club upload failed for qso: Call: ' . $qso->COL_CALL . ' Band: ' . $qso->COL_BAND . ' Mode: ' . $qso->COL_MODE . ' Time: ' . $qso->COL_TIME_ON;
 					log_message('error', $errorMessage);
 					$errormessages[] = $errorMessage;
+					if ($transport_failure) {
+						$transport_failures++;
+						if (cloudlog_http_should_abort_upload_loop($transport_failures)) {
+							log_message('error', 'webADIF upload stopped for station_id ' . $station_id . ' after ' . $transport_failures . ' consecutive transport failures');
+							break;
+						}
+					}
 				}
 			}
 			$result=[];

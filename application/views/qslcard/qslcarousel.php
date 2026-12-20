@@ -21,7 +21,12 @@
                     echo ' active';
                 }
                 echo '">';
-                echo '<img class="img-fluid w-qsl" src="' . base_url() . '/assets/qslcard/' . $image->filename .'" alt="QSL picture #'. $i++.'">';
+                $safe_name = safe_media_basename($image->filename);
+                if ($safe_name === null) {
+                    echo '</div>';
+                    continue;
+                }
+                echo '<img class="img-fluid w-qsl" src="' . html_escape(base_url() . '/assets/qslcard/' . rawurlencode($safe_name)) .'" alt="QSL picture #'. $i++.'">';
                 echo '</div>';
             }
         ?>

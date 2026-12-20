@@ -66,15 +66,17 @@ $config['public_search'] = FALSE;
 | Public Station Diary
 |--------------------------------------------------------------------------
 |
-| Enable or disable public Station Diary pages globally.
-| When disabled, all diary entries remain private regardless of per-entry
-| visibility flags.
+| Admin UI stores public_station_diary_enabled in the options table.
+| Do not set a default here: OptionsLib prefers config over DB, so a
+| static TRUE would make "Disabled" in admin ineffective.
 |
-| Default is: TRUE
+| Optional override (e.g. managed hosting): uncomment and set this key to
+| force enable or disable. Otherwise the options-table value is used; if
+| unset, application code defaults to enabled (TRUE).
 |
 */
 
-$config['public_station_diary_enabled'] = TRUE;
+// $config['public_station_diary_enabled'] = TRUE;
 
 /*
 |--------------------------------------------------------------------------

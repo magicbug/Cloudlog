@@ -144,10 +144,32 @@ class Stations extends CI_Model {
 
 		// Insert Records & return insert id //
 		if ($this->db->insert('station_profile', $data)===true) {
+			$this->invalidate_station_dashboard_caches($data['user_id']);
 			$station_user_list = $this->all_of_user()->result();
 			if ((count($station_user_list)>0) && (isset($station_user_list[intval(count($station_user_list)-1)]->station_id))) {
 				return $station_user_list[intval(count($station_user_list)-1)]->station_id;
 			}
+		}
+	}
+
+	private function invalidate_station_dashboard_caches($user_ids) {
+		$ids = is_array($user_ids) ? $user_ids : array($user_ids);
+		$unique_ids = array();
+		foreach ($ids as $id) {
+			$uid = (int) $id;
+			if ($uid > 0) {
+				$unique_ids[$uid] = $uid;
+			}
+		}
+		if (empty($unique_ids)) {
+			return;
+		}
+		$CI =& get_instance();
+		$CI->load->model('setup_model');
+		$CI->load->model('clublog_model');
+		foreach ($unique_ids as $uid) {
+			$CI->setup_model->invalidate_user_setup_counts_cache($uid);
+			$CI->clublog_model->invalidate_station_warning_cache($uid);
 		}
 	}
 
@@ -197,6 +219,7 @@ class Stations extends CI_Model {
 		$this->db->where('user_id', $this->session->userdata('user_id'));
 		$this->db->where('station_id', xss_clean($this->input->post('station_id', true)));
 		$this->db->update('station_profile', $data);
+		$this->invalidate_station_dashboard_caches($this->session->userdata('user_id'));
 	}
 
 	function delete($id) {
@@ -208,12 +231,16 @@ class Stations extends CI_Model {
 			return;
 		}
 
+		$owner_row = $this->db->select('user_id')->where('station_id', $clean_id)->get('station_profile')->row();
+		$owner_id = ($owner_row && isset($owner_row->user_id)) ? $owner_row->user_id : null;
+
 		// Delete QSOs
 		$this->db->where('station_id', $id);
 		$this->db->delete($this->config->item('table_name'));
 
 		// Delete Station Profile
 		$this->db->delete('station_profile', array('station_id' => $clean_id));
+		$this->invalidate_station_dashboard_caches(array($owner_id, $this->session->userdata('user_id')));
 	}
 
 	function deletelog($id) {
@@ -222,13 +249,38 @@ class Stations extends CI_Model {
         $this->db->delete($this->config->item('table_name'));
     }
 
+	/**
+	 * Claim an orphan station location (no owner) for the current user.
+	 * Stations already owned by anyone else cannot be claimed.
+	 *
+	 * @return bool True if ownership was assigned
+	 */
 	function claim_user($id) {
+		$clean_id = (int) $this->security->xss_clean($id);
+		if ($clean_id < 1) {
+			return false;
+		}
+
+		$new_owner_id = $this->session->userdata('user_id');
+
 		$data = array(
-				'user_id' => $this->session->userdata('user_id'),
+			'user_id' => $new_owner_id,
 		);
 
-		$this->db->where('station_id', $id);
+		$this->db->where('station_id', $clean_id);
+		$this->db->group_start();
+		$this->db->where('user_id IS NULL', null, false);
+		$this->db->or_where('user_id', '');
+		$this->db->or_where('user_id', 0);
+		$this->db->group_end();
 		$this->db->update('station_profile', $data);
+
+		if ($this->db->affected_rows() > 0) {
+			$this->invalidate_station_dashboard_caches(array($new_owner_id));
+			return true;
+		}
+
+		return false;
 	}
 
 	function ClaimAllStationLocations($id = NULL) {
@@ -238,11 +290,18 @@ class Stations extends CI_Model {
 			$id = $this->db->get("users")->row()->user_id;
 		}
 
+		$affected_users = array($id);
+		$existing_owners = $this->db->distinct()->select('user_id')->where('user_id IS NOT NULL', null, false)->get('station_profile')->result();
+		foreach ($existing_owners as $owner) {
+			$affected_users[] = $owner->user_id;
+		}
+
 		$data = array(
 				'user_id' => $id,
 		);
 
 		$this->db->update('station_profile', $data);
+		$this->invalidate_station_dashboard_caches($affected_users);
 	}
 
 	function CountAllStationLocations() {
@@ -398,62 +457,79 @@ class Stations extends CI_Model {
 		}
 	}
 
-    public function reassign($id) {
-		// Clean ID
+	/**
+	 * Attach orphan QSOs (no station_id) that match this profile's identity
+	 * fields onto the given station. Target station must belong to the
+	 * current user — never rewrite another user's QSOs.
+	 *
+	 * @return bool True if the update ran
+	 */
+	public function reassign($id) {
 		$clean_id = $this->security->xss_clean($id);
 
+		if (!$this->check_station_is_accessible($clean_id)) {
+			return false;
+		}
+
 		$this->db->select('station_profile.*, dxcc_entities.name as station_country');
-		$this->db->where('station_id', $clean_id);
+		$this->db->where('station_profile.station_id', $clean_id);
+		$this->db->where('station_profile.user_id', $this->session->userdata('user_id'));
 		$this->db->join('dxcc_entities', 'station_profile.station_dxcc = dxcc_entities.adif', 'left outer');
 		$query = $this->db->get('station_profile');
 
 		$row = $query->row();
-
-		//print_r($row);
+		if (!$row) {
+			return false;
+		}
 
 		$data = array(
-		        'station_id' => $id,
+			'station_id' => $clean_id,
 		);
 
 		$this->db->where('COL_STATION_CALLSIGN', $row->station_callsign);
 
-		if($row->station_iota != "") {
+		if ($row->station_iota != "") {
 			$this->db->where('COL_MY_IOTA', $row->station_iota);
 		}
 
-		if($row->station_sota != "") {
+		if ($row->station_sota != "") {
 			$this->db->where('COL_MY_SOTA_REF', $row->station_sota);
 		}
 
-		if($row->station_wwff != "") {
+		if ($row->station_wwff != "") {
 			$this->db->where('COL_MY_WWFF_REF', $row->station_wwff);
 		}
 
-		if($row->station_pota != "") {
+		if ($row->station_pota != "") {
 			$this->db->where('COL_MY_POTA_REF', $row->station_pota);
 		}
 
-		if($row->station_sig != "") {
+		if ($row->station_sig != "") {
 			$this->db->where('COL_MY_SIG', $row->station_sig);
 		}
 
-		if($row->station_sig_info != "") {
+		if ($row->station_sig_info != "") {
 			$this->db->where('COL_MY_SIG_INFO', $row->station_sig_info);
 		}
 
 		$this->db->where('COL_MY_COUNTRY', $row->station_country);
 
-		if( strpos($row->station_gridsquare, ',') !== false ) {
-		     $this->db->where('COL_MY_VUCC_GRIDS', $row->station_gridsquare);
+		if (strpos($row->station_gridsquare, ',') !== false) {
+			$this->db->where('COL_MY_VUCC_GRIDS', $row->station_gridsquare);
 		} else {
 			$this->db->where('COL_MY_GRIDSQUARE', $row->station_gridsquare);
 		}
 
+		// Only QSOs that still have no station — never re-point another user's log.
+		$this->db->group_start();
+		$this->db->where('station_id IS NULL', null, false);
+		$this->db->or_where('station_id', '');
+		$this->db->group_end();
+
 		$this->db->update($this->config->item('table_name'), $data);
 
-		$str = $this->db->last_query();
-
-    }
+		return true;
+	}
 
     function profile_exists() {
 	    $query = $this->db->get('station_profile');

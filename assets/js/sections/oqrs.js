@@ -1,5 +1,13 @@
 let station_id;
 
+function oqrsPublicPayload(extra) {
+    var data = extra || {};
+    if (typeof oqrs_public_slug !== 'undefined' && oqrs_public_slug) {
+        data.slug = oqrs_public_slug;
+    }
+    return data;
+}
+
 function loadStationInfo() {
 	station_id = $("#station").val();
     $(".resulttable").empty();
@@ -7,7 +15,7 @@ function loadStationInfo() {
     $.ajax({
         url: base_url+'index.php/oqrs/get_station_info',
         type: 'post',
-        data: {'station_id': station_id},
+        data: oqrsPublicPayload({'station_id': station_id}),
         success: function (data) {
             if (data.count > 0) {
                 $(".resulttable").append('<br />' + data.count + ' Qsos logged between ' + data.mindate + ' and ' + data.maxdate + '.<br /><br />');
@@ -37,7 +45,7 @@ function searchOqrs() {
     $.ajax({
         url: base_url+'index.php/oqrs/get_qsos',
         type: 'post',
-        data: {'station_id': station_id, 'callsign': $("#oqrssearch").val().toUpperCase()},
+        data: oqrsPublicPayload({'station_id': station_id, 'callsign': $("#oqrssearch").val().toUpperCase()}),
         success: function (data) {
             $(".searchinfo").append(data);
         }
@@ -49,10 +57,9 @@ function searchOqrsGrouped() {
     $.ajax({
         url: base_url+'index.php/oqrs/get_qsos_grouped',
         type: 'post',
-        data: {
-            'callsign': $("#oqrssearch").val().toUpperCase(),
-            'slug': typeof oqrs_public_slug !== 'undefined' ? oqrs_public_slug : ''
-        },
+        data: oqrsPublicPayload({
+            'callsign': $("#oqrssearch").val().toUpperCase()
+        }),
         success: function (data) {
             $(".searchinfo").append(data);
             $('.qsotime').change(function() {
@@ -99,7 +106,7 @@ function notInLog() {
     $.ajax({
         url: base_url + 'index.php/oqrs/not_in_log',
         type: 'post',
-        data: {'station_id': station_id, 'callsign': $("#oqrssearch").val().toUpperCase()},
+        data: oqrsPublicPayload({'station_id': station_id, 'callsign': $("#oqrssearch").val().toUpperCase()}),
         success: function(html) {
             $(".searchinfo").html(html);
             $('.qsotime').change(function() {
@@ -142,12 +149,12 @@ function saveNotInLogRequest() {
             $.ajax({
                 url: base_url+'index.php/oqrs/save_not_in_log',
                 type: 'post',
-                data: { 'station_id': station_id,
+                data: oqrsPublicPayload({ 'station_id': station_id,
                         'callsign': $("#oqrssearch").val().toUpperCase(),
                         'email': $("#emailInput").val(),
                         'message': $("#messageInput").val(),
                         'qsos': qsos
-                },
+                }),
                 success: function (data) {
                     $(".stationinfo").empty();
                     $(".searchinfo").empty();
@@ -189,7 +196,7 @@ function requestOqrs() {
     $.ajax({
         url: base_url + 'index.php/oqrs/request_form',
         type: 'post',
-        data: {'station_id': station_id, 'callsign': $("#oqrssearch").val().toUpperCase()},
+        data: oqrsPublicPayload({'station_id': station_id, 'callsign': $("#oqrssearch").val().toUpperCase()}),
         success: function(html) {
             $(".searchinfo").html(html);
             /* time input shortcut */
@@ -259,13 +266,13 @@ function submitOqrsRequest() {
             $.ajax({
                 url: base_url+'index.php/oqrs/save_oqrs_request',
                 type: 'post',
-                data: { 'station_id': station_id,
+                data: oqrsPublicPayload({ 'station_id': station_id,
                         'callsign': $("#oqrssearch").val().toUpperCase(),
                         'email': $("#emailInput").val(),
                         'message': $("#messageInput").val(),
                         'qsos': qsos,
                         'qslroute': $('input[name="qslroute"]:checked').val()
-                },
+                }),
                 success: function (data) {
                     $(".resulttable").empty();
                     $(".stationinfo").empty();
@@ -306,13 +313,13 @@ function submitOqrsRequestGrouped() {
             $.ajax({
                 url: base_url+'index.php/oqrs/save_oqrs_request_grouped',
                 type: 'post',
-                data: {
+                data: oqrsPublicPayload({
                         'callsign': $("#oqrssearch").val().toUpperCase(),
                         'email': $("#emailInput").val(),
                         'message': $("#messageInput").val(),
                         'qsos': qsos,
                         'qslroute': $('input[name="qslroute"]:checked').val()
-                },
+                }),
                 success: function (data) {
                     $(".stationinfo").empty();
                     $(".searchinfo").empty();

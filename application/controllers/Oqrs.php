@@ -30,6 +30,19 @@ class Oqrs extends CI_Controller {
 		}
 	}
 
+	private function public_slug_from_request() {
+		return trim((string) $this->input->post('slug', true));
+	}
+
+	/**
+	 * Public OQRS endpoints may only touch stations with oqrs=1.
+	 * When a public slug is posted, the station must belong to that logbook.
+	 */
+	private function require_public_oqrs_station($station_id) {
+		$this->load->model('oqrs_model');
+		return $this->oqrs_model->is_public_oqrs_station($station_id, $this->public_slug_from_request());
+	}
+
 	function _remap($method, $params = array()) {
 		$reserved = array(
 			'get_station_info',
@@ -95,19 +108,30 @@ class Oqrs extends CI_Controller {
     }
 
 	public function get_station_info() {
-		$this->load->model('oqrs_model');
-		$result = $this->oqrs_model->get_station_info($this->input->post('station_id'));
-
+		$station_id = (int) $this->input->post('station_id');
 		header('Content-Type: application/json');
+		if (!$this->require_public_oqrs_station($station_id)) {
+			echo json_encode((object) array('count' => 0, 'mindate' => null, 'maxdate' => null));
+			return;
+		}
+
+		$this->load->model('oqrs_model');
+		$result = $this->oqrs_model->get_station_info($station_id);
 		echo json_encode($result);
 	}
 
 	public function get_qsos() {
+		$station_id = (int) $this->input->post('station_id');
+		if (!$this->require_public_oqrs_station($station_id)) {
+			show_error('Invalid station.', 403);
+			return;
+		}
+
 		$this->load->model('bands');
-		$data['bands'] = $this->bands->get_worked_bands_oqrs($this->security->xss_clean($this->input->post('station_id')));
+		$data['bands'] = $this->bands->get_worked_bands_oqrs($station_id);
 
 		$this->load->model('oqrs_model');
-		$result = $this->oqrs_model->get_qsos($this->input->post('station_id'), $this->input->post('callsign'), $data['bands']);
+		$result = $this->oqrs_model->get_qsos($station_id, $this->input->post('callsign'), $data['bands']);
 		$data['callsign'] = $this->security->xss_clean($this->input->post('callsign'));
 		$data['result'] = $result['qsoarray'];
 		$data['qsocount'] = $result['qsocount'];
@@ -157,13 +181,16 @@ class Oqrs extends CI_Controller {
 	}
 
 	public function save_not_in_log() {
-		$station_ids = array();
+		$station_id = (int) $this->input->post('station_id');
+		if (!$this->require_public_oqrs_station($station_id)) {
+			show_error('Invalid station.', 403);
+			return;
+		}
 
 		$postdata = $this->input->post();
 		$this->load->model('oqrs_model');
 		$this->oqrs_model->save_not_in_log($postdata);
-		array_push($station_ids, xss_clean($this->input->post('station_id')));
-		$this->alert_oqrs_request($postdata, $station_ids);
+		$this->alert_oqrs_request($postdata, array($station_id));
 	}
 
 	/*
@@ -177,6 +204,11 @@ class Oqrs extends CI_Controller {
 		// Ensure station_id is a valid integer
 		if (!is_numeric($station_id) || intval($station_id) <= 0) {
 			show_error('Invalid station ID provided.', 400);
+			return;
+		}
+
+		if (!$this->require_public_oqrs_station($station_id)) {
+			show_error('Invalid station.', 403);
 			return;
 		}
 		
@@ -218,6 +250,12 @@ class Oqrs extends CI_Controller {
 	}
 
 	public function save_oqrs_request() {
+		$station_id = (int) $this->input->post('station_id');
+		if (!$this->require_public_oqrs_station($station_id)) {
+			show_error('Invalid station.', 403);
+			return;
+		}
+
 		$postdata = $this->input->post();
 		$this->load->model('oqrs_model');
 		$station_ids = $this->oqrs_model->save_oqrs_request($postdata);
@@ -226,7 +264,18 @@ class Oqrs extends CI_Controller {
 
 	public function save_oqrs_request_grouped() {
 		$postdata = $this->input->post();
+		$qsos = isset($postdata['qsos']) && is_array($postdata['qsos']) ? $postdata['qsos'] : array();
+		$slug = $this->public_slug_from_request();
 		$this->load->model('oqrs_model');
+
+		foreach ($qsos as $qso) {
+			$station_id = isset($qso[4]) ? (int) $qso[4] : 0;
+			if (!$this->oqrs_model->is_public_oqrs_station($station_id, $slug)) {
+				show_error('Invalid station.', 403);
+				return;
+			}
+		}
+
 		$station_ids = $this->oqrs_model->save_oqrs_request_grouped($postdata);
 		$this->alert_oqrs_request($postdata, $station_ids);
 	}

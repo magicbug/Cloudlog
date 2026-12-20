@@ -51,7 +51,7 @@ $load_fancybox = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbook
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/Control.FullScreen.js"></script>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Maidenhead.qrb.js"></script>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Terminator.js"></script>
-    <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Moon.js"></script>
+    <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Moon.js?v=<?php echo @filemtime(FCPATH . 'assets/js/leaflet/L.Moon.js'); ?>"></script>
     <?php if ($this->uri->segment(1) == "activators") { ?>
         <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Maidenhead.activators.js"></script>
     <?php } ?>
@@ -89,8 +89,7 @@ if ($this->session->userdata('user_id') != null) {
         $this->optionslib->update('version_dialog_header', $this->lang->line('options_version_dialog'), 'yes');
     }
     if ($versionDialog != "disabled") {
-        $confirmed = $this->user_options_model->get_options('version_dialog', array('option_name' => 'confirmed'))->result();
-        $confirmation_value = (isset($confirmed[0]->option_value)) ? $confirmed[0]->option_value : 'false';
+        $confirmation_value = $this->user_options_model->get_version_dialog_confirmed();
         if ($confirmation_value != 'true') {
             $this->user_options_model->set_option('version_dialog', 'confirmed', array('boolean' => $confirmation_value));
 ?><script>
@@ -120,15 +119,15 @@ if ($this->session->userdata('user_id') != null) {
 
 <?php if ($this->uri->segment(1) == "awards" && ($this->uri->segment(2) == "cq")) { ?>
     <script src="<?php echo base_url(); ?>assets/js/Polyline.encoded.js"></script>
-    <script id="cqmapjs" type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/cqmap.js" tileUrl="<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>"></script>
+    <script id="cqmapjs" type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/cqmap.js" tileUrl="<?php echo html_escape($this->optionslib->get_option('option_map_tile_server')); ?>"></script>
 <?php } ?>
 
 <?php if ($this->uri->segment(1) == "awards" && ($this->uri->segment(2) == "iota")) { ?>
-    <script id="iotamapjs" type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/iotamap.js" tileUrl="<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>"></script>
+    <script id="iotamapjs" type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/iotamap.js" tileUrl="<?php echo html_escape($this->optionslib->get_option('option_map_tile_server')); ?>"></script>
 <?php } ?>
 
 <?php if ($this->uri->segment(1) == "awards" && ($this->uri->segment(2) == "dxcc")) { ?>
-    <script id="dxccmapjs" type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/dxccmap.js" tileUrl="<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>"></script>
+    <script id="dxccmapjs" type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/dxccmap.js" tileUrl="<?php echo html_escape($this->optionslib->get_option('option_map_tile_server')); ?>"></script>
 <?php } ?>
 
 <?php if ($this->uri->segment(1) == "statistics") { ?>
@@ -866,7 +865,7 @@ $(document).ready(function() {
 
         var maidenhead = new L.maidenheadactivators(grid_four).addTo(map);
 
-        var osmUrl = '<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>';
+        var osmUrl = <?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>;
         var osmAttrib = 'Map data © <a href="https://openstreetmap.org">OpenStreetMap</a> contributors';
         var osm = new L.TileLayer(osmUrl, {
             minZoom: 1,
@@ -880,7 +879,7 @@ $(document).ready(function() {
 
 <?php if ($this->uri->segment(1) == "map" && $this->uri->segment(2) == "custom") { ?>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Maidenhead.js"></script>
-    <script id="leafembed" type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/leafembed.js" tileUrl="<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>"></script>
+    <script id="leafembed" type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/leafembed.js" tileUrl="<?php echo html_escape($this->optionslib->get_option('option_map_tile_server')); ?>"></script>
     <script type="text/javascript">
         $(function() {
             $('[data-bs-toggle="tooltip"]').tooltip()
@@ -1070,8 +1069,8 @@ $(document).ready(function() {
 
         var qso_loc = '<?php echo site_url('map/map_plot_json'); ?>';
         var q_zoom = 3;
-        var osmUrl = '<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>';
-        var osmCopyright = '<?php echo $this->optionslib->get_option('map_tile_server_copyright'); ?>';
+        var osmUrl = <?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>;
+        var osmCopyright = <?php echo json_encode($this->optionslib->get_option('map_tile_server_copyright')); ?>;
 
         var redIconImg = L.icon({
             iconUrl: icon_dot_url,
@@ -1151,8 +1150,8 @@ $(document).ready(function() {
             var moonEnabled = <?php echo (isset($dashboard_map_moon) && $dashboard_map_moon) ? 'true' : 'false'; ?>;
             var moonLayer = L.moon({
                 color: '#3d7ea6',
-                fillColor: '#9ec9e8',
-                fillOpacity: 0.28,
+                fillColor: '#001f3f',
+                fillOpacity: 0.18,
                 weight: 1.5,
                 interactive: false
             });
@@ -1284,12 +1283,21 @@ $(document).ready(function() {
                     $('.status').html(result).show();
                 });
             }
+
+            function loadRotatorStatus() {
+                $.get('rotator/status/', function(result) {
+                    $('#rotator-loading').hide();
+                    $('.rotator-status').html(result).show();
+                });
+            }
             
             // Load immediately
             loadRadioStatus();
+            loadRotatorStatus();
             
             // Then refresh every 2 seconds
             setInterval(loadRadioStatus, 2000);
+            setInterval(loadRotatorStatus, 2000);
         });
     </script>
 <?php } ?>
@@ -1616,7 +1624,7 @@ $(document).ready(function() {
     <script src="<?php echo base_url(); ?>assets/plugins/quill/quill.min.js"></script>
     
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.Maidenhead.js"></script>
-    <script id="leafembed" type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/leafembed.js" tileUrl="<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>"></script>
+    <script id="leafembed" type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/leafembed.js" tileUrl="<?php echo html_escape($this->optionslib->get_option('option_map_tile_server')); ?>"></script>
     <script type="text/javascript">
         $(function() {
             $('[data-bs-toggle="tooltip"]').tooltip()
@@ -1652,6 +1660,7 @@ $(document).ready(function() {
 
     <script src="<?php echo base_url(); ?>assets/js/offline-qso-queue.js?<?php echo filemtime(FCPATH . 'assets/js/offline-qso-queue.js'); ?>"></script>
     <script src="<?php echo base_url(); ?>assets/js/sections/qso.js?<?php echo filemtime(FCPATH . 'assets/js/sections/qso.js'); ?>"></script>
+    <script src="<?php echo base_url(); ?>assets/js/sections/rotator.js?<?php echo filemtime(FCPATH . 'assets/js/sections/rotator.js'); ?>"></script>
     <script src="<?php echo base_url(); ?>assets/js/cw-sidetone.js"></script>
     <?php if (isset($isRemoteOperationEnabled) ? $isRemoteOperationEnabled : $this->session->userdata('isRemoteOperationEnabled')) { ?>
         <script src="<?php echo base_url(); ?>assets/js/remote-operation.js"></script>
@@ -2267,9 +2276,9 @@ $(document).ready(function() {
             error: function() {},
         });
 
-        L.tileLayer('<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>', {
+        L.tileLayer(<?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>, {
             maxZoom: 18,
-            attribution: '<?php echo $this->optionslib->get_option('option_map_tile_server_copyright'); ?>',
+            attribution: <?php echo json_encode($this->optionslib->get_option('option_map_tile_server_copyright')); ?>,
             id: 'mapbox.streets'
         }).addTo(mymap);
     </script>
@@ -3054,9 +3063,9 @@ $(document).ready(function() {
     <script>
         var mymap = L.map('map').setView([lat, long], 5);
 
-        L.tileLayer('<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>', {
+        L.tileLayer(<?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>, {
             maxZoom: 18,
-            attribution: '<?php echo $this->optionslib->get_option('option_map_tile_server_copyright'); ?>',
+            attribution: <?php echo json_encode($this->optionslib->get_option('option_map_tile_server_copyright')); ?>,
             id: 'mapbox.streets'
         }).addTo(mymap);
 
@@ -3160,9 +3169,9 @@ $(document).ready(function() {
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.MaidenheadColoured.js"></script>
 
     <script>
-        var layer = L.tileLayer('<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>', {
+        var layer = L.tileLayer(<?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>, {
             maxZoom: 18,
-            attribution: '<?php echo $this->optionslib->get_option('option_map_tile_server_copyright'); ?>',
+            attribution: <?php echo json_encode($this->optionslib->get_option('option_map_tile_server_copyright')); ?>,
             id: 'mapbox.streets'
         });
 
@@ -3313,9 +3322,9 @@ $(document).ready(function() {
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/L.MaidenheadColoured.js"></script>
 
     <script>
-        var layer = L.tileLayer('<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>', {
+        var layer = L.tileLayer(<?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>, {
             maxZoom: 18,
-            attribution: '<?php echo $this->optionslib->get_option('option_map_tile_server_copyright'); ?>',
+            attribution: <?php echo json_encode($this->optionslib->get_option('option_map_tile_server_copyright')); ?>,
             id: 'mapbox.streets'
         });
 
@@ -3494,9 +3503,9 @@ $(document).ready(function() {
                         var callsign = $("#callsign").text();
                         var mymap = L.map('mapqso').setView([lat, long], 5);
 
-                        var tiles = L.tileLayer('<?php echo $this->optionslib->get_option('option_map_tile_server'); ?>', {
+                        var tiles = L.tileLayer(<?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>, {
                             maxZoom: 18,
-                            attribution: '<?php echo $this->optionslib->get_option('option_map_tile_server_copyright'); ?>',
+                            attribution: <?php echo json_encode($this->optionslib->get_option('option_map_tile_server_copyright')); ?>,
                         }).addTo(mymap);
 
 
@@ -5144,6 +5153,7 @@ $(document).ready(function() {
     </script>
     <script src="<?php echo base_url(); ?>assets/js/offline-qso-queue.js?<?php echo filemtime(FCPATH . 'assets/js/offline-qso-queue.js'); ?>"></script>
     <script src="<?php echo base_url(); ?>assets/js/sections/contesting.js?<?php echo filemtime(FCPATH . 'assets/js/sections/contesting.js'); ?>"></script>
+    <script src="<?php echo base_url(); ?>assets/js/sections/rotator.js?<?php echo filemtime(FCPATH . 'assets/js/sections/rotator.js'); ?>"></script>
 <?php } ?>
 
 <?php if ($this->uri->segment(1) == "station") { ?>

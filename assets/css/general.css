@@ -2388,6 +2388,20 @@ tr.htmx-swapping td {
 	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
+/* EME initials grid map: clip Leaflet inside the card; do not trap pseudo-fullscreen. */
+.awards-page .eme-grid-map-body.eme-grid-map-fs,
+.awards-page .eme-grid-map-body:has(> .leaflet-pseudo-fullscreen) {
+	overflow: visible;
+}
+
+.awards-page #emeGridMap.leaflet-container:not(.leaflet-pseudo-fullscreen) {
+	position: relative;
+	z-index: 0;
+	overflow: hidden;
+	contain: paint;
+	clip-path: inset(0);
+}
+
 .awards-page .stats-card {
 	border-radius: 0.65rem !important;
 	background-color: var(--bs-tertiary-bg, #f8f9fa) !important;
@@ -3790,4 +3804,26 @@ tr.htmx-swapping td {
 		font-size: 0.82rem;
 		padding: 0.3rem 0.5rem;
 	}
+}
+
+.rotator-point-pill {
+	background-color: var(--bs-tertiary-bg, rgba(127, 127, 127, 0.08));
+	border: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.12));
+	border-radius: 0.5rem;
+}
+
+.rotator-inline-select {
+	width: auto;
+	max-width: 140px;
+	text-overflow: ellipsis;
+	border: none !important;
+	background-color: transparent !important;
+	box-shadow: none !important;
+	padding-top: 0.1rem;
+	padding-bottom: 0.1rem;
+}
+
+.rotator-pill-sep {
+	opacity: 0.3;
+	user-select: none;
 }

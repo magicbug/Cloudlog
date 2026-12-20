@@ -141,13 +141,7 @@ class Dashboard extends CI_Controller
 			$data['dashboard_map_greyline'] = true;
 			$data['dashboard_map_moon'] = false;
 
-			$dashboard_options = $this->user_options_model->get_options('dashboard')->result();
-
-			// Optimize options processing - convert to associative array for O(1) lookup
-			$options_map = array();
-			foreach ($dashboard_options as $item) {
-				$options_map[$item->option_name][$item->option_key] = $item->option_value;
-			}
+			$options_map = $this->user_options_model->get_dashboard_options_map();
 
 			// Quick lookups instead of nested loops
 			$data['dashboard_upcoming_dx_card'] = isset($options_map['dashboard_upcoming_dx_card']['enabled']) && $options_map['dashboard_upcoming_dx_card']['enabled'] == 'true';
@@ -265,6 +259,21 @@ class Dashboard extends CI_Controller
 
 		$data['radio_status'] = $this->cat->recent_status();
 		$this->load->view('components/radio_display_table', $data);
+	}
+
+	function rotator_display_component()
+	{
+		if ($this->user_model->validate_session() == 0) {
+			return;
+		}
+
+		if (!$this->db->table_exists('rotators')) {
+			return;
+		}
+
+		$this->load->model('rotator_model');
+		$data['rotator_status'] = $this->rotator_model->recent_status();
+		$this->load->view('components/rotator_display_table', $data);
 	}
 
 	function upcoming_dxcc_component()

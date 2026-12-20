@@ -49,9 +49,14 @@ class Qsl_model extends CI_Model
             return;
         }
 
+        $safe_filename = safe_media_basename($filename);
+        if ($safe_filename === null) {
+            return;
+        }
+
         $data = array(
             'qsoid' => $clean_id,
-            'filename' => $filename
+            'filename' => $safe_filename
         );
 
         $this->db->insert('qsl_images', $data);
@@ -127,7 +132,10 @@ class Qsl_model extends CI_Model
     function addQsotoQsl($qsoid, $filename)
     {
         $clean_qsoid = (int) $qsoid;
-        $clean_filename = $this->security->xss_clean($filename);
+        $safe_filename = safe_media_basename($filename);
+        if ($safe_filename === null) {
+            return;
+        }
 
         // be sure that QSO belongs to user
         $CI = &get_instance();
@@ -138,7 +146,7 @@ class Qsl_model extends CI_Model
 
         $data = array(
             'qsoid' => $clean_qsoid,
-            'filename' => $filename
+            'filename' => $safe_filename
         );
 
         $this->db->insert('qsl_images', $data);

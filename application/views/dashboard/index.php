@@ -321,7 +321,7 @@ $kpi_col_class = ($kpi_count === 4) ? 'col-6 col-xl-3' : (($kpi_count === 3) ? '
 			<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
 				<h1 class="h4 mb-0 fw-bold"><?php echo $station_callsign !== '' ? htmlspecialchars($station_callsign, ENT_QUOTES, 'UTF-8') : 'Dashboard'; ?></h1>
 				<?php if ($can_log && $show_banner) { ?>
-					<div id="todays_qso_component" class="d-inline-flex align-items-center" hx-get="<?php echo site_url('dashboard/todays_qso_component'); ?>" hx-trigger="every 60s [!document.hidden]" hx-indicator="#todays-qso-loading">
+					<div id="todays_qso_component" class="d-inline-flex align-items-center" hx-get="<?php echo site_url('dashboard/todays_qso_component'); ?>" hx-trigger="load, every 15s [!document.hidden]" hx-indicator="#todays-qso-loading">
 						<?php if ($todays_qsos >= 1) { ?>
 							<span class="dashboard-today-pill has-qsos">
 								<i class="fas fa-broadcast-tower"></i>
@@ -608,6 +608,7 @@ $kpi_col_class = ($kpi_count === 4) ? 'col-6 col-xl-3' : (($kpi_count === 3) ? '
 
 			<!-- Radio CAT Status (renders card only when a radio is active) -->
 			<div id="radio_display" hx-get="<?php echo site_url('dashboard/radio_display_component'); ?>" hx-trigger="load, every 15s [!document.hidden]" data-updated-target="#radio-last-updated" data-updated-wrap-target="#radio-last-updated-wrap"></div>
+			<div id="rotator_display" hx-get="<?php echo site_url('dashboard/rotator_display_component'); ?>" hx-trigger="load, every 15s [!document.hidden]"></div>
 
 			<!-- Hamsat Rovers -->
 			<?php if (!empty($dashboard_hamsat_card)) { ?>

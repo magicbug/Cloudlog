@@ -30,7 +30,8 @@ class Workabledxcc extends CI_Controller
 	public function dxcclist()
 	{
 		try {
-			$json = @file_get_contents($this->optionslib->get_option('dxped_url'));
+			$this->load->helper('outbound_url');
+			$json = fetch_dxped_feed($this->optionslib->get_option('dxped_url'));
 
 			if ($json === false) {
 				$data['dxcclist'] = array('error' => 'Failed to fetch DXpedition data');

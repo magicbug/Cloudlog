@@ -146,12 +146,13 @@
                                         <?php } ?>
                                         <!-- Delete: only if not active logbook and owner -->
                                         <?php if($this->session->userdata('active_station_logbook') != $row->logbook_id && $row->user_id == $this->session->userdata('user_id')) { ?>
-                                            <a href="<?php echo site_url('Logbooks/delete')."/".$row->logbook_id; ?>" 
-                                               class="btn btn-danger btn-sm" 
-                                               title="<?php echo lang('admin_delete')?>"
-                                               onclick="return confirm('<?php echo lang('station_logbooks_confirm_delete') . $row->logbook_name; ?>');">
-                                                <i class="fas fa-trash"></i>
-                                            </a>
+                                            <form method="post" action="<?php echo site_url('Logbooks/delete')."/".$row->logbook_id; ?>" class="d-inline" onsubmit="return confirm('<?php echo lang('station_logbooks_confirm_delete') . htmlspecialchars($row->logbook_name, ENT_QUOTES, 'UTF-8'); ?>');">
+                                                <button type="submit"
+                                                   class="btn btn-danger btn-sm"
+                                                   title="<?php echo lang('admin_delete')?>">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </form>
                                         <?php } else { ?>
                                             <button class="btn btn-danger btn-sm" style="visibility:hidden;" tabindex="-1" aria-hidden="true"><i class="fas fa-trash"></i></button>
                                         <?php } ?>

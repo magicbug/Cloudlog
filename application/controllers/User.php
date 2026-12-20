@@ -471,13 +471,14 @@ class User extends CI_Controller
 			if ($this->input->post('user_clublog_password')) {
 				$data['user_clublog_password'] = $this->input->post('user_clublog_password', true);
 			} else {
-				$data['user_clublog_password'] = $q->user_clublog_password;
+				// Leave unchanged when the password field is left blank (same as eQSL).
+				$data['user_clublog_password'] = null;
 			}
 
 			if ($this->input->post('user_lotw_password')) {
 				$data['user_lotw_password'] = $this->input->post('user_lotw_password', true);
 			} else {
-				$data['user_lotw_password'] = $q->user_lotw_password;
+				$data['user_lotw_password'] = null;
 			}
 
 			if ($this->input->post('user_eqsl_name')) {
@@ -1229,7 +1230,7 @@ class User extends CI_Controller
 
 		$this->load->library('qso_webhook');
 		if (!$this->qso_webhook->is_allowed_webhook_url($url)) {
-			$this->form_validation->set_message('check_qso_webhook_url', 'The webhook URL must be a valid http or https address.');
+			$this->form_validation->set_message('check_qso_webhook_url', 'The webhook URL must be a public http or https address (private, localhost, and metadata targets are not allowed).');
 			return false;
 		}
 
@@ -1381,6 +1382,8 @@ class User extends CI_Controller
 	 */
 	function delete_new($id)
 	{
+		require_post();
+
 		$this->load->model('user_model');
 		if (!$this->user_model->authorize(99)) {
 			$this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
@@ -1472,7 +1475,18 @@ class User extends CI_Controller
 			$this->load->view('user/login');
 			$this->load->view('interface_assets/footer');
 		} else {
+			$username = (string) $this->input->post('user_name', true);
+			$client_ip = $this->user_model->client_ip_for_throttle();
+
+			if ($this->user_model->is_auth_throttled('login_ip', $client_ip, User_Model::LOGIN_RATE_LIMIT, User_Model::LOGIN_RATE_WINDOW)
+				|| $this->user_model->is_auth_throttled('login_user', $username, User_Model::LOGIN_RATE_LIMIT, User_Model::LOGIN_RATE_WINDOW)) {
+				$this->session->set_flashdata('error', 'Too many login attempts. Please wait a few minutes and try again.');
+				redirect('user/login');
+			}
+
 			if ($this->user_model->login() == 1) {
+				$this->user_model->clear_auth_throttle('login_ip', $client_ip);
+				$this->user_model->clear_auth_throttle('login_user', $username);
 				$this->session->set_flashdata('notice', 'User logged in');
 				$this->user_model->update_session($data['user']->user_id);
 				$this->user_model->set_last_login($data['user']->user_id);
@@ -1499,6 +1513,8 @@ class User extends CI_Controller
 				}
 				redirect('dashboard');
 			} else {
+				$this->user_model->record_auth_throttle('login_ip', $client_ip, User_Model::LOGIN_RATE_WINDOW);
+				$this->user_model->record_auth_throttle('login_user', $username, User_Model::LOGIN_RATE_WINDOW);
 				$this->session->set_flashdata('error', 'Incorrect username or password!');
 				redirect('user/login');
 			}
@@ -1707,14 +1723,28 @@ class User extends CI_Controller
 			// Check email address exists
 			$this->load->model('user_model');
 
-			$check_email = $this->user_model->check_email_address($this->input->post('email', true));
+			$email = (string) $this->input->post('email', true);
+			$client_ip = $this->user_model->client_ip_for_throttle();
+
+			if ($this->user_model->is_auth_throttled('forgot_ip', $client_ip, User_Model::FORGOT_IP_RATE_LIMIT, User_Model::FORGOT_IP_RATE_WINDOW)
+				|| $this->user_model->is_auth_throttled('forgot_email', $email, User_Model::FORGOT_EMAIL_RATE_LIMIT, User_Model::FORGOT_EMAIL_RATE_WINDOW)) {
+				$this->session->set_flashdata('error', 'Too many password reset requests. Please wait a while and try again.');
+				redirect('user/forgot_password');
+			}
+
+			// Count every attempt (known or unknown email) against the IP bucket.
+			$this->user_model->record_auth_throttle('forgot_ip', $client_ip, User_Model::FORGOT_IP_RATE_WINDOW);
+
+			$check_email = $this->user_model->check_email_address($email);
 
 			if ($check_email == TRUE) {
+				$this->user_model->record_auth_throttle('forgot_email', $email, User_Model::FORGOT_EMAIL_RATE_WINDOW);
+
 				// Generate password reset code 50 characters long
 				$this->load->helper('string');
 				$reset_code = random_string('alnum', 50);
 
-				$this->user_model->set_password_reset_code($this->input->post('email', true), $reset_code);
+				$this->user_model->set_password_reset_code($email, $reset_code);
 
 				// Send email with reset code
 
@@ -1723,7 +1753,7 @@ class User extends CI_Controller
 				$message = $this->load->view('email/forgot_password', $this->data,  TRUE);
 
 				$this->load->library('mailer');
-				$result = $this->mailer->send($this->input->post('email', true), 'Cloudlog Account Password Reset', $message);
+				$result = $this->mailer->send($email, 'Cloudlog Account Password Reset', $message);
 
 				if (!$result['sent']) {
 					log_message('error', 'Password reset email failed. Error: ' . $result['error']);
@@ -1810,6 +1840,12 @@ class User extends CI_Controller
 		$data['reset_code'] = $reset_code;
 		if ($reset_code != NULL) {
 			$this->load->helper(array('form', 'url'));
+			$this->load->model('user_model');
+
+			if (!$this->user_model->is_password_reset_code_valid($reset_code)) {
+				$this->session->set_flashdata('error', 'This password reset link is invalid or has expired. Please request a new one.');
+				redirect('user/forgot_password');
+			}
 
 			$this->load->library('form_validation');
 
@@ -1822,12 +1858,13 @@ class User extends CI_Controller
 				$this->load->view('user/reset_password');
 				$this->load->view('interface_assets/footer');
 			} else {
-				// Lets reset the password!
-				$this->load->model('user_model');
+				if ($this->user_model->reset_password($this->input->post('password', true), $reset_code)) {
+					$this->session->set_flashdata('notice', 'Password Reset.');
+					redirect('user/login');
+				}
 
-				$this->user_model->reset_password($this->input->post('password', true), $reset_code);
-				$this->session->set_flashdata('notice', 'Password Reset.');
-				redirect('user/login');
+				$this->session->set_flashdata('error', 'This password reset link is invalid or has expired. Please request a new one.');
+				redirect('user/forgot_password');
 			}
 		} else {
 			redirect('user/login');

@@ -41,12 +41,51 @@ class Oqrs_model extends CI_Model {
 		return $this->db->get();
 	}
 
+	/**
+	 * Public OQRS may only touch stations with oqrs enabled.
+	 * When $slug is set, the station must also belong to that public logbook.
+	 */
+	function is_public_oqrs_station($station_id, $slug = null) {
+		$station_id = (int) $station_id;
+		if ($station_id < 1) {
+			return false;
+		}
+
+		$this->db->select('station_profile.station_id');
+		$this->db->from('station_profile');
+		$this->db->where('station_profile.station_id', $station_id);
+		$this->db->where('station_profile.oqrs', 1);
+
+		$slug = trim((string) $slug);
+		if ($slug !== '') {
+			$CI =& get_instance();
+			$CI->load->model('logbooks_model');
+			$identity = $CI->logbooks_model->public_identity_data($slug);
+			if ($identity === false) {
+				return false;
+			}
+			$this->db->join(
+				'station_logbooks_relationship',
+				'station_logbooks_relationship.station_location_id = station_profile.station_id'
+			);
+			$this->db->where('station_logbooks_relationship.station_logbook_id', (int) $identity['logbook_id']);
+		}
+
+		return $this->db->get()->num_rows() === 1;
+	}
+
     function get_station_info($station_id) {
 		$station_id = (int) $station_id;
+		if ($station_id < 1) {
+			return (object) array('count' => 0, 'mindate' => null, 'maxdate' => null);
+		}
 
 		$this->db->select('count(*) as count, min(col_time_on) as mindate, max(col_time_on) as maxdate', false);
-		$this->db->where('station_id', $station_id);
-		$query = $this->db->get($this->config->item('table_name'));
+		$this->db->from($this->config->item('table_name') . ' qsos');
+		$this->db->join('station_profile', 'station_profile.station_id = qsos.station_id');
+		$this->db->where('qsos.station_id', $station_id);
+		$this->db->where('station_profile.oqrs', 1);
+		$query = $this->db->get();
 
         return $query->row();
     }
@@ -89,15 +128,19 @@ class Oqrs_model extends CI_Model {
 	 * Builds query depending on what we are searching for
 	 */
 	function getQueryData($station_id, $callsign) {
-        // Properly sanitize and validate inputs
-        $station_id = (int) $station_id; // Cast to integer to prevent SQL injection
-        $callsign = $this->db->escape_str($callsign); // Properly escape the callsign
-        
-        // Use parameterized query to prevent SQL injection
-        $sql = 'select lower(col_mode) col_mode, coalesce(col_submode, "") col_submode, col_band from ' . $this->config->item('table_name') . ' where station_id = ? and col_call = ? and col_prop_mode != "SAT"';
-        $sql .= ' union all select lower(col_mode) col_mode, coalesce(col_submode, "") col_submode, "SAT" col_band from ' . $this->config->item('table_name') . ' where station_id = ? and col_call = ? and col_prop_mode = "SAT"';
+        $station_id = (int) $station_id;
+		if ($station_id < 1 || !$this->is_public_oqrs_station($station_id)) {
+			return array();
+		}
 
-        $query = $this->db->query($sql, [$station_id, $callsign, $station_id, $callsign]);
+        $sql = 'select lower(q.col_mode) col_mode, coalesce(q.col_submode, "") col_submode, q.col_band from ' . $this->config->item('table_name') . ' q'
+			. ' join station_profile sp on sp.station_id = q.station_id'
+			. ' where q.station_id = ? and sp.oqrs = 1 and q.col_call = ? and q.col_prop_mode != "SAT"';
+        $sql .= ' union all select lower(q.col_mode) col_mode, coalesce(q.col_submode, "") col_submode, "SAT" col_band from ' . $this->config->item('table_name') . ' q'
+			. ' join station_profile sp on sp.station_id = q.station_id'
+			. ' where q.station_id = ? and sp.oqrs = 1 and q.col_call = ? and q.col_prop_mode = "SAT"';
+
+        $query = $this->db->query($sql, array($station_id, $callsign, $station_id, $callsign));
 
         return $query->result();
 	}
@@ -140,11 +183,17 @@ class Oqrs_model extends CI_Model {
 	function get_worked_modes($station_id)
 	{
 		$station_id = (int) $station_id;
+		if ($station_id < 1 || !$this->is_public_oqrs_station($station_id)) {
+			return array();
+		}
+
 		// get all worked modes from database
 		$this->db->distinct();
 		$this->db->select('LOWER(`COL_MODE`) as `COL_MODE`', false);
-		$this->db->from($this->config->item('table_name'));
-		$this->db->where('station_id', $station_id);
+		$this->db->from($this->config->item('table_name') . ' qsos');
+		$this->db->join('station_profile', 'station_profile.station_id = qsos.station_id');
+		$this->db->where('qsos.station_id', $station_id);
+		$this->db->where('station_profile.oqrs', 1);
 		$this->db->order_by('COL_MODE', 'ASC');
 		$data = $this->db->get();
 		$results = array();
@@ -154,13 +203,15 @@ class Oqrs_model extends CI_Model {
 
 		$this->db->distinct();
 		$this->db->select('LOWER(`COL_SUBMODE`) as `COL_SUBMODE`', false);
-		$this->db->from($this->config->item('table_name'));
-		$this->db->where('station_id', $station_id);
+		$this->db->from($this->config->item('table_name') . ' qsos');
+		$this->db->join('station_profile', 'station_profile.station_id = qsos.station_id');
+		$this->db->where('qsos.station_id', $station_id);
+		$this->db->where('station_profile.oqrs', 1);
 		$this->db->where("coalesce(COL_SUBMODE, '') <> ''", NULL, false);
 		$this->db->order_by('COL_SUBMODE', 'ASC');
 		$data = $this->db->get();
 		foreach ($data->result() as $row) {
-			if (!in_array($row, $results)) {
+			if (!in_array($row->COL_SUBMODE, $results, true)) {
 				array_push($results, $row->COL_SUBMODE);
 			}
 		}
@@ -183,7 +234,25 @@ class Oqrs_model extends CI_Model {
         return $query->result();
 	}
 
+	private function get_oqrs_cache() {
+		$CI =& get_instance();
+		if (!isset($CI->cache)) {
+			$CI->load->driver('cache', array('adapter' => 'file'));
+		}
+		return $CI->cache;
+	}
+
+	private function invalidate_oqrs_count_cache() {
+		$this->get_oqrs_cache()->save('nav_oqrs_epoch', str_replace('.', '', uniqid('', true)), 86400);
+	}
+
 	function save_oqrs_request($postdata) {
+		$station_id = isset($postdata['station_id']) ? (int) $postdata['station_id'] : 0;
+		$slug = isset($postdata['slug']) ? $postdata['slug'] : null;
+		if (!$this->is_public_oqrs_station($station_id, $slug)) {
+			return array();
+		}
+
 		$station_ids = array();
 		$qsos = $postdata['qsos'];
 		foreach($qsos as $qso) {
@@ -213,20 +282,28 @@ class Oqrs_model extends CI_Model {
 			}
 		}
 
+		$this->invalidate_oqrs_count_cache();
 		return $station_ids;
 	}
 
 	function save_oqrs_request_grouped($postdata) {
 		$station_ids = array();
-		$qsos = $postdata['qsos'];
+		$qsos = isset($postdata['qsos']) && is_array($postdata['qsos']) ? $postdata['qsos'] : array();
+		$slug = isset($postdata['slug']) ? $postdata['slug'] : null;
+
 		foreach($qsos as $qso) {
+			$station_id = isset($qso[4]) ? (int) $qso[4] : 0;
+			if (!$this->is_public_oqrs_station($station_id, $slug)) {
+				continue;
+			}
+
 			$data = array(
 				'date' 				=> xss_clean($qso[0]),
 				'time'	 			=> xss_clean($qso[1]),
 				'band' 				=> xss_clean($qso[2]),
 				'mode' 				=> xss_clean($qso[3]),
 				'requestcallsign' 	=> xss_clean($postdata['callsign']),
-				'station_id' 		=> xss_clean($qso[4]),
+				'station_id' 		=> $station_id,
 				'note' 				=> xss_clean($postdata['message']),
 				'email' 			=> xss_clean($postdata['email']),
 				'qslroute' 			=> xss_clean($postdata['qslroute']),
@@ -242,10 +319,11 @@ class Oqrs_model extends CI_Model {
 	
 			$this->db->insert('oqrs', $data);
 			
-			if(!in_array(xss_clean($qso[4]), $station_ids)){
-				array_push($station_ids, xss_clean($qso[4]));
+			if (!in_array($station_id, $station_ids, true)) {
+				array_push($station_ids, $station_id);
 			}
 		}
+		$this->invalidate_oqrs_count_cache();
 		return $station_ids;
 	}
 
@@ -254,7 +332,11 @@ class Oqrs_model extends CI_Model {
 		$this->limit_to_own_stations();
 		$this->db->delete('oqrs');
 
-		return $this->db->affected_rows() > 0;
+		$deleted = $this->db->affected_rows() > 0;
+		if ($deleted) {
+			$this->invalidate_oqrs_count_cache();
+		}
+		return $deleted;
 	}
 
 
@@ -263,6 +345,12 @@ class Oqrs_model extends CI_Model {
 	// 1 = not in log request
 	// 2 = request done, means we found a match in the log
 	function save_not_in_log($postdata) {
+		$station_id = isset($postdata['station_id']) ? (int) $postdata['station_id'] : 0;
+		$slug = isset($postdata['slug']) ? $postdata['slug'] : null;
+		if (!$this->is_public_oqrs_station($station_id, $slug)) {
+			return;
+		}
+
 		$qsos = $postdata['qsos'];
 		foreach($qsos as $qso) {
 			$data = array(
@@ -281,6 +369,7 @@ class Oqrs_model extends CI_Model {
 
 			$this->db->insert('oqrs', $data);
 		}
+		$this->invalidate_oqrs_count_cache();
 	}
 
 	function check_oqrs($qsodata) {
@@ -364,12 +453,21 @@ class Oqrs_model extends CI_Model {
 	   $this->limit_to_own_stations();
 	   $this->db->update('oqrs', $data);
 
-	   return $this->db->affected_rows() > 0;
+	   $updated = $this->db->affected_rows() > 0;
+	   if ($updated) {
+		   $this->invalidate_oqrs_count_cache();
+	   }
+	   return $updated;
 	}
 
 	function getQslInfo($station_id) {
+		$station_id = (int) $station_id;
+		if ($station_id < 1 || !$this->is_public_oqrs_station($station_id)) {
+			return '';
+		}
 		$this->db->select('oqrs_text');
-		$this->db->where('station_id', (int) $station_id);
+		$this->db->where('station_id', $station_id);
+		$this->db->where('oqrs', 1);
 		$query = $this->db->get('station_profile');
 
 		if ($query->num_rows() > 0)
@@ -447,6 +545,18 @@ class Oqrs_model extends CI_Model {
 	public function oqrs_requests($location_list) {
 		$location_ids = $this->normalize_location_ids($location_list);
 		if (!empty($location_ids)) {
+			sort($location_ids, SORT_NUMERIC);
+			$cache = $this->get_oqrs_cache();
+			$epoch = $cache->get('nav_oqrs_epoch');
+			if ($epoch === FALSE) {
+				$epoch = '0';
+			}
+			$cache_key = 'nav_oqrs_count_' . $epoch . '_' . md5(implode(',', $location_ids));
+			$cached = $cache->get($cache_key);
+			if ($cached !== FALSE) {
+				return (int) $cached;
+			}
+
 			$this->db->select('COUNT(*) AS number', false);
 			$this->db->from('oqrs');
 			$this->db->join('station_profile', 'oqrs.station_id = station_profile.station_id');
@@ -454,7 +564,9 @@ class Oqrs_model extends CI_Model {
 			$this->db->where('status <', 2);
 			$query = $this->db->get();
 			$row = $query->row();
-			return $row->number;
+			$count = $row ? (int) $row->number : 0;
+			$cache->save($cache_key, $count, 60);
+			return $count;
 		} else {
 			return 0;
 		}

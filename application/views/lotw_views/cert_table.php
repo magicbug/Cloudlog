@@ -96,7 +96,9 @@
 								<i class="fas fa-archive"></i> Archive
 							</a>
 						<?php } ?>
-						<a class="btn btn-outline-danger btn-sm" href="<?php echo site_url('lotw/delete_cert/'.$row->lotw_cert_id); ?>" role="button"><i class="far fa-trash-alt"></i> <?php echo lang('lotw_btn_delete'); ?></a>
+						<form method="post" action="<?php echo site_url('lotw/delete_cert/'.$row->lotw_cert_id); ?>" class="d-inline" onsubmit="return confirm('Delete this LoTW certificate?');">
+							<button type="submit" class="btn btn-outline-danger btn-sm"><i class="far fa-trash-alt"></i> <?php echo lang('lotw_btn_delete'); ?></button>
+						</form>
 					</td>
 				</tr>
 			<?php } ?>

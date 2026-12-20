@@ -155,25 +155,35 @@ class Station extends CI_Controller {
 		return $data;
 	}
 
-	// This function allows a user to claim ownership of a station location
+	// Claim ownership of an orphan station location (user_id NULL/empty only).
 	function claim_user($id) {
-		// $id is the profile id
+		require_post();
+
 		$this->load->model('stations');
-		$this->stations->claim_user($id);
-		
+		if ($this->stations->claim_user($id)) {
+			$this->session->set_flashdata('notice', 'Station location claimed successfully.');
+		} else {
+			$this->session->set_flashdata('notice', 'That station location cannot be claimed (missing or already owned).');
+		}
+
 		redirect('station');
 	}
 
+	// Attach orphan QSOs matching this profile onto a station the user owns.
 	function reassign_profile($id) {
-		// $id is the profile that needs reassigned to QSOs
-		$this->load->model('stations');
-		$this->stations->reassign($id);
+		require_post();
 
-		//$this->stations->logbook_session_data();
+		$this->load->model('stations');
+		if (!$this->stations->reassign($id)) {
+			$this->session->set_flashdata('notice', 'You are not allowed to reassign QSOs to that station location.');
+		}
+
 		redirect('station');
 	}
 
 	function set_active($current, $new) {
+		require_post();
+
 		$this->load->model('stations');
 		$this->stations->set_active($current, $new);
 
@@ -188,6 +198,8 @@ class Station extends CI_Controller {
 	}
 
 	public function delete($id) {
+		require_post();
+
 		$this->load->model('stations');
 		if ($this->stations->check_station_is_accessible($id)) {
 			$this->stations->delete($id);
@@ -200,13 +212,15 @@ class Station extends CI_Controller {
 		redirect('station');
 	}
 
-    	public function deletelog($id) {
-        $this->load->model('stations');
-	if ($this->stations->check_station_is_accessible($id)) {
-        	$this->stations->deletelog($id);
+	public function deletelog($id) {
+		require_post();
+
+		$this->load->model('stations');
+		if ($this->stations->check_station_is_accessible($id)) {
+			$this->stations->deletelog($id);
+		}
+		redirect('station');
 	}
-        redirect('station');
-    }
 
     /*
 	 * Function is used for autocompletion of Counties in the station profile form

@@ -832,7 +832,7 @@ $submit_label = $is_add ? lang('account_create_account') : lang('account_save_ac
 											<div class="form-check form-switch py-1">
 												<input name="user_dashboard_enable_map_moon" class="form-check-input" type="checkbox" role="switch" id="DashboardMapMoonCheck" <?php if ($dashboard_map_moon) echo 'checked'; ?>>
 												<label class="form-check-label" for="DashboardMapMoonCheck">Enable Dashboard Map Moon Layer</label>
-												<small class="form-text text-muted d-block">Shades where the Moon is above the horizon</small>
+												<small class="form-text text-muted d-block">Shades where the Moon is below the horizon</small>
 											</div>
 										</div>
 									</div>

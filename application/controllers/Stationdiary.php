@@ -53,6 +53,61 @@ class Stationdiary extends CI_Controller {
 		return hash('sha256', $token . '|' . $ipAddress . '|' . $userAgent . '|' . $secret);
 	}
 
+	/**
+	 * Resolve the only logbook_id a public diary entry may expose.
+	 * Returns null when the client asks for a different logbook.
+	 */
+	private function resolve_public_entry_logbook_id($entry, $requestedLogbookId)
+	{
+		$entryLogbookId = !empty($entry->logbook_id) ? (int)$entry->logbook_id : 0;
+		$requestedLogbookId = (int)$requestedLogbookId;
+
+		if ($requestedLogbookId <= 0) {
+			return $entryLogbookId;
+		}
+
+		if ($requestedLogbookId !== $entryLogbookId) {
+			return null;
+		}
+
+		return $entryLogbookId;
+	}
+
+	/**
+	 * Clamp requested dates to the entry's published QSO window.
+	 * Returns array(dateFrom, dateTo) or null if the range is invalid / empty after clamp.
+	 */
+	private function clamp_public_entry_dates($entry, $dateFrom, $dateTo)
+	{
+		$dateFrom = trim((string)$dateFrom);
+		$dateTo = trim((string)$dateTo);
+
+		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+			return null;
+		}
+
+		$entryDate = date('Y-m-d', strtotime($entry->created_at));
+		$windowStart = !empty($entry->qso_date_start) ? $entry->qso_date_start : $entryDate;
+		$windowEnd = !empty($entry->qso_date_end) ? $entry->qso_date_end : $entryDate;
+
+		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $windowStart) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $windowEnd)) {
+			return null;
+		}
+
+		if ($dateFrom < $windowStart) {
+			$dateFrom = $windowStart;
+		}
+		if ($dateTo > $windowEnd) {
+			$dateTo = $windowEnd;
+		}
+
+		if ($dateFrom > $dateTo) {
+			return null;
+		}
+
+		return array($dateFrom, $dateTo);
+	}
+
 	public function index($callsign = NULL, $offset = 0)
 	{
 		if ($this->security->xss_clean($callsign, TRUE) === FALSE) {
@@ -293,9 +348,20 @@ class Stationdiary extends CI_Controller {
 		}
 
 		$userId = (int)$resolution['user_id'];
-		$entry = $this->note->get_public_station_diary_entry($userId, $entryId);
-		if (!$entry) {
+		$entry = $this->note->get_public_station_diary_entry_meta($entryId);
+		if (!$entry || (int)$entry->user_id !== $userId) {
 			echo json_encode(array('success' => false, 'message' => 'Entry not found'));
+			return;
+		}
+
+		if ((int)$entry->include_qso_summary !== 1) {
+			echo json_encode(array('success' => false, 'message' => 'QSO summary not available'));
+			return;
+		}
+
+		$logbookId = $this->resolve_public_entry_logbook_id($entry, $logbookId);
+		if ($logbookId === null) {
+			echo json_encode(array('success' => true, 'qso_list' => array(), 'highlight_dx' => null));
 			return;
 		}
 
@@ -307,14 +373,12 @@ class Stationdiary extends CI_Controller {
 			$endDate = !empty($entry->qso_date_end) ? $entry->qso_date_end : $entryDate;
 		}
 
-		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate)) {
+		$clamped = $this->clamp_public_entry_dates($entry, $startDate, $endDate);
+		if ($clamped === null) {
 			echo json_encode(array('success' => false, 'message' => 'Invalid date format'));
 			return;
 		}
-
-		if ($logbookId <= 0) {
-			$logbookId = !empty($entry->logbook_id) ? (int)$entry->logbook_id : 0;
-		}
+		list($startDate, $endDate) = $clamped;
 
 		$qsoSummary = $this->note->get_qso_summary_for_date_range($userId, $startDate, $endDate, $logbookId, $satOnly);
 		$qsoList = $this->note->get_qso_list_for_date_range($userId, $startDate, $endDate, $logbookId, $satOnly);
@@ -341,22 +405,41 @@ class Stationdiary extends CI_Controller {
 			return;
 		}
 
-		// Get user_id from the entry to ensure we only show their QSOs
-		$userId = null;
-		if ($entryId > 0) {
-			$userId = $this->note->get_public_entry_user_id($entryId);
-		}
-
-		if (!$userId) {
+		if ($entryId <= 0) {
 			echo json_encode(array('error' => 'Unable to determine user context'));
 			return;
 		}
+
+		$entry = $this->note->get_public_station_diary_entry_meta($entryId);
+		if (!$entry) {
+			echo json_encode(array('error' => 'Unable to determine user context'));
+			return;
+		}
+
+		if ((int)$entry->include_qso_summary !== 1) {
+			echo json_encode(array('error' => 'No QSOs found', 'markers' => array()));
+			return;
+		}
+
+		$userId = (int)$entry->user_id;
+		$logbookId = $this->resolve_public_entry_logbook_id($entry, $logbookId);
+		if ($logbookId === null) {
+			echo json_encode(array('error' => 'No QSOs found', 'markers' => array()));
+			return;
+		}
+
+		$clamped = $this->clamp_public_entry_dates($entry, $dateFrom, $dateTo);
+		if ($clamped === null) {
+			echo json_encode(array('error' => 'Date range required'));
+			return;
+		}
+		list($dateFrom, $dateTo) = $clamped;
 
 		// Load necessary models
 		$this->load->model('logbook_model');
 		$this->load->model('Stations');
 
-		// Get QSOs for the date range
+		// Get QSOs for the clamped date range (ownership enforced in model)
 		$qsos = $this->logbook_model->get_qsos_for_public_map($dateFrom, $dateTo, $logbookId, $satOnly, $userId);
 
 		if (empty($qsos) || $qsos->num_rows() === 0) {
@@ -367,29 +450,27 @@ class Stationdiary extends CI_Controller {
 		// Get plot array for map markers (uses gridsquare, VUCC, DXCC fallback)
 		$plotArray = $this->logbook_model->get_plot_array_for_map($qsos->result(), TRUE);
 
-		// Try to get station location from logbook
+		// Station marker only from stations verified to belong to the entry owner
 		$stationArray = array();
-		if ($logbookId > 0) {
-			$this->load->model('logbooks_model');
+		$verifiedStationIds = $this->note->get_station_ids_for_summary($userId, $logbookId);
+		if (!empty($verifiedStationIds)) {
 			$this->load->library('qra');
-			
-			$logbookLocations = $this->logbooks_model->list_logbook_relationships($logbookId);
-			if (!empty($logbookLocations)) {
-				// Get the first station's location
-				$stationData = $this->Stations->profile($logbookLocations[0])->row();
-				if ($stationData && !empty($stationData->station_gridsquare)) {
-					list($stationLat, $stationLng) = $this->qra->qra2latlong($stationData->station_gridsquare);
-					if ($stationLat != 0 && $stationLng != 0) {
-						$stationArray = array(
-							'station' => array(
-								'lat' => $stationLat,
-								'lng' => $stationLng,
-								'html' => '<strong>' . htmlspecialchars($stationData->station_callsign ?? '', ENT_QUOTES) . '</strong><br>' . $stationData->station_gridsquare,
-								'label' => $stationData->station_profile_name ?? '',
-								'icon' => 'stationIcon'
-							)
-						);
-					}
+			$stationData = $this->Stations->profile($verifiedStationIds[0])->row();
+			if ($stationData
+				&& (int)$stationData->user_id === $userId
+				&& !empty($stationData->station_gridsquare)
+			) {
+				list($stationLat, $stationLng) = $this->qra->qra2latlong($stationData->station_gridsquare);
+				if ($stationLat != 0 && $stationLng != 0) {
+					$stationArray = array(
+						'station' => array(
+							'lat' => $stationLat,
+							'lng' => $stationLng,
+							'html' => '<strong>' . htmlspecialchars($stationData->station_callsign ?? '', ENT_QUOTES) . '</strong><br>' . $stationData->station_gridsquare,
+							'label' => $stationData->station_profile_name ?? '',
+							'icon' => 'stationIcon'
+						)
+					);
 				}
 			}
 		}

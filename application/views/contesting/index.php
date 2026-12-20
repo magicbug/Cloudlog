@@ -76,6 +76,7 @@
                         <span class="contesting-pill-sep">|</span>
                         <input type="text" class="form-control form-control-sm contesting-inline-freq font-monospace" id="frequency" name="freq_display" aria-label="<?php echo lang('gen_hamradio_frequency'); ?>" value="<?php echo $this->session->userdata('freq'); ?>" placeholder="Freq (Hz)" />
                     </div>
+                    <?php $this->load->view('components/rotator_point_controls', array('rotators' => isset($rotators) ? $rotators : array(), 'rotator_ui_context' => 'contest')); ?>
                 </div>
 
                 <!-- Right: Session Setup Drawer Toggle + Actions -->
@@ -159,6 +160,9 @@
                     <small id="callsign_info" class="badge"></small>
                     <small id="locator_info_contest_dxcc" class="badge text-bg-info" style="display:none"></small>
                     <small id="distance_contest_dxcc" class="badge text-bg-secondary" style="display:none"></small>
+                    <?php if (!empty($rotators)) { ?>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" id="rotator-beam-lookup-btn" title="Beam to this station">Beam</button>
+                    <?php } ?>
                 </div>
                 <div class="d-none d-md-flex align-items-center gap-2 small text-body-secondary contesting-shortcuts">
                     <span><kbd>Space</kbd> Next</span>

@@ -2,7 +2,7 @@
 
 class Note extends CI_Model {
 
-	private function is_public_station_diary_enabled() {
+	public function is_public_station_diary_enabled() {
 		$CI =& get_instance();
 		$configValue = $CI->config->item('public_station_diary_enabled');
 		if ($configValue === NULL) {
@@ -153,7 +153,7 @@ class Note extends CI_Model {
  		$data = array(
 			'cat' => xss_clean($chosen_category),
 			'title' => xss_clean($this->input->post('title')),
-			'note' => xss_clean($this->input->post('content')),
+			'note' => sanitize_rich_html($this->input->post('content')),
 			'user_id' => $this->session->userdata('user_id'),
 			'is_public' => $is_public,
 			'include_qso_summary' => $include_qso_summary,
@@ -198,7 +198,7 @@ class Note extends CI_Model {
 		$data = array(
 			'cat' => xss_clean($chosen_category),
 			'title' => xss_clean($this->input->post('title')),
-			'note' => xss_clean($this->input->post('content')),
+			'note' => sanitize_rich_html($this->input->post('content')),
 			'is_public' => $is_public,
 			'include_qso_summary' => $include_qso_summary,
 			'logbook_id' => $logbook_id ? xss_clean($logbook_id) : NULL,
@@ -652,7 +652,7 @@ class Note extends CI_Model {
 		return $station_ids;
 	}
 
-	private function get_station_ids_for_summary($user_id, $logbook_id = NULL) {
+	public function get_station_ids_for_summary($user_id, $logbook_id = NULL) {
 		static $memoized_station_ids = array();
 		$cacheKey = (int)$user_id . '|' . (string)($logbook_id === NULL ? 'null' : $logbook_id);
 		if (array_key_exists($cacheKey, $memoized_station_ids)) {
@@ -927,15 +927,24 @@ class Note extends CI_Model {
 	}
 
 	public function get_public_entry_user_id($entry_id) {
-		// Get user_id from a public station diary entry without requiring session
-		$this->db->select('user_id');
+		$row = $this->get_public_station_diary_entry_meta($entry_id);
+		return $row ? (int)$row->user_id : null;
+	}
+
+	/**
+	 * Lightweight public Station Diary entry row (no QSO summary load).
+	 * Returns null when the feature is disabled or the entry is not public.
+	 */
+	public function get_public_station_diary_entry_meta($entry_id) {
+		if (!$this->is_public_station_diary_enabled()) {
+			return null;
+		}
+
 		$this->db->from('notes');
 		$this->db->where('id', (int)$entry_id);
 		$this->db->where('cat', 'Station Diary');
 		$this->db->where('is_public', 1);
-		$row = $this->db->get()->row();
-		
-		return $row ? (int)$row->user_id : null;
+		return $this->db->get()->row();
 	}
 
 	function ClaimAllNotes($id = NULL) {
@@ -1120,7 +1129,8 @@ class Note extends CI_Model {
  * @return array ['content' => processed HTML, 'used_image_ids' => array of IDs used inline]
  */
 public function process_image_shortcodes($content, $images = array()) {
-	if (empty($images) || empty($content)) {
+	$content = sanitize_rich_html($content);
+	if (empty($images) || $content === '') {
 		return array('content' => $content, 'used_image_ids' => array());
 	}
 	
@@ -1230,8 +1240,9 @@ public function process_image_shortcodes($content, $images = array()) {
 		}
 		
 		// Build the HTML
-		$html = '<div class="' . $wrapperClass . '"' . (!empty($styles) ? ' style="' . implode('; ', $styles) . '"' : '') . '>';
-		$html .= '<img src="' . base_url() . ltrim($image->filename, '/') . '" alt="' . htmlspecialchars($image->caption ?? 'Diary image', ENT_QUOTES) . '" class="' . $imgClass . '">';
+		$img_src = html_escape(base_url() . ltrim((string) $image->filename, '/'));
+		$html = '<div class="' . html_escape($wrapperClass) . '"' . (!empty($styles) ? ' style="' . html_escape(implode('; ', $styles)) . '"' : '') . '>';
+		$html .= '<img src="' . $img_src . '" alt="' . htmlspecialchars($image->caption ?? 'Diary image', ENT_QUOTES) . '" class="' . html_escape($imgClass) . '">';
 		if (!empty($image->caption)) {
 			$html .= '<div class="small text-muted mt-1">' . htmlspecialchars($image->caption, ENT_QUOTES) . '</div>';
 		}

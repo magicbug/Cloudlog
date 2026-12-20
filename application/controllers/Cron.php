@@ -10,8 +10,14 @@ class Cron extends CI_Controller {
 
     public function run()
     {
+        // Scheduler entry: CLI or cron key only (not a normal logged-in page).
         if (!is_cli()) {
-            $this->require_web_key();
+            $stored = (string) $this->optionslib->get_option('cron_scheduler_key');
+            $provided = (string) $this->input->get('key', true);
+            if ($stored === '' || $provided === '' || !hash_equals($stored, $provided)) {
+                show_error('Forbidden', 403);
+                return;
+            }
         }
 
         $enabled = $this->optionslib->get_option('cron_scheduler_enabled');
@@ -25,15 +31,5 @@ class Cron extends CI_Controller {
 
         $this->load->library('cron_runner');
         $this->cron_runner->run_due();
-    }
-
-    private function require_web_key()
-    {
-        $stored = (string) $this->optionslib->get_option('cron_scheduler_key');
-        $provided = (string) $this->input->get('key', true);
-
-        if ($stored === '' || $provided === '' || !hash_equals($stored, $provided)) {
-            show_error('Forbidden', 403);
-        }
     }
 }

@@ -21,7 +21,12 @@
                     echo ' active';
                 }
                 echo '">';
-                echo '<img class="img-fluid w-qsl" src="' . base_url() . '/assets/sstvimages/' . $image->filename .'" alt="SSTV picture #'. $i++.'">';
+                $safe_name = safe_media_basename($image->filename);
+                if ($safe_name === null) {
+                    echo '</div>';
+                    continue;
+                }
+                echo '<img class="img-fluid w-qsl" src="' . html_escape(base_url() . '/assets/sstvimages/' . rawurlencode($safe_name)) .'" alt="SSTV picture #'. $i++.'">';
                 echo '</div>';
             }
         ?>

@@ -172,7 +172,9 @@ class Qso_webhook {
 		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, self::CONNECT_TIMEOUT);
 		curl_setopt($ch, CURLOPT_TIMEOUT, self::TOTAL_TIMEOUT);
 		curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
-		curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+		curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, 0);
+		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+		curl_setopt($ch, CURLOPT_MAXREDIRS, 0);
 
 		$response = curl_exec($ch);
 		$http_code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -210,12 +212,169 @@ class Qso_webhook {
 		}
 
 		$parts = parse_url($url);
-		if (!is_array($parts) || empty($parts['scheme'])) {
+		if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+			return false;
+		}
+
+		// Reject credentials-in-URL and non-http(s) schemes.
+		if (isset($parts['user']) || isset($parts['pass'])) {
 			return false;
 		}
 
 		$scheme = strtolower((string) $parts['scheme']);
-		return $scheme === 'http' || $scheme === 'https';
+		if ($scheme !== 'http' && $scheme !== 'https') {
+			return false;
+		}
+
+		$host = strtolower((string) $parts['host']);
+		// URL-encoded / bracketed IPv6 literals from parse_url.
+		if ($host !== '' && $host[0] === '[' && substr($host, -1) === ']') {
+			$host = substr($host, 1, -1);
+		}
+
+		if ($this->is_blocked_webhook_hostname($host)) {
+			return false;
+		}
+
+		if (!$this->host_matches_webhook_allowlist($host)) {
+			return false;
+		}
+
+		$ips = $this->resolve_webhook_host_ips($host);
+		if (empty($ips)) {
+			return false;
+		}
+
+		foreach ($ips as $ip) {
+			if (!$this->is_public_webhook_ip($ip)) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Optional host allowlist from config: qso_webhook_host_allowlist.
+	 * Empty / unset = any public host. Entries are exact hosts, or ".example.com" suffixes.
+	 */
+	private function host_matches_webhook_allowlist($host)
+	{
+		$allowlist = array();
+		if (isset($this->CI) && is_object($this->CI) && isset($this->CI->config)) {
+			$list = $this->CI->config->item('qso_webhook_host_allowlist');
+			if (is_array($list)) {
+				$allowlist = $list;
+			}
+		}
+
+		if (empty($allowlist)) {
+			return true;
+		}
+
+		$host = strtolower((string) $host);
+		foreach ($allowlist as $allowed) {
+			$allowed = strtolower(trim((string) $allowed));
+			if ($allowed === '') {
+				continue;
+			}
+			if ($host === $allowed) {
+				return true;
+			}
+			if ($allowed[0] === '.' && substr($host, -strlen($allowed)) === $allowed) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private function is_blocked_webhook_hostname($host)
+	{
+		$host = strtolower(rtrim((string) $host, '.'));
+		if ($host === '') {
+			return true;
+		}
+
+		$blocked = array(
+			'localhost',
+			'metadata',
+			'metadata.google.internal',
+			'metadata.goog',
+			'kubernetes.default',
+			'kubernetes.default.svc',
+		);
+		if (in_array($host, $blocked, true)) {
+			return true;
+		}
+
+		$blocked_suffixes = array('.localhost', '.local', '.internal', '.intranet', '.corp');
+		foreach ($blocked_suffixes as $suffix) {
+			if (substr($host, -strlen($suffix)) === $suffix) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @return string[]
+	 */
+	private function resolve_webhook_host_ips($host)
+	{
+		if (filter_var($host, FILTER_VALIDATE_IP)) {
+			return array($host);
+		}
+
+		$ips = array();
+		$records = @dns_get_record($host, DNS_A + DNS_AAAA);
+		if (is_array($records)) {
+			foreach ($records as $record) {
+				if (!empty($record['ip'])) {
+					$ips[] = $record['ip'];
+				}
+				if (!empty($record['ipv6'])) {
+					$ips[] = $record['ipv6'];
+				}
+			}
+		}
+
+		if (empty($ips)) {
+			$v4 = @gethostbynamel($host);
+			if (is_array($v4)) {
+				$ips = array_merge($ips, $v4);
+			}
+		}
+
+		return array_values(array_unique($ips));
+	}
+
+	private function is_public_webhook_ip($ip)
+	{
+		$ip = (string) $ip;
+
+		if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+			if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+				return false;
+			}
+			// CGNAT / shared address space 100.64.0.0/10
+			$long = ip2long($ip);
+			if ($long !== false && ($long & 0xFFC00000) === 0x64400000) {
+				return false;
+			}
+			return true;
+		}
+
+		if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			return (bool) filter_var(
+				$ip,
+				FILTER_VALIDATE_IP,
+				FILTER_FLAG_IPV6 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+			);
+		}
+
+		return false;
 	}
 
 	/**

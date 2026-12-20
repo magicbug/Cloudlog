@@ -8,6 +8,7 @@ class Commands extends CI_Controller {
         
         $this->load->model('user_model');
         $this->load->model('cat');
+        $this->load->model('rotator_model');
         $this->load->helper(array('form', 'url'));
         $this->load->library('form_validation');
         
@@ -24,6 +25,8 @@ class Commands extends CI_Controller {
         $data['page_title'] = "Radio Commands";
         $data['radios'] = $this->cat->radios()->result();
         $data['recent_commands'] = $this->get_recent_commands_for_user();
+        $data['rotators'] = $this->db->table_exists('rotators') ? $this->rotator_model->rotators()->result() : array();
+        $data['recent_rotator_commands'] = $this->db->table_exists('rotator_commands') ? $this->rotator_model->get_recent_commands() : array();
         
         $this->load->view('interface_assets/header', $data);
         $this->load->view('commands/index', $data);
@@ -229,6 +232,78 @@ class Commands extends CI_Controller {
         $result = $this->cat->cancel_command($command_id);
         
         echo json_encode(array('success' => $result));
+    }
+
+    /*
+     * Send a command to a rotator
+     * POST /commands/send_rotator
+     */
+    public function send_rotator() {
+        header('Content-Type: application/json');
+
+        if (!$this->db->table_exists('rotators') || !$this->db->table_exists('rotator_commands')) {
+            echo json_encode(array('success' => false, 'message' => 'Rotator tables are not installed yet'));
+            return;
+        }
+
+        $this->form_validation->set_rules('rotator_id', 'Rotator', 'required|numeric');
+        $this->form_validation->set_rules('command_type', 'Command Type', 'required|in_list[SET_POS,SET_AZ,SET_EL]');
+
+        if (!$this->form_validation->run()) {
+            echo json_encode(array(
+                'success' => false,
+                'message' => validation_errors()
+            ));
+            return;
+        }
+
+        $rotator_id = $this->input->post('rotator_id');
+        $command_type = $this->input->post('command_type');
+        $rotator = $this->rotator_model->rotator_status($rotator_id);
+        if ($rotator->num_rows() == 0) {
+            echo json_encode(array('success' => false, 'message' => 'Invalid rotator selected'));
+            return;
+        }
+
+        $command_data = array(
+            'rotator_id' => $rotator_id,
+            'user_id' => $this->session->userdata('user_id'),
+            'station_id' => $this->session->userdata('active_station_profile'),
+            'command_type' => $command_type,
+            'expires_at' => date('Y-m-d H:i:s', strtotime('+30 minutes'))
+        );
+
+        if ($command_type == 'SET_POS' || $command_type == 'SET_AZ') {
+            $azimuth = $this->input->post('azimuth');
+            if ($azimuth === '' || !is_numeric($azimuth) || $azimuth < -180 || $azimuth > 450) {
+                echo json_encode(array('success' => false, 'message' => 'Valid azimuth required'));
+                return;
+            }
+            $command_data['azimuth'] = round((float) $azimuth, 1);
+        }
+
+        if ($command_type == 'SET_POS' || $command_type == 'SET_EL') {
+            $elevation = $this->input->post('elevation');
+            if ($elevation === '' || !is_numeric($elevation) || $elevation < -90 || $elevation > 180) {
+                echo json_encode(array('success' => false, 'message' => 'Valid elevation required'));
+                return;
+            }
+            $command_data['elevation'] = round((float) $elevation, 1);
+        }
+
+        $command_id = $this->rotator_model->queue_command($command_data);
+        if ($command_id) {
+            echo json_encode(array(
+                'success' => true,
+                'message' => 'Rotator command queued successfully',
+                'command_id' => $command_id
+            ));
+        } else {
+            echo json_encode(array(
+                'success' => false,
+                'message' => 'Failed to queue rotator command'
+            ));
+        }
     }
 
     /*

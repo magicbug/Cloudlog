@@ -551,7 +551,7 @@
 		<div class="tab-pane fade" id="notesdetails" role="tabpanel" aria-labelledby="notes-tab">
 			<div class="qso-meta-box p-3">
 				<div class="qso-meta-key mb-2"><?php echo lang('general_word_notes'); ?></div>
-				<div><?php if (isset($row->COL_NOTES)) { echo nl2br($row->COL_NOTES); } ?></div>
+				<div><?php if (isset($row->COL_NOTES)) { echo nl2br(html_escape($row->COL_NOTES), false); } ?></div>
 			</div>
 		</div>
 

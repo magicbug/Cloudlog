@@ -17,6 +17,7 @@ class Contesting extends CI_Controller {
 
     public function index() {
         $this->load->model('cat');
+        $this->load->model('rotator_model');
         $this->load->model('stations');
         $this->load->model('modes');
 		$this->load->model('contesting_model');
@@ -24,6 +25,7 @@ class Contesting extends CI_Controller {
 
 		$data['my_gridsquare'] = $this->stations->find_gridsquare();
         $data['radios'] = $this->cat->radios();
+		$data['rotators'] = $this->db->table_exists('rotators') ? $this->rotator_model->rotators()->result() : array();
         $data['modes'] = $this->modes->active();
 		$data['contestnames'] = $this->contesting_model->getActivecontests();
 		$data['bands'] = $this->bands->get_user_bands_for_qso_entry();

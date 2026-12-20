@@ -1,4 +1,15 @@
-<?php
+<?php if ( ! defined('BASEPATH')) exit('No direct script access allowed');
+
+/**
+ * Reference-data and maintenance updaters (DXCC, LoTW users, SOTA, etc.).
+ *
+ * Web access requires an admin session (user_type 99) or
+ * GET ?key=<cron_scheduler_key>. CLI is always allowed so cron and
+ * install/CI can run: php index.php update dxcc
+ *
+ * Schema migrations are NOT run here — use Migrate / OptionsLib / login
+ * auto-current() instead.
+ */
 class Update extends CI_Controller {
 
 	/*
@@ -7,6 +18,12 @@ class Update extends CI_Controller {
 			dxcc - imports the latest clublog cty.xml data
 			lotw_users - imports lotw users
 	*/
+
+	function __construct()
+	{
+		parent::__construct();
+		require_cron_or_operator($this, 99);
+	}
 
 	public function index()
 	{
@@ -77,6 +94,10 @@ class Update extends CI_Controller {
 		}
 
         $this->update_status();
+        $this->load->model('dxcc');
+        $this->dxcc->invalidate_dxcc_count_cache();
+        $this->load->model('setup_model');
+        $this->setup_model->invalidate_country_count_cache();
 	    return $count;	
 	}
 
@@ -169,36 +190,38 @@ class Update extends CI_Controller {
 
 	    // give it 10 minutes...
 	    set_time_limit(600);
-	
-		// Load Migration data if any.
-		$this->load->library('migration');
-		$this->fix_migrations();
-		$this->migration->latest();
 
-		// Download latest file.
+		$this->load->helper('http_client');
+		$this->load->helper('useragent');
+
+		// Club Log serves raw .gz bytes without Content-Encoding; inflate after fetch.
 		$url = "https://cdn.clublog.org/cty.php?api=a11c3235cd74b88212ce726857056939d52372bd";
-		
-		$gz = gzopen($url, 'r');
-		if ($gz === FALSE) {
+		$raw = cloudlog_http_fetch_url($url, array(
+			'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
+			'user_agent' => cloudlog_user_agent(),
+		));
+		if ($raw === false) {
             // If the download from clublog.org fails, try cloudlog.org CDN.
             $url = "https://cdn.cloudlog.org/clublogxml.gz";
-            $gz = gzopen($url, 'r');
-
-            // Log failure to log file
             log_message('info', 'Failed to download cty.xml from clublog.org, trying cloudlog.org CDN');
+			$raw = cloudlog_http_fetch_url($url, array(
+				'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
+				'user_agent' => cloudlog_user_agent(),
+			));
 
-            if ($gz === FALSE) {
+            if ($raw === false) {
                 $this->update_status("FAILED: Could not download from clublog.org or cloudlog.org");
                 log_message('error', 'FAILED: Could not download exceptions from clublog.org or cloudlog.org');
                 return;
             }
 		}
 
-		$data = "";
-		while (!gzeof($gz)) {
-		  $data .= gzgetc($gz);
+		$data = cloudlog_http_inflate_fetched_body($raw);
+		if ($data === false) {
+			$this->update_status("FAILED: Could not decompress DXCC data from Club Log");
+			log_message('error', 'FAILED: gzip decompression failed for cty.xml download');
+			return;
 		}
-		gzclose($gz);
 
 		if (file_put_contents($this->make_update_path("cty.xml"), $data) === FALSE) {
 			$this->update_status("FAILED: Could not write to cty.xml file");
@@ -209,6 +232,10 @@ class Update extends CI_Controller {
 		$this->db->empty_table("dxcc_entities");
 		$this->db->empty_table("dxcc_exceptions");
 		$this->db->empty_table("dxcc_prefixes");
+		$this->load->model('dxcc');
+		$this->dxcc->invalidate_dxcc_count_cache();
+		$this->load->model('setup_model');
+		$this->setup_model->invalidate_country_count_cache();
 		$this->update_status();
 
 	    // Parse the three sections of the file and update the tables
@@ -218,6 +245,9 @@ class Update extends CI_Controller {
 		$this->dxcc_prefixes();
 		$this->db->trans_complete();
 
+		$this->dxcc->invalidate_dxcc_count_cache();
+		$this->setup_model->invalidate_country_count_cache();
+
 		$this->update_status("DONE");
 		});
 	}
@@ -226,7 +256,8 @@ class Update extends CI_Controller {
 		$status_file = $this->make_update_path("status.html");
 		if (file_exists($status_file)) {
 			$content = file_get_contents($status_file);
-			echo $content;
+			// Status is plain text written by update_status(); escape on output.
+			echo nl2br(html_escape($content), false);
 		} else {
 			echo "No status available";
 		}
@@ -239,12 +270,13 @@ class Update extends CI_Controller {
             if ($done == ""){
                 $done = "Updating...";
             }
-            $html = $done."<br/>";
-            $html .= "Dxcc Entities: ".$this->db->count_all('dxcc_entities')."<br/>";
-            $html .= "Dxcc Exceptions: ".$this->db->count_all('dxcc_exceptions')."<br/>";
-            $html .= "Dxcc Prefixes: ".$this->db->count_all('dxcc_prefixes')."<br/>";
+            // Store plain text; get_status() escapes for HTML display.
+            $html = $done."\n";
+            $html .= "Dxcc Entities: ".(int) $this->db->count_all('dxcc_entities')."\n";
+            $html .= "Dxcc Exceptions: ".(int) $this->db->count_all('dxcc_exceptions')."\n";
+            $html .= "Dxcc Prefixes: ".(int) $this->db->count_all('dxcc_prefixes')."\n";
         }else{
-            $html = $done."....<br/>";
+            $html = $done."....\n";
         }
 
         $status_file = $this->make_update_path("status.html");
@@ -260,18 +292,6 @@ class Update extends CI_Controller {
 	}
 
 
-	private function fix_migrations(){
-        $res = $this->db->query("select version from migrations");
-        if ($res->num_rows() >0){
-            $row = $res->row();
-            $version = $row->version;
-
-            if ($version < 7){
-                $this->db->query("update migrations set version=7");
-            }
-        }
-	}
-	
 	public function check_missing_dxcc($all = false){
 	    $this->load->model('logbook_model');
         $this->logbook_model->check_missing_dxcc_id($all);
@@ -296,18 +316,24 @@ class Update extends CI_Controller {
     public function update_clublog_scp() {
         $this->load->library('cron_runner');
         $this->cron_runner->run_guarded('update_clublog_scp', function () {
+        $this->load->helper('http_client');
+        $this->load->helper('useragent');
         $strFile = $this->make_update_path("clublog_scp.txt");
         $url = "https://cdn.clublog.org/clublog.scp.gz";
         set_time_limit(300);
         echo "Downloading Club Log SCP file...<br>";
-        $gz = gzopen($url, 'r');
-        if ($gz)
+        $raw = cloudlog_http_fetch_url($url, array(
+            'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
+            'user_agent' => cloudlog_user_agent(),
+        ));
+        if ($raw !== false)
         {
-            $data = "";
-            while (!gzeof($gz)) {
-                $data .= gzgetc($gz);
+            $data = cloudlog_http_inflate_fetched_body($raw);
+            if ($data === false) {
+                echo "FAILED: Could not decompress Club Log SCP data";
+                log_message('error', 'FAILED: gzip decompression failed for clublog.scp.gz');
+                return;
             }
-            gzclose($gz);
             if (file_put_contents($strFile, $data) !== FALSE)
             {
                 $nCount = count(file($strFile));
@@ -327,7 +353,12 @@ class Update extends CI_Controller {
     }
 
     public function download_lotw_users() {
-        $contents = file_get_contents('https://lotw.arrl.org/lotw-user-activity.csv', true);
+        $this->load->helper('http_client');
+        $this->load->helper('useragent');
+        $contents = cloudlog_http_fetch_url('https://lotw.arrl.org/lotw-user-activity.csv', array(
+            'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
+            'user_agent' => cloudlog_user_agent(),
+        ));
 
         if($contents === FALSE) { 
             echo "Something went wrong with fetching the LoTW users file.";
@@ -367,10 +398,13 @@ class Update extends CI_Controller {
             echo "FAILED: Could not create a temporary file for the LoTW users list";
             return;
         }
+        $this->load->helper('http_client');
         $ch = curl_init($file);
         curl_setopt($ch, CURLOPT_FILE, $handle);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
-        curl_setopt($ch, CURLOPT_USERAGENT, 'Cloudlog LoTW User Updater');
+        cloudlog_http_apply_curl_timeouts($ch, CLOUDLOG_HTTP_CONNECT_TIMEOUT, 60);
+        // Identify Cloudlog and its version to LoTW.
+        $this->load->helper('useragent');
+        curl_setopt($ch, CURLOPT_USERAGENT, cloudlog_user_agent());
         curl_setopt($ch, CURLOPT_ENCODING, '');
         curl_setopt($ch, CURLOPT_FILETIME, true);
         if ($last_modified > 0) {
@@ -523,7 +557,11 @@ class Update extends CI_Controller {
     public function update_dok() {
         $this->load->library('cron_runner');
         $this->cron_runner->run_guarded('update_dok', function () {
-        $contents = file_get_contents('https://www.df2et.de/cqrlog/dok_and_sdok.txt', true);
+        $this->load->helper('http_client');
+        $contents = cloudlog_http_fetch_url('https://www.df2et.de/cqrlog/dok_and_sdok.txt', array(
+            'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
+            'user_agent' => 'Cloudlog Updater',
+        ));
 
         if($contents === FALSE) {
             echo "Something went wrong with fetching the DOK file.";
@@ -552,7 +590,11 @@ class Update extends CI_Controller {
         $this->load->library('cron_runner');
         $this->cron_runner->run_guarded('update_rda', function () {
         $this->load->library('rda_award');
-        $contents = @file_get_contents(Rda_award::LIST_URL);
+        $this->load->helper('http_client');
+        $contents = cloudlog_http_fetch_url(Rda_award::LIST_URL, array(
+            'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
+            'user_agent' => 'Cloudlog Updater',
+        ));
 
         if ($contents === FALSE) {
             echo "Something went wrong with fetching the RDA list.";
@@ -666,11 +708,13 @@ class Update extends CI_Controller {
         // Persist the full upstream CSV alongside for richer awards features
         $potaCsvLocal = './assets/json/pota_parks.csv';
 
+        $this->load->helper('http_client');
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $csvfile);
         curl_setopt($ch, CURLOPT_HEADER, false);
         curl_setopt($ch, CURLOPT_USERAGENT, 'Cloudlog Updater');
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        cloudlog_http_apply_curl_timeouts($ch, CLOUDLOG_HTTP_CONNECT_TIMEOUT, CLOUDLOG_HTTP_TIMEOUT_BULK);
         $csv = curl_exec($ch);
         curl_close($ch);
         if ($csv === FALSE) {

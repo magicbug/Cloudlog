@@ -2,16 +2,32 @@
 
 class Search extends CI_Controller {
 
+	/** @var array<string, true>|null */
+	private $allowed_search_fields = null;
+
+	/** @var array<string, true> */
+	private $allowed_operators = array(
+		'equal' => true,
+		'not_equal' => true,
+		'begins_with' => true,
+		'contains' => true,
+		'ends_with' => true,
+		'is_empty' => true,
+		'is_not_empty' => true,
+		'is_null' => true,
+		'is_not_null' => true,
+		'less' => true,
+		'less_or_equal' => true,
+		'greater' => true,
+		'greater_or_equal' => true,
+	);
 
     function __construct()
     {
         parent::__construct();
 
         $this->load->helper(array('form', 'url'));
-        if($this->optionslib->get_option('global_search') != "true") {
-            $this->load->model('user_model');
-            if(!$this->user_model->authorize(2)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
-        }
+        $this->load->model('user_model');
 
         // Load language files
         $this->lang->load(array(
@@ -21,17 +37,51 @@ class Search extends CI_Controller {
         ));
     }
 
+	/**
+	 * Require a logged-in operator for any Search action that reads/writes
+	 * log data, stored queries, or exports. Public access (when enabled) is
+	 * limited to index() — the simple callsign search page only.
+	 */
     private function require_search_write_access()
     {
-        $this->load->model('user_model');
         if (!$this->user_model->authorize(2)) {
             $this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
             redirect('dashboard');
         }
     }
 
+	/**
+	 * Allow anonymous viewing of the simple search page only when
+	 * global_search is enabled. All other Search methods always require login.
+	 */
+	private function require_search_page_access()
+	{
+		if ($this->optionslib->get_option('global_search') == 'true') {
+			return;
+		}
+		$this->require_search_write_access();
+	}
+
+	/**
+	 * Allowlisted QSO table columns for advanced search filters.
+	 *
+	 * @return array<string, true>
+	 */
+	private function get_allowed_search_fields()
+	{
+		if ($this->allowed_search_fields !== null) {
+			return $this->allowed_search_fields;
+		}
+
+		$this->load->model('Search_filter');
+		$this->allowed_search_fields = $this->Search_filter->get_allowed_search_fields();
+		return $this->allowed_search_fields;
+	}
+
 	public function index()
 	{
+		$this->require_search_page_access();
+
 		$postedCallsign = trim((string) $this->security->xss_clean($this->input->post('callsign')));
 		if ($postedCallsign !== '') {
 			redirect('search?callsign=' . rawurlencode($postedCallsign));
@@ -55,6 +105,7 @@ class Search extends CI_Controller {
 
     // Filter is for advanced searching and filtering of the logbook
     public function filter() {
+		$this->require_search_write_access();
         $data['page_title'] = "Search & Filter Logbook";
 
         $this->load->library('form_validation');
@@ -82,6 +133,7 @@ class Search extends CI_Controller {
 
 	// Searches for duplicate QSOs within 30m of time difference
     public function duplicates() {
+		$this->require_search_write_access();
 		$this->load->model('stations');
 
 		$data['station_profile'] = $this->stations->all_of_user();
@@ -183,6 +235,7 @@ class Search extends CI_Controller {
 
 	// Searches for incorrect CQ Zones
 	public function incorrect_cq_zones() {
+		$this->require_search_write_access();
 		$this->load->model('stations');
 
 		$data['station_profile'] = $this->stations->all_of_user();
@@ -195,6 +248,7 @@ class Search extends CI_Controller {
 
 	// Searches for unconfirmed Lotw QSOs where QSO partner has uploaded to LoTW after the QSO date
 	public function lotw_unconfirmed() {
+		$this->require_search_write_access();
 		$this->load->model('stations');
 
 		$data['station_profile'] = $this->stations->all_of_user();
@@ -206,59 +260,141 @@ class Search extends CI_Controller {
 	}
 
     function json_result() {
+		  $this->require_search_write_access();
           if(isset($_POST['search'])) {
 			  $result = $this->fetchQueryResult($_POST['search'], false);
+			  if ($result === false) {
+				  echo json_encode(array());
+				  return;
+			  }
 			  echo json_encode($result->result_array());
 		  }
     }
 
 	function get_stored_queries() {
+		$this->require_search_write_access();
 		$this->load->model('Search_filter');
 		$data['result'] = $this->Search_filter->get_stored_queries();
 		$this->load->view('search/stored_queries', $data);
 	}
 
 	function search_result() {
+		$this->require_search_write_access();
 		if(isset($_POST['search'])) {
-			$data['results'] = $this->fetchQueryResult($_POST['search'], false);
+			$results = $this->fetchQueryResult($_POST['search'], false);
+			if ($results === false) {
+				echo '<div class="alert alert-danger m-2">Invalid search filter.</div>';
+				return;
+			}
+			$data['results'] = $results;
 			$this->load->view('search/search_result_ajax', $data);
 		}
 	}
 
 	function export_to_adif() {
+		$this->require_search_write_access();
 		if(isset($_POST['search'])) {
-			$data['qsos'] = $this->fetchQueryResult($_POST['search'], false);
+			$qsos = $this->fetchQueryResult($_POST['search'], false);
+			if ($qsos === false) {
+				show_error('Invalid search filter', 400);
+				return;
+			}
+			$data['qsos'] = $qsos;
 			$this->load->view('adif/data/exportall', $data);
 		}
 	}
 
 	function export_stored_query_to_adif() {
-		$this->db->where('id', xss_clean($this->input->post('id')));
-		$sql = $this->db->get('queries')->result();
-
-		$data['qsos'] = $this->db->query($sql[0]->query);
+		$this->require_search_write_access();
+		$qsos = $this->run_owned_stored_query($this->input->post('id'));
+		if ($qsos === null) {
+			show_error('Stored query not found', 404);
+			return;
+		}
+		$data['qsos'] = $qsos;
 		$this->load->view('adif/data/exportall', $data);
 	}
 
 	function run_query() {
-		$this->db->where('id', xss_clean($this->input->post('id')));
-		$sql = $this->db->get('queries')->result();
-		$sql = $sql[0]->query;
-
-		if (stristr($sql, 'select') && !stristr($sql, 'delete') && !stristr($sql, 'update')) {
-			$data['results'] = $this->db->query($sql);
-
-			$this->load->view('search/search_result_ajax', $data);
+		$this->require_search_write_access();
+		$results = $this->run_owned_stored_query($this->input->post('id'));
+		if ($results === null) {
+			echo '<div class="alert alert-danger m-2">Stored query not found or could not be run.</div>';
+			return;
 		}
+		$data['results'] = $results;
+		$this->load->view('search/search_result_ajax', $data);
+	}
+
+	/**
+	 * Load a stored query owned by the session user and return results.
+	 * Prefers query_json (rebuild via query builder); legacy SQL is only
+	 * re-executed after ownership + SELECT-only checks.
+	 *
+	 * @return CI_DB_result|null
+	 */
+	private function run_owned_stored_query($id)
+	{
+		$this->load->model('Search_filter');
+		$row = $this->Search_filter->get_owned_query($id);
+		if ($row === null) {
+			return null;
+		}
+
+		if (!empty($row->query_json)) {
+			$result = $this->fetchQueryResult($row->query_json, false);
+			return ($result === false) ? null : $result;
+		}
+
+		$legacy = $this->execute_legacy_stored_select(isset($row->query) ? $row->query : '');
+		return ($legacy === false) ? null : $legacy;
+	}
+
+	/**
+	 * Conservative gate for pre-query_json rows that still store compiled SQL.
+	 *
+	 * @return CI_DB_result|false
+	 */
+	private function execute_legacy_stored_select($sql)
+	{
+		$sql = trim((string) $sql);
+		if ($sql === '') {
+			return false;
+		}
+
+		if (!preg_match('/^SELECT\b/i', $sql)) {
+			return false;
+		}
+
+		// Disallow multiple statements and common write/dangerous constructs.
+		if (strpos($sql, ';') !== false) {
+			return false;
+		}
+
+		if (preg_match('/\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|REPLACE|GRANT|UNION|INTO\s+OUTFILE|LOAD_FILE|INFORMATION_SCHEMA|SLEEP\s*\(|BENCHMARK\s*\()/i', $sql)) {
+			return false;
+		}
+
+		return $this->db->query($sql);
 	}
 
 	function save_query() {
+		$this->require_search_write_access();
 		if(isset($_POST['search'])) {
-			$query = $this->fetchQueryResult($_POST['search'], true);
+			$search_json = $_POST['search'];
+			// Validate filters by compiling (allowlisted fields/operators).
+			$query = $this->fetchQueryResult($search_json, true);
+			if ($query === false) {
+				header('Content-Type: application/json');
+				http_response_code(400);
+				echo json_encode(array('error' => 'Invalid search filter'));
+				return;
+			}
 
 			$data = array(
 				'userid' => xss_clean($this->session->userdata('user_id')),
 				'query' => $query,
+				'query_json' => $search_json,
 				'description' => xss_clean($_POST['description'])
 			);
 
@@ -270,22 +406,24 @@ class Search extends CI_Controller {
 	}
 
 	function delete_query() {
+		$this->require_search_write_access();
 		$id = xss_clean($this->input->post('id'));
 		$this->load->model('search_filter');
 		$this->search_filter->delete_query($id);
 	}
 
 	function save_edited_query() {
+		$this->require_search_write_access();
 		$data = array(
 			'description' => xss_clean($this->input->post('description')),
 		);
 
 		$this->db->where('id', xss_clean($this->input->post('id')));
-		$this->db->where('userid', $this->session->userdata['user_id']);
+		$this->db->where('userid', $this->session->userdata('user_id'));
 		$this->db->update('queries', $data);
 	}
 
-	function buildWhere(array $object, string $condition = null): void
+	function buildWhere(array $object, ?string $condition = null): void
 	{
 		/*
 		 * The $object is one of the following:
@@ -294,6 +432,13 @@ class Search extends CI_Controller {
 		 */
 		$objectIsGroup = isset($object['condition']);
 		if ($objectIsGroup) {
+			$groupCondition = strtoupper((string) $object['condition']);
+			if ($groupCondition !== 'AND' && $groupCondition !== 'OR') {
+				throw new InvalidArgumentException('Invalid search group condition');
+			}
+			if (!isset($object['rules']) || !is_array($object['rules'])) {
+				throw new InvalidArgumentException('Invalid search group rules');
+			}
 			if ($condition === null || $condition === 'AND') {
 				$this->db->group_start();
 			} else {
@@ -303,12 +448,25 @@ class Search extends CI_Controller {
 				/*
 				 * Now iterate over the children, that are either groups or conditions
 				 */
-				$this->buildWhere($rule, $object['condition']);
+				$this->buildWhere($rule, $groupCondition);
 			}
 			$this->db->group_end();
 		} else {
+			if (!isset($object['field'], $object['operator']) || !is_string($object['field']) || !is_string($object['operator'])) {
+				throw new InvalidArgumentException('Invalid search rule');
+			}
+
 			$columnField = $object['field'];
-			$object['field'] = $this->config->item('table_name') . '.' . $object['field'];
+			$allowed_fields = $this->get_allowed_search_fields();
+			if (!isset($allowed_fields[$columnField])) {
+				throw new InvalidArgumentException('Invalid search field');
+			}
+
+			if (!isset($this->allowed_operators[$object['operator']])) {
+				throw new InvalidArgumentException('Invalid search operator');
+			}
+
+			$object['field'] = $this->config->item('table_name') . '.' . $columnField;
 
 			if ($object['operator'] == "equal") {
 				$qslStatusFields = array(
@@ -440,12 +598,20 @@ class Search extends CI_Controller {
 
 	function fetchQueryResult($json, $returnquery) {
 		$search_items = json_decode($json, true);
+		if (!is_array($search_items)) {
+			return false;
+		}
 
 		$this->db->select($this->config->item('table_name').'.*, station_profile.*, dxcc_entities.name as station_country, dxcc_entities.lat, dxcc_entities.`long`', false);
 
-		$this->db->group_start();
-		$this->buildWhere($search_items);
-		$this->db->group_end();
+		try {
+			$this->db->group_start();
+			$this->buildWhere($search_items);
+			$this->db->group_end();
+		} catch (InvalidArgumentException $e) {
+			$this->db->reset_query();
+			return false;
+		}
 
 		$this->db->order_by('COL_TIME_ON', 'DESC');
 		$this->db->join('station_profile', 'station_profile.station_id = '.$this->config->item('table_name').'.station_id');

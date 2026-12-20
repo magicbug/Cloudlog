@@ -252,6 +252,8 @@ class Lotw extends CI_Controller {
 	|
 	*/
 	public function lotw_upload() {
+		require_cron_or_operator($this);
+
 		$this->load->library('cron_runner');
 		$this->load->model('user_model');
 
@@ -388,6 +390,10 @@ class Lotw extends CI_Controller {
 					//Tell cURL to return the output as a string.
 					curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 
+					//Identify Cloudlog and its version to LoTW.
+					$this->load->helper('useragent');
+					curl_setopt($ch, CURLOPT_USERAGENT, cloudlog_user_agent());
+
 					curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
 					curl_setopt($ch, CURLOPT_TIMEOUT, 300);
 
@@ -504,6 +510,8 @@ class Lotw extends CI_Controller {
 	|
 	*/
     public function delete_cert($cert_id) {
+		require_post();
+
     	$this->load->model('user_model');
 		if(!$this->user_model->authorize(2)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
 
@@ -949,8 +957,20 @@ class Lotw extends CI_Controller {
 			foreach ($query->result() as $user) {
 				if ( ($sync_user_id != null) && ($sync_user_id != $user->user_id) ) { continue; }
 
-				if ($user->user_lotw_password == '') {
+				$lotw_password = $this->user_model->decrypt_third_party_password($user->user_lotw_password);
+				if ($lotw_password === '') {
 					$result = "You have not defined your ARRL LoTW credentials!";
+					continue;
+				}
+
+				// A download can only confirm QSOs that are already in the log. With an empty
+				// log, skip it: the request would fetch the account's whole history for nothing,
+				// and storing its time would make later runs start there, missing the older
+				// confirmations of a log imported afterwards. Forget a time stored by an earlier
+				// run for the same reason.
+				if (!$this->logbook_model->user_has_qsos($user->user_id)) {
+					$this->lotw_clear_since($user->user_id);
+					$result = "No QSOs in log. LoTW download skipped.";
 					continue;
 				}
 
@@ -960,7 +980,7 @@ class Lotw extends CI_Controller {
 				if ($saved_since !== null && $saved_since > $lotw_last_qsl_date) {
 					$lotw_last_qsl_date = $saved_since;
 				}
-				$fetched = $this->fetch_lotw_report($user->user_lotw_name, $user->user_lotw_password, $lotw_last_qsl_date, $file, 300);
+				$fetched = $this->fetch_lotw_report($user->user_lotw_name, $lotw_password, $lotw_last_qsl_date, $file, 300);
 				if (!$fetched['ok']) {
 					$result = $fetched['message'];
 					continue;
@@ -1033,6 +1053,12 @@ class Lotw extends CI_Controller {
 		), $user_id);
 	}
 
+	private function lotw_clear_since($user_id)
+	{
+		$this->db->where(array('user_id' => $user_id, 'option_type' => 'lotw', 'option_name' => 'download_since'));
+		$this->db->delete('user_options');
+	}
+
 	/*
 	 * One-shot confirmation download that can run longer than a browser request.
 	 * php index.php lotw download_since YYYY-MM-DD [user_id]
@@ -1067,7 +1093,8 @@ class Lotw extends CI_Controller {
 			if ($user_id !== null && (string)$user_id !== (string)$user->user_id) {
 				continue;
 			}
-			if ($user->user_lotw_password == '') {
+			$lotw_password = $this->user_model->decrypt_third_party_password($user->user_lotw_password);
+			if ($lotw_password === '') {
 				echo "User {$user->user_id}: no LoTW password, skipped\n";
 				continue;
 			}
@@ -1080,7 +1107,7 @@ class Lotw extends CI_Controller {
 			echo "  LoTW builds the file before it sends anything. A line every 15 seconds means the connection is still open.\n";
 			$this->lotw_flush_cli();
 			$file = './uploads/lotwreport_cli_' . (int)$user->user_id . '.adi';
-			$fetched = $this->fetch_lotw_report($user->user_lotw_name, $user->user_lotw_password, $since, $file, 0, null, true);
+			$fetched = $this->fetch_lotw_report($user->user_lotw_name, $lotw_password, $since, $file, 0, null, true);
 			if (!$fetched['ok']) {
 				echo $label . ': ' . $fetched['message'] . "\n";
 				continue;
@@ -1127,6 +1154,10 @@ class Lotw extends CI_Controller {
 		$bytes = 0;
 		$saved = false;
 
+		// Identify Cloudlog and its version to LoTW.
+		$this->load->helper('useragent');
+		$user_agent = cloudlog_user_agent();
+
 		for ($attempt = 1; $attempt <= $max_retries; $attempt++) {
 			if ($verbose && $attempt > 1) {
 				echo "  retry {$attempt} of {$max_retries}\n";
@@ -1145,7 +1176,7 @@ class Lotw extends CI_Controller {
 			curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
 			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
 			curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-			curl_setopt($ch, CURLOPT_USERAGENT, 'Cloudlog LoTW Client/1.0');
+			curl_setopt($ch, CURLOPT_USERAGENT, $user_agent);
 			curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($ch, $header) use (&$retry_after) {
 				if (stripos($header, 'Retry-After:') === 0) {
 					$retry_after = trim(substr($header, strlen('Retry-After:')));
@@ -1343,8 +1374,9 @@ class Lotw extends CI_Controller {
 
 			$query = $this->user_model->get_by_id($this->session->userdata('user_id'));
 			$account = $query->row();
+			$lotw_password = $this->user_model->decrypt_third_party_password($account->user_lotw_password);
 
-			if ($account->user_lotw_name == '' || $account->user_lotw_password == '')
+			if ($account->user_lotw_name == '' || $lotw_password === '')
 			{
 				$this->session->set_flashdata('warning', 'You have not defined your ARRL LoTW credentials!'); redirect('lotw/import');
 			}
@@ -1361,7 +1393,7 @@ class Lotw extends CI_Controller {
 				$owncall = null;
 			}
 
-			$fetched = $this->fetch_lotw_report($account->user_lotw_name, $account->user_lotw_password, $lotw_last_qsl_date, $file, 120, $owncall);
+			$fetched = $this->fetch_lotw_report($account->user_lotw_name, $lotw_password, $lotw_last_qsl_date, $file, 120, $owncall);
 			if ($fetched['ok']) {
 				ini_set('memory_limit', '-1');
 				$this->loadFromFile($file);
@@ -1429,7 +1461,7 @@ class Lotw extends CI_Controller {
 			$query = $this->user_model->get_by_id($this->session->userdata('user_id'));
     		$q = $query->row();
     		$fields['login'] = $q->user_lotw_name;
-			$fields['password'] = $q->user_lotw_password;
+			$fields['password'] = $this->user_model->decrypt_third_party_password($q->user_lotw_password);
 			$fields['acct_sel'] = "";
 
 			if ($fields['login'] == '' || $fields['password'] == '')
@@ -1464,6 +1496,8 @@ class Lotw extends CI_Controller {
 			curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
 			curl_setopt($ch, CURLOPT_COOKIEFILE, $cookie_file_path);
 			curl_setopt($ch, CURLOPT_COOKIEJAR, $cookie_file_path);
+			$this->load->helper('http_client');
+			cloudlog_http_apply_curl_timeouts($ch, CLOUDLOG_HTTP_CONNECT_TIMEOUT, CLOUDLOG_HTTP_TIMEOUT_BULK);
 
 			// Set login URL
 			curl_setopt($ch, CURLOPT_URL, $config['lotw_login_url']);
@@ -1527,9 +1561,16 @@ class Lotw extends CI_Controller {
 		Load the ARRL LoTW User Activity CSV and saves into uploads/lotw_users.csv
 	*/
 	public function load_users() {
+		require_cron_or_operator($this);
+
 		$this->load->library('cron_runner');
 		$this->cron_runner->run_guarded('lotw_load_users', function () {
-		$contents = file_get_contents('https://lotw.arrl.org/lotw-user-activity.csv', true);
+		$this->load->helper('http_client');
+		$this->load->helper('useragent');
+		$contents = cloudlog_http_fetch_url('https://lotw.arrl.org/lotw-user-activity.csv', array(
+			'timeout' => CLOUDLOG_HTTP_TIMEOUT_BULK,
+			'user_agent' => cloudlog_user_agent(),
+		));
 
         if($contents === FALSE) {
             echo "Something went wrong with fetching the LoTW users file.";

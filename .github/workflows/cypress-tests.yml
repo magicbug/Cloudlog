@@ -59,7 +59,7 @@ jobs:
       - name: Populate dxcc_entities table
         run: |
           for i in `seq 1 10`; do
-            if curl -f "http://localhost/index.php/update/dxcc"; then
+            if docker compose exec -T web php index.php update dxcc; then
               echo "DXCC entities populated successfully"
               break
             else
@@ -71,7 +71,7 @@ jobs:
       - name: Run database migrations
         run: |
           for i in `seq 1 10`; do
-            if curl -sf "http://localhost/index.php/migrate"; then
+            if docker compose exec -T web php index.php migrate; then
               echo "Database migrations applied successfully"
               break
             else

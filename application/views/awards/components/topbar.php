@@ -30,11 +30,23 @@ $topbar_has_info = is_array($topbar_info_lines) && count($topbar_info_lines) > 0
                 </div>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <?php foreach ($topbar_actions as $action) { ?>
-                    <a href="<?php echo $action['url']; ?>" class="btn btn-sm <?php echo $action['class'] ?? 'btn-outline-secondary'; ?>">
-                        <?php if (!empty($action['icon'])) { ?><i class="<?php echo htmlspecialchars($action['icon'], ENT_QUOTES, 'UTF-8'); ?> me-1"></i><?php } ?>
-                        <?php echo $action['label']; ?>
-                    </a>
+                <?php foreach ($topbar_actions as $action) {
+                    $action_method = strtoupper((string) ($action['method'] ?? 'GET'));
+                    $action_class = $action['class'] ?? 'btn-outline-secondary';
+                    ?>
+                    <?php if ($action_method === 'POST') { ?>
+                        <form method="post" action="<?php echo $action['url']; ?>" class="d-inline">
+                            <button type="submit" class="btn btn-sm <?php echo $action_class; ?>">
+                                <?php if (!empty($action['icon'])) { ?><i class="<?php echo htmlspecialchars($action['icon'], ENT_QUOTES, 'UTF-8'); ?> me-1"></i><?php } ?>
+                                <?php echo $action['label']; ?>
+                            </button>
+                        </form>
+                    <?php } else { ?>
+                        <a href="<?php echo $action['url']; ?>" class="btn btn-sm <?php echo $action_class; ?>">
+                            <?php if (!empty($action['icon'])) { ?><i class="<?php echo htmlspecialchars($action['icon'], ENT_QUOTES, 'UTF-8'); ?> me-1"></i><?php } ?>
+                            <?php echo $action['label']; ?>
+                        </a>
+                    <?php } ?>
                 <?php } ?>
                 <?php if ($topbar_has_info) { ?>
                     <button type="button" class="btn btn-sm btn-primary" id="displayAwardInfo">

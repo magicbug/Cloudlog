@@ -6,6 +6,13 @@
 
 class Clublog extends CI_Controller {
 
+	function __construct()
+	{
+		parent::__construct();
+		// Legacy cron URLs: CLI, cron key, or logged-in operator only.
+		require_cron_or_operator($this);
+	}
+
 	// Show frontend if there is one
 	public function index() {
 		$this->config->load('config');
@@ -20,8 +27,10 @@ class Clublog extends CI_Controller {
 		$users = $this->clublog_model->get_clublog_users();
 		$uploaded_any_qsos = false;
 
+		$this->load->model('user_model');
 		foreach ($users as $user) {
-			$uploaded_any_qsos = $this->uploadUser($user->user_id, $user->user_clublog_name, $user->user_clublog_password) || $uploaded_any_qsos;
+			$clublog_password = $this->user_model->decrypt_third_party_password($user->user_clublog_password);
+			$uploaded_any_qsos = $this->uploadUser($user->user_id, $user->user_clublog_name, $clublog_password) || $uploaded_any_qsos;
 		}
 
 		if (!$uploaded_any_qsos) {
@@ -45,9 +54,6 @@ class Clublog extends CI_Controller {
 
 		$this->config->load('config');
 		ini_set('memory_limit', '-1');
-		ini_set('display_errors', 1);
-		ini_set('display_startup_errors', 1);
-		error_reporting(E_ALL);
 
 		$this->load->helper('file');
 
@@ -113,6 +119,8 @@ class Clublog extends CI_Controller {
 
 							// output the response
 							curl_setopt($request, CURLOPT_RETURNTRANSFER, true);
+							$this->load->helper('http_client');
+							cloudlog_http_apply_curl_timeouts($request, CLOUDLOG_HTTP_CONNECT_TIMEOUT, CLOUDLOG_HTTP_TIMEOUT_BULK);
 							$response = curl_exec($request);
 							$info = curl_getinfo($request);
 
@@ -195,11 +203,14 @@ class Clublog extends CI_Controller {
 	private function download_callsign($user, $station) {
 		$callsign = $station['callsign'];
 		$since = $this->clublog_model->last_download_date($station['station_ids']);
-		$url = $this->clublog_matches->url('a11c3235cd74b88212ce726857056939d52372bd', $user->user_clublog_name, $user->user_clublog_password, $callsign, $since);
+		$this->load->model('user_model');
+		$clublog_password = $this->user_model->decrypt_third_party_password($user->user_clublog_password);
+		$url = $this->clublog_matches->url('a11c3235cd74b88212ce726857056939d52372bd', $user->user_clublog_name, $clublog_password, $callsign, $since);
 
 		$request = curl_init($url);
 		curl_setopt($request, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($request, CURLOPT_TIMEOUT, 120);
+		$this->load->helper('http_client');
+		cloudlog_http_apply_curl_timeouts($request, CLOUDLOG_HTTP_CONNECT_TIMEOUT, 120);
 		curl_setopt($request, CURLOPT_USERAGENT, 'Cloudlog');
 		$response = curl_exec($request);
 		$http_code = curl_getinfo($request, CURLINFO_HTTP_CODE);
@@ -254,8 +265,9 @@ class Clublog extends CI_Controller {
 		// Live lookup against Clublogs API
 		$url = "https://clublog.org/dxcc?call=".$clean_callsign."&api=a11c3235cd74b88212ce726857056939d52372bd&full=1";
 
-		$json = file_get_contents($url);
-		$data = json_decode($json, TRUE);
+		$this->load->helper('http_client');
+		$json = cloudlog_http_fetch_url($url, array('timeout' => 30, 'user_agent' => 'Cloudlog'));
+		$data = json_decode($json !== false ? $json : '', TRUE);
 
 		// echo ucfirst(strtolower($data['Name']));
 		return $data;

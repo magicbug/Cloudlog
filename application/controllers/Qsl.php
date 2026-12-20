@@ -53,9 +53,7 @@ class Qsl extends CI_Controller {
 
         $path = './assets/qslcard/';
         $filename = $query->row()->filename;
-        if (is_file($path . $filename)) {
-            unlink($path . $filename);
-        }
+        safe_unlink_in_dir($path, $filename);
 
         $this->Qsl_model->deleteQsl($id);
     }
@@ -110,7 +108,10 @@ class Qsl extends CI_Controller {
             $data = $this->upload->data();
 
             // Now we need to insert info into database about file
-            $filename = $data['file_name'];
+            $filename = safe_media_basename($data['file_name']);
+            if ($filename === null) {
+                return array('error' => 'Invalid uploaded filename.');
+            }
             $insertid = $this->Qsl_model->saveQsl($qsoid, $filename);
 
             $result['status']  = 'Success';
@@ -143,7 +144,10 @@ class Qsl extends CI_Controller {
             $data = $this->upload->data();
 
             // Now we need to insert info into database about file
-            $filename = $data['file_name'];
+            $filename = safe_media_basename($data['file_name']);
+            if ($filename === null) {
+                return array('error' => 'Invalid uploaded filename.');
+            }
             $insertid = $this->Qsl_model->saveQsl($qsoid, $filename);
 
             $result['status']  = 'Success';
@@ -169,7 +173,12 @@ class Qsl extends CI_Controller {
 
 	function addQsoToQsl() {
 		$qsoid = $this->input->post('qsoid');
-		$filename = $this->input->post('filename');
+		$filename = safe_media_basename($this->input->post('filename'));
+		if ($filename === null || !is_file('./assets/qslcard/' . $filename)) {
+			header("Content-type: application/json");
+			echo json_encode(array('status' => 'Error', 'error' => 'Invalid QSL image filename.'));
+			return;
+		}
 
 		$this->load->model('Qsl_model');
 		$insertid = $this->Qsl_model->addQsotoQsl($qsoid, $filename);

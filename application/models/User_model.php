@@ -13,6 +13,27 @@
 
 class User_Model extends CI_Model {
 
+	// Refresh full session options at most once per minute during validate_session();
+	// explicit callers (login, profile edit, logbook switch, eQSL mappings) still
+	// call update_session() directly for immediate updates.
+	const SESSION_REFRESH_INTERVAL = 60;
+
+	/** Password-reset codes expire after this many seconds. */
+	const PASSWORD_RESET_TTL = 3600;
+
+	/** Failed login attempts allowed per IP / username before a cool-down. */
+	const LOGIN_RATE_LIMIT = 5;
+	const LOGIN_RATE_WINDOW = 900;
+
+	/** Forgot-password requests allowed per IP and per email. */
+	const FORGOT_IP_RATE_LIMIT = 5;
+	const FORGOT_IP_RATE_WINDOW = 900;
+	const FORGOT_EMAIL_RATE_LIMIT = 3;
+	const FORGOT_EMAIL_RATE_WINDOW = 3600;
+
+	private $validated_user_id = null;
+	private $validated_user_row = null;
+
 	// FUNCTION: object get($username)
 	// Retrieve a user
 	function get($username) {
@@ -264,27 +285,22 @@ class User_Model extends CI_Model {
 
 			// Add user and insert bandsettings for user
 			$this->db->insert($this->config->item('auth_table'), $data);
-			$insert_id = $this->db->insert_id();
-			$this->db->query("insert into bandxuser (bandid, userid, active, cq, dok, dxcc, iota, pota, sig, sota, uscounties, was, wwff, vucc) select bands.id, " . $insert_id . ", 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 from bands;");
-			$this->db->query("insert into awardxuser (userid, cq, dok, dxcc, ffma, iota, gridmaster_dl, gridmaster_lx, gridmaster_ja, gridmaster_us, gridmaster_uk, gmdxsummer, pota, sig, sota, uscounties, vucc, wab, waja, was, wwff) values (" . $insert_id . ", 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);");
-			$this->db->query("insert into paper_types (user_id,paper_name,metric,width,orientation,height) SELECT ".$insert_id.", paper_name, metric, width, orientation,height FROM paper_types where user_id = -1;");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'hamsat','hamsat_key','api','".xss_clean($user_hamsat_key)."');");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'hamsat','hamsat_key','workable','".xss_clean($user_hamsat_workable_only)."');");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'oscarwatch','api_token','value','');");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'oscarwatch','status_upload','enabled','0');");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'oscarwatch','force_amsat','enabled','0');");
+			$insert_id = (int) $this->db->insert_id();
+			$this->db->query("insert into bandxuser (bandid, userid, active, cq, dok, dxcc, iota, pota, sig, sota, uscounties, was, wwff, vucc) select bands.id, ?, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 from bands;", array($insert_id));
+			$this->db->query("insert into awardxuser (userid, cq, dok, dxcc, ffma, iota, gridmaster_dl, gridmaster_lx, gridmaster_ja, gridmaster_us, gridmaster_uk, gmdxsummer, pota, sig, sota, uscounties, vucc, wab, waja, was, wwff) values (?, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);", array($insert_id));
+			$this->db->query("insert into paper_types (user_id,paper_name,metric,width,orientation,height) SELECT ?, paper_name, metric, width, orientation,height FROM paper_types where user_id = -1;", array($insert_id));
 
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'callbook','callbook_type','value','".xss_clean($callbook_type)."');");
-			$this->db->query("insert into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $insert_id . ", 'callbook','callbook_username','value','".xss_clean($callbook_username)."');");
+			$this->upsert_user_option($insert_id, 'hamsat', 'hamsat_key', 'api', (string) $user_hamsat_key);
+			$this->upsert_user_option($insert_id, 'hamsat', 'hamsat_key', 'workable', (string) $user_hamsat_workable_only);
+			$this->upsert_user_option($insert_id, 'oscarwatch', 'api_token', 'value', '');
+			$this->upsert_user_option($insert_id, 'oscarwatch', 'status_upload', 'enabled', '0');
+			$this->upsert_user_option($insert_id, 'oscarwatch', 'force_amsat', 'enabled', '0');
+			$this->upsert_user_option($insert_id, 'callbook', 'callbook_type', 'value', (string) $callbook_type);
+			$this->upsert_user_option($insert_id, 'callbook', 'callbook_username', 'value', (string) $callbook_username);
 
-			// Load the encryption library
 			$this->load->library('encryption');
-
-			// Encrypt the password
 			$encrypted_password = $this->encryption->encrypt($callbook_password);
-
-			// Insert the encrypted password into the database
-			$this->db->query("INSERT INTO user_options (user_id, option_type, option_name, option_key, option_value) VALUES (" . $insert_id . ", 'callbook', 'callbook_password', 'value', '" . xss_clean($encrypted_password) . "');");
+			$this->upsert_user_option($insert_id, 'callbook', 'callbook_password', 'value', (string) $encrypted_password);
 
 			return OK;
 		} else {
@@ -338,11 +354,12 @@ class User_Model extends CI_Model {
 					'remote_operation' => isset($fields['user_remote_operation']) ? xss_clean($fields['user_remote_operation']) : 0,
 				);
 
-				$this->db->query("replace into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $fields['id'] . ", 'hamsat','hamsat_key','api','".xss_clean($fields['user_hamsat_key'])."');");
-				$this->db->query("replace into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $fields['id'] . ", 'hamsat','hamsat_key','workable','".xss_clean($fields['user_hamsat_workable_only'])."');");
-				$this->db->query("replace into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $fields['id'] . ", 'oscarwatch','api_token','value','".xss_clean($fields['user_oscarwatch_token'] ?? '')."');");
-				$this->db->query("replace into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $fields['id'] . ", 'oscarwatch','status_upload','enabled','".(int)($fields['user_oscarwatch_status_upload'] ?? 0)."');");
-				$this->db->query("replace into user_options (user_id, option_type, option_name, option_key, option_value) values (" . $fields['id'] . ", 'oscarwatch','force_amsat','enabled','".(int)($fields['user_force_amsat_status_upload'] ?? 0)."');");
+				$user_id = (int) $fields['id'];
+				$this->upsert_user_option($user_id, 'hamsat', 'hamsat_key', 'api', (string) ($fields['user_hamsat_key'] ?? ''));
+				$this->upsert_user_option($user_id, 'hamsat', 'hamsat_key', 'workable', (string) ($fields['user_hamsat_workable_only'] ?? ''));
+				$this->upsert_user_option($user_id, 'oscarwatch', 'api_token', 'value', (string) ($fields['user_oscarwatch_token'] ?? ''));
+				$this->upsert_user_option($user_id, 'oscarwatch', 'status_upload', 'enabled', (string) (int) ($fields['user_oscarwatch_status_upload'] ?? 0));
+				$this->upsert_user_option($user_id, 'oscarwatch', 'force_amsat', 'enabled', (string) (int) ($fields['user_force_amsat_status_upload'] ?? 0));
 
 				// Check to see if the user is allowed to change user levels
 				if($this->session->userdata('user_type') == 99) {
@@ -376,26 +393,34 @@ class User_Model extends CI_Model {
 
 				if($fields['user_lotw_password'] != NULL)
 				{
-					$data['user_lotw_password'] = $fields['user_lotw_password'];
+					$encrypted_lotw = $this->encrypt_third_party_password($fields['user_lotw_password']);
+					if ($encrypted_lotw !== null) {
+						$data['user_lotw_password'] = $encrypted_lotw;
+					}
 				}
 
 				if($fields['user_clublog_password'] != NULL)
 				{
-					$data['user_clublog_password'] = $fields['user_clublog_password'];
+					$encrypted_clublog = $this->encrypt_third_party_password($fields['user_clublog_password']);
+					if ($encrypted_clublog !== null) {
+						$data['user_clublog_password'] = $encrypted_clublog;
+					}
 				}
 
 				if($fields['user_eqsl_password'] != NULL)
 				{
-					$this->load->library('encryption');
-					$encrypted_password = $this->encryption->encrypt($fields['user_eqsl_password']);
-					if ($encrypted_password !== false && $encrypted_password !== null) {
-						$data['user_eqsl_password'] = 'enc:' . $encrypted_password;
+					$encrypted_eqsl = $this->encrypt_third_party_password($fields['user_eqsl_password']);
+					if ($encrypted_eqsl !== null) {
+						$data['user_eqsl_password'] = $encrypted_eqsl;
 					}
 				}
 
 				// Update the user
 				$this->db->where('user_id', $fields['id']);
 				$this->db->update($this->config->item('auth_table'), $data);
+				$CI =& get_instance();
+				$CI->load->model('clublog_model');
+				$CI->clublog_model->invalidate_station_warning_cache($fields['id']);
 				return OK;
 			} else {
 				return ENOSUCHUSER;
@@ -405,13 +430,38 @@ class User_Model extends CI_Model {
 		}
 	}
 
+	/**
+	 * Insert or update a user_options row without interpolating values into SQL.
+	 */
+	private function upsert_user_option($user_id, $option_type, $option_name, $option_key, $option_value)
+	{
+		$sql = 'INSERT INTO user_options (user_id, option_type, option_name, option_key, option_value)
+			VALUES (?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE option_value = VALUES(option_value)';
+		$this->db->query($sql, array(
+			(int) $user_id,
+			(string) $option_type,
+			(string) $option_name,
+			(string) $option_key,
+			(string) $option_value,
+		));
+	}
+
 	// FUNCTION: bool delete()
 	// Deletes a user
 	function delete($user_id) {
 
 		if($this->exists_by_id($user_id)) {
-			$this->db->query("DELETE FROM ".$this->config->item('auth_table')." WHERE user_id = '".$user_id."'");
-			$this->db->query("delete from user_options where user_id=?",$user_id);
+			$user_id = (int) $user_id;
+			$this->db->where('user_id', $user_id);
+			$this->db->delete($this->config->item('auth_table'));
+			$this->db->where('user_id', $user_id);
+			$this->db->delete('user_options');
+			$CI =& get_instance();
+			$CI->load->model('clublog_model');
+			$CI->clublog_model->invalidate_station_warning_cache($user_id);
+			$CI->load->model('setup_model');
+			$CI->setup_model->invalidate_user_setup_counts_cache($user_id);
 
 			return 1;
 		} else {
@@ -435,7 +485,8 @@ class User_Model extends CI_Model {
 	// Nothing is returned - it can be assumed that if this is called, the user's
 	// login session *will* be cleared, no matter what state it is in
 	function clear_session() {
-
+		$this->validated_user_id = null;
+		$this->validated_user_row = null;
 		$this->session->sess_destroy();
 	}
 
@@ -444,114 +495,118 @@ class User_Model extends CI_Model {
 	// TODO: This should return bool TRUE/FALSE or 0/1
 	function update_session($id, $u = null) {
 
-		$CI =& get_instance();
-        $CI->load->model('user_options_model');
-        $callbook_type_object = $CI->user_options_model->get_options('callbook', null, $id)->result();
-		$remote_operation_option = $CI->user_options_model->get_options(
-			'remote_operation',
-			array('option_name' => 'enabled', 'option_key' => 'value'),
-			$id
-		)->row();
-		$show_qsl_cards_option = $CI->user_options_model->get_options(
-			'menu',
-			array('option_name' => 'show_qsl_cards', 'option_key' => 'enabled'),
-			$id
-		)->row();
-		$show_sstv_images_option = $CI->user_options_model->get_options(
-			'menu',
-			array('option_name' => 'show_sstv_images', 'option_key' => 'enabled'),
-			$id
-		)->row();
-		$oscarwatch_status_option = $CI->user_options_model->get_options(
-			'oscarwatch',
-			array('option_name' => 'status_upload', 'option_key' => 'enabled'),
-			$id
-		)->row();
+		$options_query = $this->db
+			->select('option_type, option_name, option_key, option_value')
+			->from('user_options')
+			->where('user_id', (int) $id)
+			->where_in('option_type', array('callbook', 'remote_operation', 'menu', 'oscarwatch'))
+			->get();
 
-        $callbook_options = array();
-        foreach ($callbook_type_object as $callbook_row) {
-            $callbook_options[$callbook_row->option_name] = $callbook_row->option_value;
-        }
+		$callbook_options = array();
+		$remote_operation_value = null;
+		$show_qsl_cards_value = null;
+		$show_sstv_images_value = null;
+		$oscarwatch_status_value = null;
 
-        $callbook_type = $callbook_options['callbook_type'] ?? 'None';
-        if ($callbook_type === '') {
-            $callbook_type = 'None';
-        }
-        $callbook_username = $callbook_options['callbook_username'] ?? '';
-        $callbook_password = $callbook_options['callbook_password'] ?? '';
+		foreach ($options_query->result() as $opt_row) {
+			if ($opt_row->option_type === 'callbook') {
+				$callbook_options[$opt_row->option_name] = $opt_row->option_value;
+			} elseif ($opt_row->option_type === 'remote_operation' && $opt_row->option_name === 'enabled' && $opt_row->option_key === 'value') {
+				$remote_operation_value = $opt_row->option_value;
+			} elseif ($opt_row->option_type === 'menu' && $opt_row->option_name === 'show_qsl_cards' && $opt_row->option_key === 'enabled') {
+				$show_qsl_cards_value = $opt_row->option_value;
+			} elseif ($opt_row->option_type === 'menu' && $opt_row->option_name === 'show_sstv_images' && $opt_row->option_key === 'enabled') {
+				$show_sstv_images_value = $opt_row->option_value;
+			} elseif ($opt_row->option_type === 'oscarwatch' && $opt_row->option_name === 'status_upload' && $opt_row->option_key === 'enabled') {
+				$oscarwatch_status_value = $opt_row->option_value;
+			}
+		}
+
+		$callbook_type = $callbook_options['callbook_type'] ?? 'None';
+		if ($callbook_type === '') {
+			$callbook_type = 'None';
+		}
+		$callbook_username = $callbook_options['callbook_username'] ?? '';
+		$callbook_password = $callbook_options['callbook_password'] ?? '';
 
 		if ($u === null) {
 			$u = $this->get_by_id($id);
 		}
-		$has_eqsl_credentials = ($u->row()->user_eqsl_name != '' && $u->row()->user_eqsl_password != '');
+		$user_row = $u->row();
+		$user_row->active_station_logbook = $this->resolve_active_logbook($user_row->user_id, $user_row->active_station_logbook);
+
+		$has_eqsl_credentials = ($user_row->user_eqsl_name != '' && $user_row->user_eqsl_password != '');
 		if (!$has_eqsl_credentials) {
 			$this->load->model('eqsl_mappings_model');
 			$has_eqsl_credentials = $this->eqsl_mappings_model->has_mappings_for_user($id);
 		}
 		$show_qsl_cards = true;
-		if (isset($show_qsl_cards_option->option_value)) {
-			$show_qsl_cards = ($show_qsl_cards_option->option_value == 'true');
+		if ($show_qsl_cards_value !== null) {
+			$show_qsl_cards = ($show_qsl_cards_value == 'true');
 		}
 		$show_sstv_images = false;
-		if (isset($show_sstv_images_option->option_value)) {
-			$show_sstv_images = ($show_sstv_images_option->option_value == 'true');
+		if ($show_sstv_images_value !== null) {
+			$show_sstv_images = ($show_sstv_images_value == 'true');
 		}
 		$oscarwatch_status_upload = 0;
-		if (isset($oscarwatch_status_option->option_value)) {
-			$oscarwatch_status_upload = (int) $oscarwatch_status_option->option_value;
+		if ($oscarwatch_status_value !== null) {
+			$oscarwatch_status_upload = (int) $oscarwatch_status_value;
 		}
 
 		$userdata = array(
-			'user_id'		 => $u->row()->user_id,
-			'user_name'		 => $u->row()->user_name,
-			'user_type'		 => $u->row()->user_type,
-			'user_callsign'		 => $u->row()->user_callsign,
-			'operator_callsign'	 => ((($this->session->userdata('operator_callsign') ?? '') == '') ? $u->row()->user_callsign : $this->session->userdata('operator_callsign')),
-			'user_locator'		 => $u->row()->user_locator,
-			'user_lotw_name'	 => $u->row()->user_lotw_name,
-			'user_eqsl_name'	 => $u->row()->user_eqsl_name,
-			'user_eqsl_qth_nickname' => $u->row()->user_eqsl_qth_nickname,
+			'user_id'		 => $user_row->user_id,
+			'user_name'		 => $user_row->user_name,
+			'user_type'		 => $user_row->user_type,
+			'user_callsign'		 => $user_row->user_callsign,
+			'operator_callsign'	 => ((($this->session->userdata('operator_callsign') ?? '') == '') ? $user_row->user_callsign : $this->session->userdata('operator_callsign')),
+			'user_locator'		 => $user_row->user_locator,
+			'user_lotw_name'	 => $user_row->user_lotw_name,
+			'user_eqsl_name'	 => $user_row->user_eqsl_name,
+			'user_eqsl_qth_nickname' => $user_row->user_eqsl_qth_nickname,
 			'has_eqsl_credentials' => $has_eqsl_credentials,
 			'user_show_qsl_cards' => $show_qsl_cards,
 			'user_show_sstv_images' => $show_sstv_images,
-			'user_hash'		 => $this->_hash($u->row()->user_id."-".$u->row()->user_type),
+			'user_hash'		 => $this->_session_hash($user_row->user_id."-".$user_row->user_type),
+			'session_refreshed_at' => time(),
 			'radio' => isset($_COOKIE["radio"])?$_COOKIE["radio"]:"",
 			'station_profile_id' => isset($_COOKIE["station_profile_id"])?$_COOKIE["station_profile_id"]:"",
-			'user_measurement_base' => $u->row()->user_measurement_base,
-			'user_date_format' => $u->row()->user_date_format,
-			'user_stylesheet' => $this->optionslib->normalize_theme($u->row()->user_stylesheet),
-			'user_qth_lookup' => isset($u->row()->user_qth_lookup) ? $u->row()->user_qth_lookup : 0,
-			'user_sota_lookup' => isset($u->row()->user_sota_lookup) ? $u->row()->user_sota_lookup : 0,
-			'user_wwff_lookup' => isset($u->row()->user_wwff_lookup) ? $u->row()->user_wwff_lookup : 0,
-			'user_pota_lookup' => isset($u->row()->user_pota_lookup) ? $u->row()->user_pota_lookup : 0,
-			'user_show_notes' => isset($u->row()->user_show_notes) ? $u->row()->user_show_notes : 1,
-			'user_show_profile_image' => isset($u->row()->user_show_profile_image) ? $u->row()->user_show_profile_image : 0,
-			'user_column1' => isset($u->row()->user_column1) ? $u->row()->user_column1: 'Mode',
-			'user_column2' => isset($u->row()->user_column2) ? $u->row()->user_column2: 'RSTS',
-			'user_column3' => isset($u->row()->user_column3) ? $u->row()->user_column3: 'RSTR',
-			'user_column4' => isset($u->row()->user_column4) ? $u->row()->user_column4: 'Band',
-			'user_column5' => isset($u->row()->user_column5) ? $u->row()->user_column5: 'Country',
-			'user_previous_qsl_type' => isset($u->row()->user_previous_qsl_type) ? $u->row()->user_previous_qsl_type: 0,
-			'user_amsat_status_upload' => isset($u->row()->user_amsat_status_upload) ? $u->row()->user_amsat_status_upload: 0,
+			'user_measurement_base' => $user_row->user_measurement_base,
+			'user_date_format' => $user_row->user_date_format,
+			'user_stylesheet' => $this->optionslib->normalize_theme($user_row->user_stylesheet),
+			'user_qth_lookup' => isset($user_row->user_qth_lookup) ? $user_row->user_qth_lookup : 0,
+			'user_sota_lookup' => isset($user_row->user_sota_lookup) ? $user_row->user_sota_lookup : 0,
+			'user_wwff_lookup' => isset($user_row->user_wwff_lookup) ? $user_row->user_wwff_lookup : 0,
+			'user_pota_lookup' => isset($user_row->user_pota_lookup) ? $user_row->user_pota_lookup : 0,
+			'user_show_notes' => isset($user_row->user_show_notes) ? $user_row->user_show_notes : 1,
+			'user_show_profile_image' => isset($user_row->user_show_profile_image) ? $user_row->user_show_profile_image : 0,
+			'user_column1' => isset($user_row->user_column1) ? $user_row->user_column1: 'Mode',
+			'user_column2' => isset($user_row->user_column2) ? $user_row->user_column2: 'RSTS',
+			'user_column3' => isset($user_row->user_column3) ? $user_row->user_column3: 'RSTR',
+			'user_column4' => isset($user_row->user_column4) ? $user_row->user_column4: 'Band',
+			'user_column5' => isset($user_row->user_column5) ? $user_row->user_column5: 'Country',
+			'user_previous_qsl_type' => isset($user_row->user_previous_qsl_type) ? $user_row->user_previous_qsl_type: 0,
+			'user_amsat_status_upload' => isset($user_row->user_amsat_status_upload) ? $user_row->user_amsat_status_upload: 0,
 			'user_oscarwatch_status_upload' => $oscarwatch_status_upload,
-			'user_mastodon_url'	 => $u->row()->user_mastodon_url,
-			'user_default_band'	 => $u->row()->user_default_band,
-			'user_default_confirmation'	 => $u->row()->user_default_confirmation,
-			'user_qso_end_times' => isset($u->row()->user_qso_end_times) ? $u->row()->user_qso_end_times : 1,
-			'user_quicklog' => isset($u->row()->user_quicklog) ? $u->row()->user_quicklog : 1,
-			'user_quicklog_enter' => isset($u->row()->user_quicklog_enter) ? $u->row()->user_quicklog_enter : 1,
-			'active_station_logbook' => $u->row()->active_station_logbook,
-			'language' => isset($u->row()->language) ? $u->row()->language: 'english',
-			'isWinkeyEnabled' => $u->row()->winkey,
-			'isWinkeyWebsocketEnabled' => isset($u->row()->winkey_websocket) ? (bool)$u->row()->winkey_websocket : false,
-			'isRemoteOperationEnabled' => (isset($remote_operation_option->option_value) ? ((string)$remote_operation_option->option_value === 'true' || (string)$remote_operation_option->option_value === '1') : (isset($u->row()->remote_operation) ? (bool)$u->row()->remote_operation : false)),
-			'hasQrzKey' => $this->hasQrzKey($u->row()->user_id),
+			'user_mastodon_url'	 => $user_row->user_mastodon_url,
+			'user_default_band'	 => $user_row->user_default_band,
+			'user_default_confirmation'	 => $user_row->user_default_confirmation,
+			'user_qso_end_times' => isset($user_row->user_qso_end_times) ? $user_row->user_qso_end_times : 1,
+			'user_quicklog' => isset($user_row->user_quicklog) ? $user_row->user_quicklog : 1,
+			'user_quicklog_enter' => isset($user_row->user_quicklog_enter) ? $user_row->user_quicklog_enter : 1,
+			'active_station_logbook' => $user_row->active_station_logbook,
+			'language' => isset($user_row->language) ? $user_row->language: 'english',
+			'isWinkeyEnabled' => $user_row->winkey,
+			'isWinkeyWebsocketEnabled' => isset($user_row->winkey_websocket) ? (bool)$user_row->winkey_websocket : false,
+			'isRemoteOperationEnabled' => ($remote_operation_value !== null ? ((string)$remote_operation_value === 'true' || (string)$remote_operation_value === '1') : (isset($user_row->remote_operation) ? (bool)$user_row->remote_operation : false)),
+			'hasQrzKey' => $this->hasQrzKey($user_row->user_id),
 			'callbook_type' => $callbook_type,
 			'callbook_username' => $callbook_username,
 			'callbook_password' => $callbook_password,
 		);
 
 		$this->session->set_userdata($userdata);
+		$this->validated_user_id = (int) $user_row->user_id;
+		$this->validated_user_row = $user_row;
 	}
 
 	// FUNCTION: bool validate_session()
@@ -559,11 +614,17 @@ class User_Model extends CI_Model {
 	// If the user's session is corrupted in any way, it will clear the session
 	function validate_session() {
 
-		if (!$this->session->userdata('user_id')) {
+		$user_id = $this->session->userdata('user_id');
+		if (!$user_id) {
 			return 0;
 		}
 
-		$user_id = $this->session->userdata('user_id');
+		// Reuse validated user state within the same PHP request so repeated
+		// validate_session()/authorize() calls avoid duplicate DB work.
+		if ($this->validated_user_row !== null && $this->validated_user_id === (int) $user_id) {
+			return 1;
+		}
+
 		$user_hash = $this->session->userdata('user_hash');
 
 		if (empty($user_hash)) {
@@ -578,11 +639,38 @@ class User_Model extends CI_Model {
 			return 0;
 		}
 
-		$db_user_type = $u->row()->user_type;
+		$user_row = $u->row();
+		$db_user_type = $user_row->user_type;
 
-		if ($this->_auth($user_id."-".$db_user_type, $user_hash)) {
-			// Freshen the session
-			$this->update_session($user_id, $u);
+		if ($this->_verify_session_hash($user_id."-".$db_user_type, $user_hash)) {
+			$this->validated_user_id = (int) $user_id;
+			$this->validated_user_row = $user_row;
+
+			$is_legacy_hash = (strpos($user_hash, 'hmac:') !== 0);
+			$last_refreshed = (int) $this->session->userdata('session_refreshed_at');
+			if ($is_legacy_hash || (time() - $last_refreshed) >= self::SESSION_REFRESH_INTERVAL) {
+				// Freshen full session data (and upgrade any legacy bcrypt user_hash to HMAC)
+				$this->update_session($user_id, $u);
+			} else {
+				// Active logbook is copied into the session and then trusted by log reads.
+				// Re-check it on every request so a revocation applies before the next full refresh.
+				$resolved_logbook = $this->resolve_active_logbook($user_id, $this->session->userdata('active_station_logbook'));
+				if ((string) $resolved_logbook !== (string) $this->session->userdata('active_station_logbook')) {
+					$this->session->set_userdata('active_station_logbook', $resolved_logbook);
+					$user_row->active_station_logbook = $resolved_logbook;
+				}
+
+				// Keep cookie-backed radio/station selections immediately in sync when changed
+				$cookie_radio = isset($_COOKIE['radio']) ? $_COOKIE['radio'] : '';
+				$cookie_station_profile_id = isset($_COOKIE['station_profile_id']) ? $_COOKIE['station_profile_id'] : '';
+				if ($this->session->userdata('radio') !== $cookie_radio || $this->session->userdata('station_profile_id') !== $cookie_station_profile_id) {
+					$this->session->set_userdata(array(
+						'radio' => $cookie_radio,
+						'station_profile_id' => $cookie_station_profile_id,
+					));
+				}
+			}
+
 			return 1;
 		}
 
@@ -613,17 +701,28 @@ class User_Model extends CI_Model {
 		$this->db->update('users', $data);
 	}
 
+	// Drop a stored active logbook the user no longer owns or is shared on.
+	// An empty session value is not a selected logbook: read the stored one instead of replacing it.
+	private function resolve_active_logbook($user_id, $active_logbook_id) {
+		$this->load->model('logbooks_model');
+		if ($active_logbook_id === null || $active_logbook_id === '' || $active_logbook_id === false) {
+			return $this->logbooks_model->ensure_active_logbook_accessible((int) $user_id);
+		}
+		return $this->logbooks_model->ensure_active_logbook_accessible((int) $user_id, $active_logbook_id);
+	}
+
 	// FUNCTION: bool authorize($level)
 	// Checks a user's level of access against the given $level
 	function authorize($level) {
-		$u = $this->get_by_id($this->session->userdata('user_id'));
-		$l = $this->config->item('auth_mode');
 		// Check to see if the minimum level of access is higher than
 		// the user's own level. If it is, use that.
 		if($this->config->item('auth_mode') > $level) {
 			$level = $this->config->item('auth_mode');
 		}
-		if(($this->validate_session()) && ($u->row()->user_type >= $level) || $this->config->item('use_auth') == FALSE || $level == 0) {
+		if($this->config->item('use_auth') == FALSE || $level == 0) {
+			return 1;
+		}
+		if($this->validate_session() && $this->validated_user_row !== null && $this->validated_user_row->user_type >= $level) {
 			return 1;
 		} else {
 			return 0;
@@ -686,23 +785,236 @@ class User_Model extends CI_Model {
 		$this->db->update('users', $data);
 	}
 
+	/**
+	 * Whether a password-reset code is present and still within PASSWORD_RESET_TTL.
+	 * Expired codes are cleared so they cannot be reused.
+	 */
+	function is_password_reset_code_valid($reset_code) {
+		$reset_code = trim((string) $reset_code);
+		if ($reset_code === '') {
+			return false;
+		}
+
+		$this->db->select('user_id, reset_password_code, reset_password_date');
+		$this->db->where('reset_password_code', $reset_code);
+		$query = $this->db->get($this->config->item('auth_table'));
+		if ($query->num_rows() !== 1) {
+			return false;
+		}
+
+		$row = $query->row();
+		if ($this->password_reset_code_is_expired($row->reset_password_date)) {
+			$this->clear_password_reset_code($row->user_id);
+			return false;
+		}
+
+		return true;
+	}
+
 	/*
 	 * FUNCTION: reset_password
 	 *
-	 * Sets new password for users account where the reset code matches then clears the password reset code and password reset date.
-	 *
-	 * @param string $password
-	 * @return string $reset_code
+	 * Sets a new password when the reset code matches and is still within TTL,
+	 * then clears the code (single-use). Returns true on success.
 	 */
 	function reset_password($password, $reset_code) {
+		$reset_code = trim((string) $reset_code);
+		if ($reset_code === '') {
+			return false;
+		}
+
+		$this->db->select('user_id, reset_password_code, reset_password_date');
+		$this->db->where('reset_password_code', $reset_code);
+		$query = $this->db->get($this->config->item('auth_table'));
+		if ($query->num_rows() !== 1) {
+			return false;
+		}
+
+		$row = $query->row();
+		if ($this->password_reset_code_is_expired($row->reset_password_date)) {
+			$this->clear_password_reset_code($row->user_id);
+			return false;
+		}
+
+		$hashed = $this->_hash($password);
+		if ($hashed === EPASSWORDINVALID) {
+			return false;
+		}
+
 		$data = array(
-			'user_password' => $this->_hash($password),
+			'user_password' => $hashed,
 			'reset_password_code' => NULL,
 			'reset_password_date' => NULL
 		);
 
+		$this->db->where('user_id', (int) $row->user_id);
 		$this->db->where('reset_password_code', $reset_code);
-		$this->db->update('users', $data);
+		$this->db->update($this->config->item('auth_table'), $data);
+
+		return $this->db->affected_rows() > 0;
+	}
+
+	private function password_reset_code_is_expired($reset_password_date) {
+		if ($reset_password_date === null || $reset_password_date === '') {
+			return true;
+		}
+
+		$issued = strtotime((string) $reset_password_date);
+		if ($issued === false) {
+			return true;
+		}
+
+		return (time() - $issued) > self::PASSWORD_RESET_TTL;
+	}
+
+	private function clear_password_reset_code($user_id) {
+		$this->db->where('user_id', (int) $user_id);
+		$this->db->update($this->config->item('auth_table'), array(
+			'reset_password_code' => NULL,
+			'reset_password_date' => NULL,
+		));
+	}
+
+	private function get_auth_cache() {
+		$CI =& get_instance();
+		if (!isset($CI->cache)) {
+			$CI->load->driver('cache', array('adapter' => 'file'));
+		}
+		return $CI->cache;
+	}
+
+	private function auth_throttle_key($action, $identifier) {
+		return 'auth_throttle_' . $action . '_' . md5(strtolower(trim((string) $identifier)));
+	}
+
+	/**
+	 * True when the bucket has already hit max attempts inside the window.
+	 */
+	public function is_auth_throttled($action, $identifier, $max_attempts, $window_seconds) {
+		$identifier = trim((string) $identifier);
+		if ($identifier === '') {
+			return false;
+		}
+
+		$key = $this->auth_throttle_key($action, $identifier);
+		$entry = $this->get_auth_cache()->get($key);
+		if (!is_array($entry) || !isset($entry['count'], $entry['start'])) {
+			return false;
+		}
+
+		if ((time() - (int) $entry['start']) >= (int) $window_seconds) {
+			$this->get_auth_cache()->delete($key);
+			return false;
+		}
+
+		return (int) $entry['count'] >= (int) $max_attempts;
+	}
+
+	/**
+	 * Record one attempt against a throttle bucket.
+	 */
+	public function record_auth_throttle($action, $identifier, $window_seconds) {
+		$identifier = trim((string) $identifier);
+		if ($identifier === '') {
+			return;
+		}
+
+		$key = $this->auth_throttle_key($action, $identifier);
+		$cache = $this->get_auth_cache();
+		$entry = $cache->get($key);
+		$now = time();
+
+		if (!is_array($entry) || !isset($entry['count'], $entry['start']) || ($now - (int) $entry['start']) >= (int) $window_seconds) {
+			$entry = array('count' => 1, 'start' => $now);
+		} else {
+			$entry['count'] = (int) $entry['count'] + 1;
+		}
+
+		$cache->save($key, $entry, (int) $window_seconds);
+	}
+
+	public function clear_auth_throttle($action, $identifier) {
+		$identifier = trim((string) $identifier);
+		if ($identifier === '') {
+			return;
+		}
+
+		$this->get_auth_cache()->delete($this->auth_throttle_key($action, $identifier));
+	}
+
+	public function client_ip_for_throttle() {
+		$ip = $this->input->ip_address();
+		return is_string($ip) && $ip !== '' ? $ip : 'unknown';
+	}
+
+	// Derive a per-install secret for fast HMAC session integrity tokens.
+	private function _session_secret() {
+		$key = (string) $this->config->item('encryption_key');
+		if ($key !== '' && $key !== '%encryption_key%') {
+			return $key;
+		}
+		return 'cloudlog-session|' . FCPATH . '|' . (string) $this->db->database . '|' . (string) $this->db->username;
+	}
+
+	private function _session_hash($payload) {
+		return 'hmac:' . hash_hmac('sha256', $payload, $this->_session_secret());
+	}
+
+	private function _verify_session_hash($payload, $stored_hash) {
+		if (!is_string($stored_hash) || $stored_hash === '') {
+			return false;
+		}
+		if (strpos($stored_hash, 'hmac:') === 0) {
+			return hash_equals($this->_session_hash($payload), $stored_hash);
+		}
+		// Backward compatibility for existing sessions created with bcrypt user_hash.
+		return password_verify($payload, $stored_hash);
+	}
+
+	/**
+	 * Encrypt a third-party credential (LoTW / Club Log / eQSL) for storage.
+	 * Stored form is enc:<cipher> using CI Encryption, matching eQSL mappings.
+	 *
+	 * @return string|null Encrypted value, or null if empty / encryption failed
+	 */
+	public function encrypt_third_party_password($password)
+	{
+		$password = trim((string) $password);
+		if ($password === '') {
+			return null;
+		}
+
+		$this->load->library('encryption');
+		$encrypted = $this->encryption->encrypt($password);
+		if ($encrypted === false || $encrypted === null) {
+			return null;
+		}
+
+		return 'enc:' . $encrypted;
+	}
+
+	/**
+	 * Decrypt a stored third-party credential.
+	 * Accepts enc:… rows and legacy plaintext until migration has rewritten them.
+	 */
+	public function decrypt_third_party_password($stored_password)
+	{
+		$stored_password = (string) $stored_password;
+		if ($stored_password === '') {
+			return '';
+		}
+
+		if (strpos($stored_password, 'enc:') === 0) {
+			$this->load->library('encryption');
+			$cipher = substr($stored_password, 4);
+			$decrypted = $this->encryption->decrypt($cipher);
+			if ($decrypted !== false && $decrypted !== null) {
+				return $decrypted;
+			}
+			return '';
+		}
+
+		return $stored_password;
 	}
 
 	// FUNCTION: bool _auth($password, $hash)

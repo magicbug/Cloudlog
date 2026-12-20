@@ -124,8 +124,8 @@
             resolution: 1,
             weight: 1.5,
             color: '#3d7ea6',
-            fillColor: '#9ec9e8',
-            fillOpacity: 0.28,
+            fillColor: '#001f3f',
+            fillOpacity: 0.18,
             interactive: false,
             bubblingMouseEvents: false
         },
@@ -145,8 +145,9 @@
         _setMoonLatLngs: function() {
             var position = lunarPosition(this._time);
             var declination = position.declination;
-            // Shade the hemisphere where the Moon is above the horizon.
-            var moonOverNorthPole = declination >= 0;
+            // Shade where the Moon is below the horizon, matching the greyline
+            // (night is dark, the lit side stays the lighter map colour).
+            var moonBelowNorthPole = declination < 0;
             var resolution = Math.max(1, this.options.resolution || 2);
 
             var curve = [];
@@ -166,7 +167,7 @@
                     return [pt[0], pt[1] + offset];
                 });
                 var polygon;
-                if (moonOverNorthPole) {
+                if (moonBelowNorthPole) {
                     polygon = [[90, -180 + offset]].concat(shiftedCurve).concat([[90, 180 + offset]]);
                 } else {
                     polygon = [[-90, -180 + offset]].concat(shiftedCurve).concat([[-90, 180 + offset]]);

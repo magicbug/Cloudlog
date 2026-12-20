@@ -213,6 +213,105 @@
     </div>
 </div>
 
+<div class="container-fluid" id="rotator-commands">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fas fa-compass"></i> Rotator Commands</h3>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <form id="rotatorCommandForm">
+                                <div class="form-group mb-3">
+                                    <label for="rotator_select">Select Rotator:</label>
+                                    <select class="form-select" id="rotator_select" name="rotator_id" required>
+                                        <option value="">-- Select Rotator --</option>
+                                        <?php foreach (($rotators ?? array()) as $rotator): ?>
+                                            <option value="<?php echo $rotator->id; ?>"><?php echo htmlspecialchars($rotator->rotator, ENT_QUOTES, 'UTF-8'); ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="form-group mb-3">
+                                    <label for="rotator_command_type">Command Type:</label>
+                                    <select class="form-select" id="rotator_command_type" name="command_type" required>
+                                        <option value="SET_POS">Set Azimuth + Elevation</option>
+                                        <option value="SET_AZ">Set Azimuth</option>
+                                        <option value="SET_EL">Set Elevation</option>
+                                    </select>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group mb-3" id="rotator_azimuth_group">
+                                            <label for="rotator_azimuth">Azimuth (°):</label>
+                                            <input type="number" class="form-control" id="rotator_azimuth" name="azimuth" step="0.1" min="-180" max="450" placeholder="180.0">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-group mb-3" id="rotator_elevation_group">
+                                            <label for="rotator_elevation">Elevation (°):</label>
+                                            <input type="number" class="form-control" id="rotator_elevation" name="elevation" step="0.1" min="-90" max="180" placeholder="0.0">
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-location-arrow"></i> Point Rotator
+                                </button>
+                            </form>
+                            <?php if (empty($rotators)): ?>
+                                <p class="text-muted mt-3 mb-0">No rotators reported yet. Start Cloudlog Aurora with a rotator configured.</p>
+                            <?php endif; ?>
+                        </div>
+                        <div class="col-md-6">
+                            <h5>Recent Rotator Commands</h5>
+                            <?php if (!empty($recent_rotator_commands)): ?>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>Time</th>
+                                                <th>Rotator</th>
+                                                <th>Command</th>
+                                                <th>Value</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <?php foreach ($recent_rotator_commands as $command): ?>
+                                                <tr>
+                                                    <td><?php echo date('H:i:s', strtotime($command['created_at'])); ?></td>
+                                                    <td><?php echo htmlspecialchars($command['rotator_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+                                                    <td><?php echo htmlspecialchars($command['command_type'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                                    <td>
+                                                        <?php
+                                                        $parts = array();
+                                                        if ($command['azimuth'] !== null && $command['azimuth'] !== '') {
+                                                            $parts[] = 'AZ ' . $command['azimuth'] . '°';
+                                                        }
+                                                        if ($command['elevation'] !== null && $command['elevation'] !== '') {
+                                                            $parts[] = 'EL ' . $command['elevation'] . '°';
+                                                        }
+                                                        echo htmlspecialchars(implode(' ', $parts), ENT_QUOTES, 'UTF-8');
+                                                        ?>
+                                                    </td>
+                                                    <td><?php echo htmlspecialchars($command['status'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <?php else: ?>
+                                <p class="text-muted">No recent rotator commands found.</p>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Alert Container -->
 <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1050;"></div>
 
@@ -334,6 +433,31 @@ function initializeCommandsPage() {
         }
     });
     
+    function updateRotatorCommandFields() {
+        var commandType = $('#rotator_command_type').val();
+        $('#rotator_azimuth_group').toggle(commandType === 'SET_POS' || commandType === 'SET_AZ');
+        $('#rotator_elevation_group').toggle(commandType === 'SET_POS' || commandType === 'SET_EL');
+    }
+
+    $('#rotator_command_type').change(updateRotatorCommandFields);
+    updateRotatorCommandFields();
+
+    $('#rotatorCommandForm').submit(function(e) {
+        e.preventDefault();
+        $.post('<?php echo site_url('commands/send_rotator'); ?>', $(this).serialize())
+            .done(function(response) {
+                if (response.success) {
+                    showAlert(response.message || 'Rotator command queued successfully!', 'success');
+                    setTimeout(function() { window.location.reload(); }, 800);
+                } else {
+                    showAlert(response.message || 'Failed to queue rotator command.', 'danger');
+                }
+            })
+            .fail(function() {
+                showAlert('Failed to queue rotator command. Please try again.', 'danger');
+            });
+    });
+
     // Auto-refresh command history every 10 seconds
     setInterval(refreshCommandHistory, 10000);
 }

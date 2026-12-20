@@ -33,12 +33,18 @@ class Core {
 		}
 
 		if (isset($data['directory']) && is_string($data['directory']) && $data['directory'] != "") {
-			if (file_exists($_SERVER['DOCUMENT_ROOT'].$data['directory'])) {
+			$directory = $data['directory'];
+			if (strpos($directory, '..') !== false
+				|| preg_match('#^[a-z][a-z0-9+.-]*:#i', $directory)
+				|| !preg_match('#^/[A-Za-z0-9._/-]*$#', $directory)
+			) {
+				return false;
+			}
+			if (file_exists($_SERVER['DOCUMENT_ROOT'].$directory)) {
 				//pass folders real
 				$counter++;
 			} else {
-				echo "Directory ".$data['directory']." cannot be found";
-				exit;
+				return false;
 			}
 		} else {
 			$counter++;
