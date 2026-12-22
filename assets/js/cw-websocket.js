@@ -472,6 +472,30 @@
         }
     }
 
+    window.closeModal = function () {
+        var container = document.getElementById("modals-here");
+        var backdrop = document.getElementById("modal-backdrop");
+        var modal = document.getElementById("modal");
+
+        if (!container || !backdrop || !modal) {
+            return;
+        }
+
+        modal.classList.remove("show");
+        backdrop.classList.remove("show");
+
+        getMacros();
+
+        setTimeout(function () {
+            if (backdrop.parentNode) {
+                backdrop.parentNode.removeChild(backdrop);
+            }
+            if (modal.parentNode) {
+                modal.parentNode.removeChild(modal);
+            }
+        }, 200);
+    };
+
     window.toggleMessageLog = function () {
         const logContainer = document.getElementById('messageLogContainer');
         const toggleButton = document.getElementById('toggleLogButton');
