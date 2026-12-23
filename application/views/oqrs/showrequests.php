@@ -107,18 +107,18 @@ function echo_qsl_method($method) {
 		/*foreach ($result as $qso) {
 			echo '<tr class="oqrsid_'.$qso->id.'" oqrsid="'.$qso->id.'">';
 			echo '<td><div class="form-check"><input class="form-check-input" type="checkbox" /></div></td>';
-			echo '<td>'. $qso->requesttime .'</td>';
-			echo '<td>'. $qso->date .'</td>';
-			echo '<td>'. $qso->time .'</td>';
-			echo '<td>'. $qso->band .'</td>';
-			echo '<td>'. $qso->mode .'</td>';
-			echo '<td>'. $qso->requestcallsign .'</td>';
-			echo '<td>'. $qso->station_callsign .'</td>';
-			echo '<td>'. $qso->email .'</td>';
-			echo '<td>'. $qso->note .'</td>';
+			echo '<td>'. htmlspecialchars($qso->requesttime, ENT_QUOTES, 'UTF-8') .'</td>';
+			echo '<td>'. htmlspecialchars($qso->date, ENT_QUOTES, 'UTF-8') .'</td>';
+			echo '<td>'. htmlspecialchars($qso->time, ENT_QUOTES, 'UTF-8') .'</td>';
+			echo '<td>'. htmlspecialchars($qso->band, ENT_QUOTES, 'UTF-8') .'</td>';
+			echo '<td>'. htmlspecialchars($qso->mode, ENT_QUOTES, 'UTF-8') .'</td>';
+			echo '<td>'. htmlspecialchars($qso->requestcallsign, ENT_QUOTES, 'UTF-8') .'</td>';
+			echo '<td>'. htmlspecialchars($qso->station_callsign, ENT_QUOTES, 'UTF-8') .'</td>';
+			echo '<td>'. htmlspecialchars($qso->email, ENT_QUOTES, 'UTF-8') .'</td>';
+			echo '<td>'. htmlspecialchars($qso->note, ENT_QUOTES, 'UTF-8') .'</td>';
 			echo '<td>'; echo_qsl_method($qso->qslroute); echo '</td>';
-			echo '<td><button class="btn btn-primary btn-sm" type="button" onclick="searchLog(\''. $qso->requestcallsign .'\');"><i class="fas fa-search"></i> Call</button>
-				<button class="btn btn-primary btn-sm" type="button" onclick="searchLogTimeDate(\''. $qso->id .'\');"><i class="fas fa-search"></i> Date/Time</button>
+			echo '<td><button class="btn btn-primary btn-sm" type="button" data-oqrs-call="'. htmlspecialchars($qso->requestcallsign, ENT_QUOTES, 'UTF-8') .'"><i class="fas fa-search"></i> Call</button>
+				<button class="btn btn-primary btn-sm" type="button" data-oqrs-id="'. (int) $qso->id .'"><i class="fas fa-search"></i> Date/Time</button>
 				</td>';
 			echo '<td>'; echo_status($qso->status); echo '</td>';
 			echo '</tr>';

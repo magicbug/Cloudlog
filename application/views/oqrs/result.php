@@ -2,7 +2,7 @@
 
 if ($qsocount > 0) {
 $count = 0;
-echo '<br />Log search result for ' . strtoupper($callsign) . ':<br />';
+echo '<br />Log search result for ' . htmlspecialchars(strtoupper($callsign), ENT_QUOTES, 'UTF-8') . ':<br />';
 echo '
     <table style="width:100%" class="result-table table-sm table table-bordered table-hover table-striped table-condensed text-center">
 	    <thead>
@@ -26,7 +26,7 @@ foreach ($result as $mode => $value) {
 	echo '</tr>';
 }
 echo '</tbody></table>';
-echo strtoupper($callsign) . ' has ' . $count . ' band slot(s) and has ' . $qsocount . ' QSO(s) in the log.<br /><br />';
+echo htmlspecialchars(strtoupper($callsign), ENT_QUOTES, 'UTF-8') . ' has ' . $count . ' band slot(s) and has ' . $qsocount . ' QSO(s) in the log.<br /><br />';
 ?>
 <button onclick="requestOqrs();" class="btn btn-primary btn-sm" type="button"> Request QSL</button>
 <br>

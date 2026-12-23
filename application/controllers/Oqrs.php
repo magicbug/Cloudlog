@@ -43,6 +43,19 @@ class Oqrs extends CI_Controller {
 		return $this->oqrs_model->is_public_oqrs_station($station_id, $this->public_slug_from_request());
 	}
 
+	/**
+	 * Public OQRS callsigns are letters, digits, and slash, max 32 characters.
+	 * Returns the uppercased callsign, or FALSE after sending a 400.
+	 */
+	private function require_public_callsign($callsign) {
+		$callsign = strtoupper(trim((string) $callsign));
+		if ($callsign === '' || !preg_match('/^[A-Z0-9\/]{1,32}$/', $callsign)) {
+			show_error('Invalid callsign format provided.', 400);
+			return FALSE;
+		}
+		return $callsign;
+	}
+
 	function _remap($method, $params = array()) {
 		$reserved = array(
 			'get_station_info',
@@ -130,9 +143,14 @@ class Oqrs extends CI_Controller {
 		$this->load->model('bands');
 		$data['bands'] = $this->bands->get_worked_bands_oqrs($station_id);
 
+		$callsign = $this->require_public_callsign($this->input->post('callsign'));
+		if ($callsign === FALSE) {
+			return;
+		}
+
 		$this->load->model('oqrs_model');
-		$result = $this->oqrs_model->get_qsos($station_id, $this->input->post('callsign'), $data['bands']);
-		$data['callsign'] = $this->security->xss_clean($this->input->post('callsign'));
+		$result = $this->oqrs_model->get_qsos($station_id, $callsign, $data['bands']);
+		$data['callsign'] = $callsign;
 		$data['result'] = $result['qsoarray'];
 		$data['qsocount'] = $result['qsocount'];
 
@@ -140,12 +158,8 @@ class Oqrs extends CI_Controller {
 	}
 
 	public function get_qsos_grouped() {
-		// Validate callsign input
-		$callsign = $this->input->post('callsign');
-		
-		// Validate callsign format (basic ham radio callsign validation)
-		if (empty($callsign) || !preg_match('/^[A-Z0-9\/]+$/i', $callsign)) {
-			show_error('Invalid callsign format provided.', 400);
+		$callsign = $this->require_public_callsign($this->input->post('callsign'));
+		if ($callsign === FALSE) {
 			return;
 		}
 		
@@ -165,8 +179,8 @@ class Oqrs extends CI_Controller {
 				$station_ids[] = $station->station_id;
 			}
 		}
-		$data['result'] = $this->oqrs_model->getQueryDataGrouped(strtoupper($callsign), $station_ids);
-		$data['callsign'] = strtoupper($callsign);
+		$data['result'] = $this->oqrs_model->getQueryDataGrouped($callsign, $station_ids);
+		$data['callsign'] = $callsign;
 
 		$this->load->view('oqrs/request_grouped', $data);
 	}
@@ -187,7 +201,13 @@ class Oqrs extends CI_Controller {
 			return;
 		}
 
+		$callsign = $this->require_public_callsign($this->input->post('callsign'));
+		if ($callsign === FALSE) {
+			return;
+		}
+
 		$postdata = $this->input->post();
+		$postdata['callsign'] = $callsign;
 		$this->load->model('oqrs_model');
 		$this->oqrs_model->save_not_in_log($postdata);
 		$this->alert_oqrs_request($postdata, array($station_id));
@@ -212,15 +232,14 @@ class Oqrs extends CI_Controller {
 			return;
 		}
 		
-		// Validate callsign format (basic ham radio callsign validation)
-		if (empty($callsign) || !preg_match('/^[A-Z0-9\/]+$/i', $callsign)) {
-			show_error('Invalid callsign format provided.', 400);
+		$callsign = $this->require_public_callsign($callsign);
+		if ($callsign === FALSE) {
 			return;
 		}
 		
 		$this->load->model('oqrs_model');
-		$data['result'] = $this->oqrs_model->getQueryData(intval($station_id), strtoupper($callsign));
-		$data['callsign'] = strtoupper($callsign);
+		$data['result'] = $this->oqrs_model->getQueryData(intval($station_id), $callsign);
+		$data['callsign'] = $callsign;
 		$data['qslinfo'] =  $this->oqrs_model->getQslInfo(intval($station_id));
 
 		$this->load->view('oqrs/request', $data);
@@ -256,14 +275,26 @@ class Oqrs extends CI_Controller {
 			return;
 		}
 
+		$callsign = $this->require_public_callsign($this->input->post('callsign'));
+		if ($callsign === FALSE) {
+			return;
+		}
+
 		$postdata = $this->input->post();
+		$postdata['callsign'] = $callsign;
 		$this->load->model('oqrs_model');
 		$station_ids = $this->oqrs_model->save_oqrs_request($postdata);
 		$this->alert_oqrs_request($postdata, $station_ids);
 	}
 
 	public function save_oqrs_request_grouped() {
+		$callsign = $this->require_public_callsign($this->input->post('callsign'));
+		if ($callsign === FALSE) {
+			return;
+		}
+
 		$postdata = $this->input->post();
+		$postdata['callsign'] = $callsign;
 		$qsos = isset($postdata['qsos']) && is_array($postdata['qsos']) ? $postdata['qsos'] : array();
 		$slug = $this->public_slug_from_request();
 		$this->load->model('oqrs_model');
