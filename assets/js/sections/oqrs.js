@@ -387,6 +387,18 @@ function searchLogTimeDate(id) {
     });
 }
 
+function oqrsEscapeHtml(value) {
+	return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+		return ({
+			'&': '&amp;',
+			'<': '&lt;',
+			'>': '&gt;',
+			'"': '&quot;',
+			"'": '&#39;'
+		})[ch];
+	});
+}
+
 function loadOqrsTable(rows) {
 	var uninitialized = $('.oqrstable').filter(function() {
 		return !$.fn.DataTable.fnIsDataTable(this);
@@ -418,15 +430,15 @@ function loadOqrsTable(rows) {
 
 		var data = [
 			'<div class="form-check"><input class="form-check-input" type="checkbox" /></div>',
-			qso.requesttime,
-			qso.date,
-			qso.time,
-			qso.band,
-			qso.mode,
-			qso.requestcallsign,
-			qso.station_callsign,
-			qso.email,
-			qso.note,
+			oqrsEscapeHtml(qso.requesttime),
+			oqrsEscapeHtml(qso.date),
+			oqrsEscapeHtml(qso.time),
+			oqrsEscapeHtml(qso.band),
+			oqrsEscapeHtml(qso.mode),
+			oqrsEscapeHtml(qso.requestcallsign),
+			oqrsEscapeHtml(qso.station_callsign),
+			oqrsEscapeHtml(qso.email),
+			oqrsEscapeHtml(qso.note),
 			echo_qsl_method(qso.qslroute),
 			echo_searchlog_button(qso.requestcallsign, qso.id),
             echo_status(qso.status),
@@ -457,8 +469,12 @@ function echo_qsl_method(method) {
 }
 
 function echo_searchlog_button(callsign, id) {
-    return '<button class="btn btn-primary btn-sm" type="button" onclick="searchLog(\'' + callsign + '\');"><i class="fas fa-search"></i> Call</button> ' +
-    '<button class="btn btn-primary btn-sm" type="button" onclick="searchLogTimeDate(' + id + ');"><i class="fas fa-search"></i> Date/Time</button>';
+	var safeId = parseInt(id, 10);
+	if (isNaN(safeId)) {
+		safeId = 0;
+	}
+    return '<button class="btn btn-primary btn-sm" type="button" data-oqrs-call="' + oqrsEscapeHtml(callsign) + '"><i class="fas fa-search"></i> Call</button> ' +
+    '<button class="btn btn-primary btn-sm" type="button" data-oqrs-id="' + safeId + '"><i class="fas fa-search"></i> Date/Time</button>';
 }
 
 $(document).ready(function () {
@@ -502,6 +518,14 @@ $(document).ready(function () {
 		} else {
 			$(this).closest('tr').removeClass('activeRow');
 		}
+	});
+
+	$('.oqrstable').on('click', 'button[data-oqrs-call]', function() {
+		searchLog($(this).attr('data-oqrs-call'));
+	});
+
+	$('.oqrstable').on('click', 'button[data-oqrs-id]', function() {
+		searchLogTimeDate($(this).attr('data-oqrs-id'));
 	});
 
 	$('#deleteOqrs').click(function (event) {

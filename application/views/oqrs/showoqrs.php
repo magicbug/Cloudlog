@@ -9,14 +9,14 @@ function array_to_table($table)
 
    // Table header
         foreach ($table[0] as $key=>$value) {
-            echo "<th>".$key."</th>";
+            echo "<th>".htmlspecialchars($key, ENT_QUOTES, 'UTF-8')."</th>";
         }
 
     // Table body
        foreach ($table as $value) {
            echo "<tr>";
            foreach ($value as $val) {
-                 echo "<td>".$val."</td>";
+                 echo "<td>".htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8')."</td>";
            } 
           echo "</tr>";
        } 
