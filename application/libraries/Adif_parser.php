@@ -197,18 +197,24 @@ class ADIF_Parser
 	//finds the next record in the file
 	public function get_record()
 	{
-	    // Are we at the end of the array containing the QSOs?
-        if($this->currentarray >= count($this->datasplit)) {
-            return array(); //return nothing
-        } else {
-            // Is this a valid QSO?
-            if (mb_stristr($this->datasplit[$this->currentarray], "<CALL:", false, "UTF-8")) {
-                return $this->record_to_array($this->datasplit[$this->currentarray++]); //process and return output
-            }
-            else {
-                return array();
-            }
-        }
+		// Skip incomplete records (for example a QSO with no CALL) instead of
+		// treating the first bad record as end-of-file. Callers stop on the
+		// empty array, so aborting here dropped every later QSO in the ADIF.
+		while ($this->currentarray < count($this->datasplit)) {
+			$chunk = $this->datasplit[$this->currentarray++];
+			if (!mb_stristr($chunk, "<CALL:", false, "UTF-8")) {
+				continue;
+			}
+
+			$record = $this->record_to_array($chunk);
+			if (!is_array($record) || empty($record['call'])) {
+				continue;
+			}
+
+			return $record;
+		}
+
+		return array();
  	}
 	
 	public function get_header($key)
