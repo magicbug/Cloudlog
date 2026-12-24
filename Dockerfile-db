@@ -4,8 +4,13 @@ FROM mariadb:latest
 # Add the install.sql file to the docker image
 ADD install/assets/install.sql /docker-entrypoint-initdb.d
 
-# Create a healthcheck script that uses mariadb-admin
-RUN echo '#!/bin/bash\nmariadb-admin ping -h "localhost" --silent' > /usr/local/bin/healthcheck.sh \
+# Ping can succeed while /docker-entrypoint-initdb.d is still importing install.sql.
+# Wait until the users table exists so the web container does not migrate a partial schema.
+RUN printf '%s\n' \
+    '#!/bin/bash' \
+    'mariadb-admin ping -h localhost --silent || exit 1' \
+    'mariadb -h localhost -u"${MYSQL_USER}" -p"${MYSQL_PASSWORD}" -D "${MYSQL_DATABASE}" -N -e "SHOW TABLES LIKE '\''users'\'';" | grep -q users' \
+    > /usr/local/bin/healthcheck.sh \
     && chmod +x /usr/local/bin/healthcheck.sh
 
 # Expose port 3306
