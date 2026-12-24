@@ -135,9 +135,19 @@ class Cloudlog_hooks {
         $entry_file = isset($manifest['entry']) ? trim((string)$manifest['entry']) : 'Plugin.php';
         $class_name = isset($manifest['class']) ? trim((string)$manifest['class']) : 'Plugin';
 
-        if (!preg_match('/^[A-Za-z0-9_\/.-]+$/', $entry_file)) {
+        if (!preg_match('/^[A-Za-z0-9_\/.-]+$/', $entry_file) || strtolower(pathinfo($entry_file, PATHINFO_EXTENSION)) !== 'php') {
             log_message('error', 'Plugin entry path invalid for ' . $slug);
             $this->disable_plugin_after_failure($slug, 'Invalid plugin entry path');
+            return null;
+        }
+
+        $this->CI->load->library('plugin_manager');
+        $read_only_policy_error = $this->CI->plugin_manager->validate_plugin_read_only_policy(
+            APPPATH . 'plugins' . DIRECTORY_SEPARATOR . $slug . DIRECTORY_SEPARATOR
+        );
+        if ($read_only_policy_error !== null) {
+            log_message('error', 'Plugin policy check failed for ' . $slug . ': ' . $read_only_policy_error);
+            $this->disable_plugin_after_failure($slug, $read_only_policy_error);
             return null;
         }
 

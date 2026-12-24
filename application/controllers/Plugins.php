@@ -20,7 +20,7 @@ class Plugins extends CI_Controller {
             redirect('user/login');
         }
 
-        if ((int)$this->session->userdata('user_type') !== 99) {
+        if (!$this->user_model->authorize(99)) {
             $this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
             redirect('dashboard');
         }
@@ -105,6 +105,9 @@ class Plugins extends CI_Controller {
 
         $slug = strtolower(trim((string)$this->input->post('plugin_slug', true)));
         $result = $this->plugin_manager->set_enabled($slug, true);
+        if (isset($result['security_alert']) && trim((string)$result['security_alert']) !== '') {
+            $this->session->set_flashdata(self::PLUGINS_SECURITY_ALERT_SESSION_KEY, (string)$result['security_alert']);
+        }
         $this->session->set_flashdata('notice', $result['message']);
 
         redirect('plugins');

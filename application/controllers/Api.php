@@ -1566,8 +1566,6 @@ class API extends CI_Controller
 
 	function lookup()
 	{
-		// start benchmarking
-		$this->output->enable_profiler(TRUE);
 		/*
 		*
 		*	Callsign lookup function for Cloudlogs logging page or thirdparty systems
@@ -1712,10 +1710,6 @@ class API extends CI_Controller
 		*
 		*/
 		echo json_encode($return, JSON_PRETTY_PRINT);
-		return;
-
-		// End benchmarking
-		$this->output->enable_profiler(FALSE);
 	}
 
 	function qralatlng($qra)
