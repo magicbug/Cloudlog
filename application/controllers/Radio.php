@@ -32,6 +32,9 @@
 			// user is not logged in
 			redirect('user/login');
 		}
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
 
 		$this->load->model('cat');
 		$query = $this->cat->status();
@@ -96,6 +99,9 @@
 				"error" => "not_logged_in"
 			), JSON_PRETTY_PRINT);
 		} else {
+			if (session_status() === PHP_SESSION_ACTIVE) {
+				session_write_close();
+			}
 
 			header('Content-Type: application/json');
 

@@ -219,6 +219,9 @@ class Dashboard extends CI_Controller
 			// User is not logged in
 			return;
 		}
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
 
 		$logbooks_locations_array = $this->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
 
@@ -237,6 +240,9 @@ class Dashboard extends CI_Controller
 			// User is not logged in
 			return;
 		}
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
 
 		$this->load->library('user_agent');
 
@@ -254,6 +260,9 @@ class Dashboard extends CI_Controller
 		if ($this->user_model->validate_session() == 0) {
 			return;
 		}
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
 
 		$this->load->model('cat');
 
@@ -265,6 +274,9 @@ class Dashboard extends CI_Controller
 	{
 		if ($this->user_model->validate_session() == 0) {
 			return;
+		}
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
 		}
 
 		if (!$this->db->table_exists('rotators')) {
@@ -278,6 +290,9 @@ class Dashboard extends CI_Controller
 
 	function upcoming_dxcc_component()
 	{
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
 
 		$this->load->model('Workabledxcc_model');
 
@@ -308,6 +323,9 @@ class Dashboard extends CI_Controller
 	{
 		if ($this->user_model->validate_session() == 0) {
 			return;
+		}
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
 		}
 
 		$this->load->model('user_options_model');
