@@ -189,6 +189,11 @@ class adif extends CI_Controller
 				ini_set('memory_limit', '-1');
 				set_time_limit(0);
 
+				// Release PHP session lock so other tabs (Dashboard, QSO, CAT polling) stay responsive during large imports
+				if (session_status() === PHP_SESSION_ACTIVE) {
+					session_write_close();
+				}
+
 				$this->load->model('logbook_model');
 
 				$this->load->library('adif_parser');
