@@ -179,22 +179,40 @@ class Schema_optimizer {
 			$qso_table = (string) $CI->config->item('table_name');
 
 			// 1. Convert MyISAM tables to InnoDB (small tables first, QSO table last)
-			foreach ($status['myisam_tables'] as $tbl) {
-				if ($verbose) {
-					echo "Converting `{$tbl}` from MyISAM to InnoDB...\n";
+			if (!empty($status['myisam_tables'])) {
+				// Wide tables like TABLE_HRD_CONTACTS_V01 (160+ columns) exceed InnoDB's
+				// static 8126-byte strict-mode DDL check on MariaDB 10.x / MySQL even
+				// though actual rows fit easily with ROW_FORMAT=DYNAMIC.
+				$prev_strict = null;
+				$strict_q = $CI->db->query('SELECT @@SESSION.innodb_strict_mode AS val');
+				if ($strict_q !== FALSE && $strict_q->num_rows() > 0) {
+					$prev_strict = (int) $strict_q->row()->val;
 				}
-				if ($CI->db->query("ALTER TABLE `{$tbl}` ENGINE=InnoDB")) {
-					$actions[] = "Converted {$tbl} to InnoDB";
-					log_message('info', "Schema_optimizer: converted `{$tbl}` to InnoDB.");
-				} else {
-					$err = $CI->db->error();
-					$msg = "Failed to convert `{$tbl}` to InnoDB: " . ($err['message'] ?? 'unknown error');
-					$errors[] = $msg;
-					log_message('error', 'Schema_optimizer: ' . $msg);
-				}
+				$CI->db->query('SET SESSION innodb_strict_mode = 0');
 
-				if (!$all) {
-					break;
+				try {
+					foreach ($status['myisam_tables'] as $tbl) {
+						if ($verbose) {
+							echo "Converting `{$tbl}` from MyISAM to InnoDB (ROW_FORMAT=DYNAMIC)...\n";
+						}
+						if ($CI->db->query("ALTER TABLE `{$tbl}` ENGINE=InnoDB ROW_FORMAT=DYNAMIC")) {
+							$actions[] = "Converted {$tbl} to InnoDB";
+							log_message('info', "Schema_optimizer: converted `{$tbl}` to InnoDB (ROW_FORMAT=DYNAMIC).");
+						} else {
+							$err = $CI->db->error();
+							$msg = "Failed to convert `{$tbl}` to InnoDB: " . ($err['message'] ?? 'unknown error');
+							$errors[] = $msg;
+							log_message('error', 'Schema_optimizer: ' . $msg);
+						}
+
+						if (!$all) {
+							break;
+						}
+					}
+				} finally {
+					if ($prev_strict !== null) {
+						$CI->db->query('SET SESSION innodb_strict_mode = ' . $prev_strict);
+					}
 				}
 			}
 
