@@ -6016,19 +6016,26 @@ class Logbook_model extends CI_Model
 
     $len = strlen($call);
 
-    // query the table, removing a character from the right until a match
-    for ($i = $len; $i > 0; $i--) {
-      //printf("searching for %s\n", substr($call, 0, $i));
-      $dxcc_result = $this->db->select('`call`, `entity`, `adif`, `cqz`, `cont`,`lat`,`long`')
-        ->where('call', substr($call, 0, $i))
-        ->where('(start <= ', $date)
-        ->or_where("start is null)", NULL, false)
-        ->where('(end >= ', $date)
-        ->or_where("end is null)", NULL, false)
-        ->get('dxcc_prefixes');
+    // Query all candidate prefixes in a single round-trip, preferring the longest match
+    if ($len > 0) {
+      $prefixes = array();
+      for ($i = $len; $i > 0; $i--) {
+        $prefixes[] = substr($call, 0, $i);
+      }
 
-      //$dxcc_result = $this->db->query("select `call`, `entity`, `adif` from dxcc_prefixes where `call` = '".substr($call, 0, $i) ."'");
-      //print $this->db->last_query();
+      $dxcc_result = $this->db->select('`call`, `entity`, `adif`, `cqz`, `cont`,`lat`,`long`')
+        ->where_in('call', $prefixes)
+        ->group_start()
+          ->where('start <=', $date)
+          ->or_where('start IS NULL', NULL, false)
+        ->group_end()
+        ->group_start()
+          ->where('end >=', $date)
+          ->or_where('end IS NULL', NULL, false)
+        ->group_end()
+        ->order_by('CHAR_LENGTH(`call`)', 'DESC', false)
+        ->limit(1)
+        ->get('dxcc_prefixes');
 
       if ($dxcc_result->num_rows() > 0) {
         $row = $dxcc_result->row_array();
@@ -6108,19 +6115,26 @@ class Logbook_model extends CI_Model
 
       $len = strlen($call);
 
-      // query the table, removing a character from the right until a match
-      for ($i = $len; $i > 0; $i--) {
-        //printf("searching for %s\n", substr($call, 0, $i));
-        $dxcc_result = $this->db->select('*')
-          ->where('call', substr($call, 0, $i))
-          ->where('(start <= ', $date)
-          ->or_where("start is null)", NULL, false)
-          ->where('(end >= ', $date)
-          ->or_where("end is null)", NULL, false)
-          ->get('dxcc_prefixes');
+      // Query all candidate prefixes in a single round-trip, preferring the longest match
+      if ($len > 0) {
+        $prefixes = array();
+        for ($i = $len; $i > 0; $i--) {
+          $prefixes[] = substr($call, 0, $i);
+        }
 
-        //$dxcc_result = $this->db->query("select `call`, `entity`, `adif` from dxcc_prefixes where `call` = '".substr($call, 0, $i) ."'");
-        //print $this->db->last_query();
+        $dxcc_result = $this->db->select('*')
+          ->where_in('call', $prefixes)
+          ->group_start()
+            ->where('start <=', $date)
+            ->or_where('start IS NULL', NULL, false)
+          ->group_end()
+          ->group_start()
+            ->where('end >=', $date)
+            ->or_where('end IS NULL', NULL, false)
+          ->group_end()
+          ->order_by('CHAR_LENGTH(`call`)', 'DESC', false)
+          ->limit(1)
+          ->get('dxcc_prefixes');
 
         if ($dxcc_result->num_rows() > 0) {
           $row = $dxcc_result->row_array();
