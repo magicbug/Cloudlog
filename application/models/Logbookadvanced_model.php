@@ -26,13 +26,13 @@ class Logbookadvanced_model extends CI_Model {
 
         if ($searchCriteria['dateFrom'] !== '') {
             $from = $searchCriteria['dateFrom'];
-			$conditions[] = "date(COL_TIME_ON) >= ?";
-			$binding[] = $from;
+			$conditions[] = "COL_TIME_ON >= ?";
+			$binding[] = $from . ' 00:00:00';
 		}
         if ($searchCriteria['dateTo'] !== '') {
             $to = $searchCriteria['dateTo'];
-			$conditions[] = "date(COL_TIME_ON) <= ?";
-			$binding[] = $to;
+			$conditions[] = "COL_TIME_ON <= ?";
+			$binding[] = $to . ' 23:59:59';
 		}
 		if ($searchCriteria['de'] !== '') {
 			$conditions[] = "COL_STATION_CALLSIGN = ?";
@@ -208,19 +208,18 @@ class Logbookadvanced_model extends CI_Model {
 		// Create a version of $where for the inner subquery with proper table alias
 		$whereInner = str_replace('qsos.', 'qsos_inner.', $where);
 
-		$where2 = '';
-
 		if ($searchCriteria['qslimages'] !== '') {
 			if ($searchCriteria['qslimages'] == 'Y') {
-				$where2 .= ' and x.qslcount > "0"';
+				$whereInner .= ' AND EXISTS (SELECT 1 FROM qsl_images qi WHERE qi.qsoid = qsos_inner.COL_PRIMARY_KEY)';
 			}
 			if ($searchCriteria['qslimages'] == 'N') {
-				$where2 .= ' and x.qslcount is null';
+				$whereInner .= ' AND NOT EXISTS (SELECT 1 FROM qsl_images qi WHERE qi.qsoid = qsos_inner.COL_PRIMARY_KEY)';
 			}
 		}
 
 		$sql = "
-			SELECT qsos.*, station_profile.*, dxcc_entities.*, lotw.callsign, lotw.lastupload, x.qslcount
+			SELECT qsos.*, station_profile.*, dxcc_entities.*, lotw.callsign, lotw.lastupload,
+				NULLIF((SELECT COUNT(*) FROM qsl_images qi WHERE qi.qsoid = qsos.COL_PRIMARY_KEY), 0) AS qslcount
 			FROM (
 				SELECT qsos_inner.COL_PRIMARY_KEY
 				FROM " . $this->config->item('table_name') . " qsos_inner
@@ -234,13 +233,6 @@ class Logbookadvanced_model extends CI_Model {
 			INNER JOIN station_profile ON qsos.station_id = station_profile.station_id
 			LEFT OUTER JOIN dxcc_entities ON qsos.col_dxcc = dxcc_entities.adif
 			LEFT JOIN lotw_users lotw ON qsos.col_call = lotw.callsign
-			LEFT OUTER JOIN (
-				select count(*) as qslcount, qsoid
-				from qsl_images
-				group by qsoid
-			) x on qsos.COL_PRIMARY_KEY = x.qsoid
-			WHERE 1=1
-			$where2
 			ORDER BY qsos.COL_TIME_ON desc, qsos.COL_PRIMARY_KEY desc
 		";
 		$data = $this->db->query($sql, $binding);
@@ -277,17 +269,14 @@ class Logbookadvanced_model extends CI_Model {
 		$order = $this->getSortorder($sortorder);
 
 		$sql = "
-			SELECT qsos.*, d2.*, lotw.*, station_profile.*, x.qslcount, dxcc_entities.name AS station_country
+			SELECT qsos.*, d2.*, lotw.*, station_profile.*,
+				NULLIF((SELECT COUNT(*) FROM qsl_images qi WHERE qi.qsoid = qsos.COL_PRIMARY_KEY), 0) AS qslcount,
+				dxcc_entities.name AS station_country
 			FROM " . $this->config->item('table_name') . " qsos
 			INNER JOIN station_profile ON qsos.station_id = station_profile.station_id
 			LEFT OUTER JOIN dxcc_entities ON qsos.COL_MY_DXCC = dxcc_entities.adif
 			LEFT OUTER JOIN dxcc_entities d2 ON qsos.COL_DXCC = d2.adif
 			LEFT JOIN lotw_users lotw ON qsos.col_call = lotw.callsign
-			LEFT OUTER JOIN (
-				select count(*) as qslcount, qsoid
-				from qsl_images
-				group by qsoid
-			) x on qsos.COL_PRIMARY_KEY = x.qsoid
 			WHERE station_profile.user_id =  ?
 			$where
 			$order
