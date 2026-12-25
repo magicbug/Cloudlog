@@ -96,7 +96,17 @@ $autoload['config'] = array('cloudlog', 'bands', 'lotw');
 |
 */
 
-$autoload['language'] = array(
+$_cl_rtr =& load_class('Router', 'core');
+$_cl_class = isset($_cl_rtr->class) ? strtolower((string) $_cl_rtr->class) : '';
+$_cl_method = isset($_cl_rtr->method) ? strtolower((string) $_cl_rtr->method) : '';
+$_cl_skip_lang = (
+    ($_cl_class === 'api' && !in_array($_cl_method, array('help', 'edit', 'generate', 'delete'), true))
+    || ($_cl_class === 'radio' && $_cl_method === 'json')
+    || ($_cl_class === 'rotator' && $_cl_method === 'json')
+    || ($_cl_class === 'lookup' && $_cl_method === 'scp')
+);
+
+$autoload['language'] = $_cl_skip_lang ? array() : array(
     'account',
     'adif',
     'admin',
