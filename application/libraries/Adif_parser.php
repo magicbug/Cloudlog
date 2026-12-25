@@ -62,6 +62,7 @@ class ADIF_Parser
 	
 	public function feed($input_data) //allows the parser to be fed a string
 	{
+		$input_data = $this->to_utf8($input_data);
 		$pos = stripos($input_data, "<EOH>");
 		if ($pos !== false) {
 			$body = substr($input_data, $pos + 5);
@@ -81,8 +82,43 @@ class ADIF_Parser
 			$this->data = '';
 			return;
 		}
-		// Only run mb_convert_encoding when input is not already valid UTF-8
-		$this->data = mb_check_encoding($raw, 'UTF-8') ? $raw : mb_convert_encoding($raw, 'UTF-8');
+		$this->data = $this->to_utf8($raw);
+	}
+
+	// Many Windows loggers write ADIF in Windows-1252. Convert only the letters
+	// that are not valid UTF-8, because a merged log can contain both.
+	private function to_utf8($data)
+	{
+		if (!is_string($data) || $data === '' || mb_check_encoding($data, 'UTF-8')) {
+			return $data;
+		}
+
+		return preg_replace_callback('/[\x80-\xFF]+/', function ($letters) {
+			if (mb_check_encoding($letters[0], 'UTF-8')) {
+				return $letters[0];
+			}
+			return mb_convert_encoding($letters[0], 'UTF-8', 'Windows-1252');
+		}, $data);
+	}
+
+	// ADIF lengths are characters, but some loggers count bytes. With accented
+	// letters a byte count is too long and reaches into the next field. Use the
+	// byte length only if a new tag, or the end of the record, follows there.
+	private function value_length($text, $len)
+	{
+		$chars_in_byte_slice = mb_strlen(mb_strcut($text, 0, $len, 'UTF-8'), 'UTF-8');
+		if ($chars_in_byte_slice >= $len) {
+			return $len;
+		}
+
+		$next_tag = '/^\s*(<[^<>:]+:\d+(:[^<>]*)?>|$)/';
+		$surplus = mb_substr($text, $chars_in_byte_slice, $len - $chars_in_byte_slice, 'UTF-8');
+		if (preg_match($next_tag, mb_substr($text, $chars_in_byte_slice, null, 'UTF-8'))
+			&& (trim($surplus) === '' || !preg_match($next_tag, mb_substr($text, $len, null, 'UTF-8')))) {
+			return $chars_in_byte_slice;
+		}
+
+		return $len;
 	}
 	
 	// O(L) byte-indexed scanner with UTF-8 character length support for tag values
@@ -132,6 +168,7 @@ class ADIF_Parser
 					$pos = $val_start;
 				} else {
 					$slice = substr($record, $val_start);
+					$len = $this->value_length($slice, $len);
 					$value = mb_substr($slice, 0, $len, 'UTF-8');
 					$pos = $val_start + strlen($value);
 				}
