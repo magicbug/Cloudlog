@@ -9,8 +9,15 @@ class Remember_me_model extends CI_Model {
 	const SELECTOR_HEX_LENGTH = 32;
 	const VALIDATOR_HEX_LENGTH = 64;
 
+	/** @var bool|null */
+	private $remember_tokens_table_exists;
+
 	public function issue_for_user($user_id)
 	{
+		if (!$this->remember_tokens_table_ready()) {
+			return false;
+		}
+
 		$user_id = (int) $user_id;
 		if ($user_id < 1) {
 			return false;
@@ -44,6 +51,10 @@ class Remember_me_model extends CI_Model {
 	 */
 	public function login_from_cookie($cookie_value)
 	{
+		if (!$this->remember_tokens_table_ready()) {
+			return false;
+		}
+
 		$parsed = $this->parse_cookie_value($cookie_value);
 		if ($parsed === false) {
 			return false;
@@ -91,6 +102,10 @@ class Remember_me_model extends CI_Model {
 
 	public function revoke_from_cookie($cookie_value)
 	{
+		if (!$this->remember_tokens_table_ready()) {
+			return;
+		}
+
 		$parsed = $this->parse_cookie_value($cookie_value);
 		if ($parsed === false) {
 			return;
@@ -102,12 +117,20 @@ class Remember_me_model extends CI_Model {
 
 	public function revoke_all_for_user($user_id)
 	{
+		if (!$this->remember_tokens_table_ready()) {
+			return;
+		}
+
 		$this->db->where('user_id', (int) $user_id);
 		$this->db->delete('user_remember_tokens');
 	}
 
 	public function prune_expired()
 	{
+		if (!$this->remember_tokens_table_ready()) {
+			return;
+		}
+
 		$this->db->where('expires_at <', date('Y-m-d H:i:s'));
 		$this->db->delete('user_remember_tokens');
 	}
@@ -177,6 +200,15 @@ class Remember_me_model extends CI_Model {
 		}
 		$header .= '; HttpOnly; SameSite=Lax';
 		header($header, false);
+	}
+
+	private function remember_tokens_table_ready()
+	{
+		if ($this->remember_tokens_table_exists === null) {
+			$this->remember_tokens_table_exists = $this->db->table_exists('user_remember_tokens');
+		}
+
+		return $this->remember_tokens_table_exists;
 	}
 
 	private function parse_cookie_value($cookie_value)
