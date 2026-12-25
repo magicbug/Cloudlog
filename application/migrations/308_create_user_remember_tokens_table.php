@@ -44,10 +44,11 @@ class Migration_create_user_remember_tokens_table extends CI_Migration {
 			));
 
 			$this->dbforge->add_key('id', TRUE);
-			$this->dbforge->add_key('selector', TRUE);
 			$this->dbforge->add_key('user_id');
 			$this->dbforge->add_key('expires_at');
 			$this->dbforge->create_table('user_remember_tokens');
+
+			$this->db->query('ALTER TABLE user_remember_tokens ADD UNIQUE KEY selector (selector)');
 		}
 	}
 
