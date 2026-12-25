@@ -145,7 +145,22 @@
                             <?php if (empty($schema_status['needs_optimization'])) { ?>
                                 <span class="badge text-bg-success">Optimized (InnoDB / utf8mb4)</span>
                             <?php } else { ?>
+                                <?php
+                                    $pending_parts = array();
+                                    if (!empty($schema_status['myisam_tables'])) {
+                                        $pending_parts[] = 'MyISAM: ' . implode(', ', $schema_status['myisam_tables']);
+                                    }
+                                    if (!empty($schema_status['non_utf8mb4_tables'])) {
+                                        $pending_parts[] = 'Charset: ' . implode(', ', $schema_status['non_utf8mb4_tables']);
+                                    }
+                                    if (!empty($schema_status['col_dxcc_needs_int'])) {
+                                        $pending_parts[] = 'COL_DXCC type';
+                                    }
+                                ?>
                                 <span class="badge text-bg-warning">Pending</span>
+                                <?php if (!empty($pending_parts)) { ?>
+                                    <small class="d-block text-muted mt-1"><?php echo htmlspecialchars(implode(' | ', $pending_parts), ENT_QUOTES, 'UTF-8'); ?></small>
+                                <?php } ?>
                                 <small class="d-block text-muted mt-1">
                                     Run <code>php index.php cron optimize_schema</code> via CLI (or let CLI cron upgrade automatically).
                                 </small>

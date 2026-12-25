@@ -162,6 +162,9 @@ class Schema_optimizer {
 		$lock_query = $CI->db->query('SELECT GET_LOCK(?, 0) AS got_lock', array(self::LOCK_NAME));
 		$got_lock = ($lock_query !== FALSE && $lock_query->num_rows() > 0 && (int) $lock_query->row()->got_lock === 1);
 		if (!$got_lock) {
+			if ($verbose) {
+				echo "Another schema optimization is currently in progress (lock held).\n";
+			}
 			return array('status' => 'locked', 'actions' => array());
 		}
 
