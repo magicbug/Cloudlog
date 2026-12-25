@@ -1,9 +1,12 @@
 <?php
-// Run with: php tests/adif_parser_test.php
+/*
+	Run: php application/tests/Adif_parser_test.php
+*/
+
 error_reporting(E_ALL);
-define('BASEPATH', dirname(__DIR__).'/system/');
+define('BASEPATH', true);
 mb_substitute_character('none'); // same as system/core/CodeIgniter.php
-require dirname(__DIR__).'/application/libraries/Adif_parser.php';
+require __DIR__ . '/../libraries/Adif_parser.php';
 
 function read_adif($records) {
 	$file = tempnam(sys_get_temp_dir(), 'adif');
