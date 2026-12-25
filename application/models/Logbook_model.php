@@ -2,6 +2,43 @@
 
 class Logbook_model extends CI_Model
 {
+  private $import_station_cache = array();
+
+  private function get_import_station_context($station_id, $apicall)
+  {
+    $cache_key = (string) $station_id . '|' . (string) $this->session->userdata('user_id') . '|' . ($apicall ? '1' : '0');
+    if (array_key_exists($cache_key, $this->import_station_cache)) {
+      return $this->import_station_cache[$cache_key];
+    }
+
+    $this->load->model('stations');
+    $accessible = $apicall ? true : (bool) $this->stations->check_station_is_accessible($station_id);
+    if (!$accessible) {
+      $ctx = array('accessible' => false, 'profile' => null, 'station_row' => null);
+      $this->import_station_cache[$cache_key] = $ctx;
+      return $ctx;
+    }
+
+    $profile = $this->stations->profile_clean($station_id);
+    $station_row = null;
+    if ($station_id != "0") {
+      $this->db->select('station_profile.*, dxcc_entities.name as station_country');
+      $this->db->where('station_id', $station_id);
+      $this->db->join('dxcc_entities', 'station_profile.station_dxcc = dxcc_entities.adif', 'left outer');
+      $station_result = $this->db->get('station_profile');
+      if ($station_result->num_rows() > 0) {
+        $station_row = $station_result->row_array();
+      }
+    }
+
+    $ctx = array(
+      'accessible' => true,
+      'profile' => $profile,
+      'station_row' => $station_row,
+    );
+    $this->import_station_cache[$cache_key] = $ctx;
+    return $ctx;
+  }
 
   private function normalize_pota_refs($value)
   {
@@ -5170,11 +5207,16 @@ class Logbook_model extends CI_Model
   function import_bulk($records, $station_id = "0", $skipDuplicate = false, $markClublog = false, $markLotw = false, $dxccAdif = false, $markQrz = false, $markHrd = false, $skipexport = false, $operatorName = false, $apicall = false, $skipStationCheck = false)
   {
     $custom_errors = '';
-    foreach ($records as $record) {
-      $one_error = $this->logbook_model->import($record, $station_id, $skipDuplicate, $markClublog, $markLotw, $dxccAdif, $markQrz, $markHrd, $skipexport, $operatorName, $apicall, $skipStationCheck, true);
-      if ($one_error != '') {
-        $custom_errors .= $one_error . "<br/>";
+    // Group InnoDB inserts into 500-row transactions to avoid per-QSO fsync overhead
+    foreach (array_chunk($records, 500) as $chunk) {
+      $this->db->trans_start();
+      foreach ($chunk as $record) {
+        $one_error = $this->logbook_model->import($record, $station_id, $skipDuplicate, $markClublog, $markLotw, $dxccAdif, $markQrz, $markHrd, $skipexport, $operatorName, $apicall, $skipStationCheck, true);
+        if ($one_error != '') {
+          $custom_errors .= $one_error . "<br/>";
+        }
       }
+      $this->db->trans_complete();
     }
     // Clear dashboard cache once after all records are imported, rather than after every single QSO
     $this->clear_dashboard_cache($station_id);
@@ -5190,13 +5232,13 @@ class Logbook_model extends CI_Model
      */
   function import($record, $station_id = "0", $skipDuplicate = false, $markClublog = false, $markLotw = false, $dxccAdif = false, $markQrz = false, $markHrd = false, $skipexport = false, $operatorName = false, $apicall = false, $skipStationCheck = false, $skipCacheClear = false)
   {
-    // be sure that station belongs to user
-    $this->load->model('stations');
-    if (!$this->stations->check_station_is_accessible($station_id) && $apicall == false) {
+    // Fetch & memoize station accessibility, profile, and country once per station_id
+    $station_ctx = $this->get_import_station_context($station_id, $apicall);
+    if (!$station_ctx['accessible']) {
       return 'Station not accessible<br>';
     }
 
-    $station_profile = $this->stations->profile_clean($station_id);
+    $station_profile = $station_ctx['profile'];
     $station_profile_call = $station_profile->station_callsign;
 
     if (($station_id != 0) && (!(isset($record['station_callsign'])))) {
@@ -5796,37 +5838,29 @@ class Logbook_model extends CI_Model
         'COL_WEB' => (!empty($record['web'])) ? $record['web'] : ''
       );
 
-      // Collect field information from the station profile table thats required for the QSO.
-      if ($station_id != "0") {
-        $this->db->select('station_profile.*, dxcc_entities.name as station_country');
-        $this->db->where('station_id', $station_id);
-        $this->db->join('dxcc_entities', 'station_profile.station_dxcc = dxcc_entities.adif', 'left outer');
-        $station_result = $this->db->get('station_profile');
+      // Apply memoized station profile fields required for the QSO
+      if ($station_id != "0" && !empty($station_ctx['station_row'])) {
+        $data['station_id'] = $station_id;
+        $row = $station_ctx['station_row'];
 
-        if ($station_result->num_rows() > 0) {
-          $data['station_id'] = $station_id;
-
-          $row = $station_result->row_array();
-
-          if (strpos(trim($row['station_gridsquare']), ',') !== false) {
-            $data['COL_MY_VUCC_GRIDS'] = strtoupper(trim($row['station_gridsquare']));
-          } else {
-            $data['COL_MY_GRIDSQUARE'] = strtoupper(trim($row['station_gridsquare']));
-          }
-
-          $data['COL_MY_CITY'] = trim($row['station_city']);
-          $data['COL_MY_IOTA'] = strtoupper(trim($row['station_iota']));
-          $data['COL_MY_SOTA_REF'] = strtoupper(trim($row['station_sota']));
-          $data['COL_MY_WWFF_REF'] = strtoupper(trim($row['station_wwff']));
-          $data['COL_MY_POTA_REF'] = $row['station_pota'] == null ? '' : $this->normalize_pota_refs($row['station_pota']);
-
-          $data['COL_STATION_CALLSIGN'] = strtoupper(trim($row['station_callsign']));
-          $data['COL_MY_DXCC'] = strtoupper(trim($row['station_dxcc']));
-          $data['COL_MY_COUNTRY'] = strtoupper(trim($row['station_country']));
-          $data['COL_MY_CNTY'] = strtoupper(trim($row['station_cnty']));
-          $data['COL_MY_CQ_ZONE'] = strtoupper(trim($row['station_cq']));
-          $data['COL_MY_ITU_ZONE'] = strtoupper(trim($row['station_itu']));
+        if (strpos(trim($row['station_gridsquare']), ',') !== false) {
+          $data['COL_MY_VUCC_GRIDS'] = strtoupper(trim($row['station_gridsquare']));
+        } else {
+          $data['COL_MY_GRIDSQUARE'] = strtoupper(trim($row['station_gridsquare']));
         }
+
+        $data['COL_MY_CITY'] = trim($row['station_city']);
+        $data['COL_MY_IOTA'] = strtoupper(trim($row['station_iota']));
+        $data['COL_MY_SOTA_REF'] = strtoupper(trim($row['station_sota']));
+        $data['COL_MY_WWFF_REF'] = strtoupper(trim($row['station_wwff']));
+        $data['COL_MY_POTA_REF'] = $row['station_pota'] == null ? '' : $this->normalize_pota_refs($row['station_pota']);
+
+        $data['COL_STATION_CALLSIGN'] = strtoupper(trim($row['station_callsign']));
+        $data['COL_MY_DXCC'] = strtoupper(trim($row['station_dxcc']));
+        $data['COL_MY_COUNTRY'] = strtoupper(trim($row['station_country']));
+        $data['COL_MY_CNTY'] = strtoupper(trim($row['station_cnty']));
+        $data['COL_MY_CQ_ZONE'] = strtoupper(trim($row['station_cq']));
+        $data['COL_MY_ITU_ZONE'] = strtoupper(trim($row['station_itu']));
       }
 
       $this->ensure_qso_distance($data, $station_profile->station_gridsquare ?? null);
