@@ -876,86 +876,112 @@ class Logbook_model extends CI_Model
       $this->maybe_queue_qso_webhook('qso.created', $last_id, isset($data['station_id']) ? $data['station_id'] : 0);
     }
 
-    // No point in fetching hrdlog code or qrz api key and qrzrealtime setting if we're skipping the export
+    // No point in fetching realtime upload credentials if we're skipping export
     if (!$skipexport) {
+      $upload_cfg = $this->get_realtime_upload_config($data['station_id']);
+      if ($upload_cfg) {
+        $has_clublog = isset($upload_cfg->ucp, $upload_cfg->ucn)
+          && (($upload_cfg->ucp ?? '') != '')
+          && (($upload_cfg->ucn ?? '') != '')
+          && ($upload_cfg->clublogrealtime == 1);
+        $has_hrdlog = isset($upload_cfg->hrdlog_code, $upload_cfg->hrdlog_username)
+          && ($upload_cfg->hrdlogrealtime == 1);
+        $has_qrz = isset($upload_cfg->qrzapikey) && ($upload_cfg->qrzrealtime == 1);
+        $has_webadif = isset($upload_cfg->webadifapikey) && ($upload_cfg->webadifrealtime == 1);
 
-
-      $clublog_creds = $this->exists_clublog_credentials($data['station_id']);
-      if (isset($clublog_creds->ucp) && isset($clublog_creds->ucn) && (($clublog_creds->ucp ?? '') != '') && (($clublog_creds->ucn ?? '') != '') && ($clublog_creds->clublogrealtime == 1)) {
-        
-        // Validate that Clublog username is an email address
-        if (!filter_var($clublog_creds->ucn, FILTER_VALIDATE_EMAIL)) {
-          log_message('error', 'Clublog realtime upload failed for QSO ID: ' . $last_id . ' - Username must be a valid email address. Clublog no longer accepts callsigns as usernames.');
-        } else {
-          $CI = &get_instance();
-          $CI->load->library('AdifHelper');
-          $qso = $this->get_qso($last_id, true)->result();
-
-          $adif = $CI->adifhelper->getAdifLine($qso[0], true);
-          $CI->load->model('user_model');
-          $clublog_password = $CI->user_model->decrypt_third_party_password($clublog_creds->ucp);
-          $clublog_result = $this->push_qso_to_clublog($clublog_creds->ucn, $clublog_password, $data['COL_STATION_CALLSIGN'], $adif);
-        
-          if ($clublog_result['status'] == 'OK') {
-            $this->mark_clublog_qsos_sent($last_id);
-            log_message('info', 'Clublog realtime upload successful for QSO ID: ' . $last_id);
-          } else {
-            log_message('error', 'Clublog realtime upload failed for QSO ID: ' . $last_id . ' - ' . $clublog_result['status']);
-            
-            // If Clublog responds with a 403, reset the user's credentials
-            if (isset($clublog_result['http_code']) && $clublog_result['http_code'] == 403) {
-              $CI->load->model('clublog_model');
-              $CI->clublog_model->reset_clublog_user_fields($clublog_creds->user_id, true, 'Clublog realtime upload failed with HTTP 403 for station ' . $data['COL_STATION_CALLSIGN'] . ' (QSO ID ' . $last_id . ').', true);
-              log_message('error', 'Clublog API access denied - credentials reset for user ID: ' . $clublog_creds->user_id);
+        if ($has_clublog || $has_hrdlog || $has_qrz || $has_webadif) {
+          $station_callsign = isset($data['COL_STATION_CALLSIGN']) ? $data['COL_STATION_CALLSIGN'] : '';
+          $model = $this;
+          register_shutdown_function(function () use (
+            $model, $last_id, $upload_cfg, $station_callsign,
+            $has_clublog, $has_hrdlog, $has_qrz, $has_webadif
+          ) {
+            if (function_exists('fastcgi_finish_request')) {
+              @fastcgi_finish_request();
             }
+            $model->run_realtime_uploads($last_id, $upload_cfg, $station_callsign, $has_clublog, $has_hrdlog, $has_qrz, $has_webadif);
+          });
+        }
+      }
+    }
+  }
+
+  function get_realtime_upload_config($station_id)
+  {
+    $sql = 'SELECT prof.hrdlog_username, prof.hrdlog_code, prof.hrdlogrealtime,
+                   prof.qrzapikey, prof.qrzrealtime,
+                   prof.webadifapikey, prof.webadifapiurl, prof.webadifrealtime,
+                   prof.clublogrealtime,
+                   auth.user_id, auth.user_clublog_name AS ucn, auth.user_clublog_password AS ucp
+            FROM station_profile prof
+            LEFT JOIN ' . $this->config->item('auth_table') . ' auth ON auth.user_id = prof.user_id
+            WHERE prof.station_id = ?
+            LIMIT 1';
+
+    $query = $this->db->query($sql, array($station_id));
+    $result = $query->row();
+    return $result ? $result : false;
+  }
+
+  function run_realtime_uploads($last_id, $upload_cfg, $station_callsign, $has_clublog, $has_hrdlog, $has_qrz, $has_webadif)
+  {
+    $CI = &get_instance();
+    $CI->load->library('AdifHelper');
+    $qso = $this->get_qso($last_id, true)->result();
+    if (empty($qso)) {
+      return;
+    }
+
+    if ($has_clublog) {
+      if (!filter_var($upload_cfg->ucn, FILTER_VALIDATE_EMAIL)) {
+        log_message('error', 'Clublog realtime upload failed for QSO ID: ' . $last_id . ' - Username must be a valid email address. Clublog no longer accepts callsigns as usernames.');
+      } else {
+        $adif_clublog = $CI->adifhelper->getAdifLine($qso[0], true);
+        $CI->load->model('user_model');
+        $clublog_password = $CI->user_model->decrypt_third_party_password($upload_cfg->ucp);
+        $clublog_result = $this->push_qso_to_clublog($upload_cfg->ucn, $clublog_password, $station_callsign, $adif_clublog);
+
+        if ($clublog_result['status'] == 'OK') {
+          $this->mark_clublog_qsos_sent($last_id);
+          log_message('info', 'Clublog realtime upload successful for QSO ID: ' . $last_id);
+        } else {
+          log_message('error', 'Clublog realtime upload failed for QSO ID: ' . $last_id . ' - ' . $clublog_result['status']);
+
+          if (isset($clublog_result['http_code']) && $clublog_result['http_code'] == 403) {
+            $CI->load->model('clublog_model');
+            $CI->clublog_model->reset_clublog_user_fields($upload_cfg->user_id, true, 'Clublog realtime upload failed with HTTP 403 for station ' . $station_callsign . ' (QSO ID ' . $last_id . ').', true);
+            log_message('error', 'Clublog API access denied - credentials reset for user ID: ' . $upload_cfg->user_id);
           }
         }
       }
+    }
 
-      $result = '';
-      $result = $this->exists_hrdlog_credentials($data['station_id']);
-      // Push qso to hrdlog if code is set, and realtime upload is enabled, and we're not importing an adif-file
-      if (isset($result->hrdlog_code) && isset($result->hrdlog_username) && $result->hrdlogrealtime == 1) {
-        $CI = &get_instance();
-        $CI->load->library('AdifHelper');
-        $qso = $this->get_qso($last_id, true)->result();
+    $adif_standard = null;
+    if ($has_hrdlog || $has_qrz || $has_webadif) {
+      $adif_standard = $CI->adifhelper->getAdifLine($qso[0]);
+    }
 
-        $adif = $CI->adifhelper->getAdifLine($qso[0]);
-        $result = $this->push_qso_to_hrdlog($result->hrdlog_username, $result->hrdlog_code, $adif);
-        if (($result['status'] == 'OK') || (($result['status'] == 'error') || ($result['status'] == 'duplicate') || ($result['status'] == 'auth_error'))) {
-          $this->mark_hrdlog_qsos_sent($last_id);
-        }
+    if ($has_hrdlog) {
+      $result = $this->push_qso_to_hrdlog($upload_cfg->hrdlog_username, $upload_cfg->hrdlog_code, $adif_standard);
+      if (($result['status'] == 'OK') || (($result['status'] == 'error') || ($result['status'] == 'duplicate') || ($result['status'] == 'auth_error'))) {
+        $this->mark_hrdlog_qsos_sent($last_id);
       }
-      $result = ''; // Empty result from previous hrdlog-attempt for safety
-      $result = $this->exists_qrz_api_key($data['station_id']);
-      // Push qso to qrz if apikey is set, and realtime upload is enabled, and we're not importing an adif-file
-      if (isset($result->qrzapikey) && $result->qrzrealtime == 1) {
-        $CI = &get_instance();
-        $CI->load->library('AdifHelper');
-        $qso = $this->get_qso($last_id, true)->result();
+    }
 
-        $adif = $CI->adifhelper->getAdifLine($qso[0]);
-        $result = $this->push_qso_to_qrz($result->qrzapikey, $adif);
-        if (($result['status'] == 'OK') || (($result['status'] == 'error') && ($result['message'] == 'STATUS=FAIL&REASON=Unable to add QSO to database: duplicate&EXTENDED='))) {
-          $this->mark_qrz_qsos_sent($last_id);
-        }
+    if ($has_qrz) {
+      $result = $this->push_qso_to_qrz($upload_cfg->qrzapikey, $adif_standard);
+      if (($result['status'] == 'OK') || (($result['status'] == 'error') && ($result['message'] == 'STATUS=FAIL&REASON=Unable to add QSO to database: duplicate&EXTENDED='))) {
+        $this->mark_qrz_qsos_sent($last_id);
       }
+    }
 
-      $result = $this->exists_webadif_api_key($data['station_id']);
-      // Push qso to webadif if apikey is set, and realtime upload is enabled, and we're not importing an adif-file
-      if (isset($result->webadifapikey) && $result->webadifrealtime == 1) {
-        $CI = &get_instance();
-        $CI->load->library('AdifHelper');
-        $qso = $this->get_qso($last_id, true)->result();
-
-        $adif = $CI->adifhelper->getAdifLine($qso[0]);
-        if ($this->push_qso_to_webadif(
-          $result->webadifapiurl,
-          $result->webadifapikey,
-          $adif
-        )) {
-          $this->mark_webadif_qsos_sent([$last_id]);
-        }
+    if ($has_webadif) {
+      if ($this->push_qso_to_webadif(
+        $upload_cfg->webadifapiurl,
+        $upload_cfg->webadifapikey,
+        $adif_standard
+      )) {
+        $this->mark_webadif_qsos_sent([$last_id]);
       }
     }
   }
