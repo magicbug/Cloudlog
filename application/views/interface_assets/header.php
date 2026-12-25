@@ -53,6 +53,10 @@
 		<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/plugins/summernote/summernote-bs5.min.css" />
 	<?php } ?>
 
+	<?php if ($this->uri->segment(1) == "logbook" && $this->uri->segment(2) != "view") { ?>
+		<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/plugins/quill/quill.snow.css" />
+	<?php } ?>
+
 	<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/css/loading.min.css" />
 	<link rel="stylesheet" type="text/css" href="<?php echo base_url(); ?>assets/css/ldbtn.min.css" />
 
