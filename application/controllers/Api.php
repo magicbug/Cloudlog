@@ -351,6 +351,8 @@ class API extends CI_Controller
 			// Feed in the ADIF string
 			$this->adif_parser->feed($obj['string']);
 
+			$this->api_model->update_last_used($obj['key']);
+
 			// Create QSO Record
 			while ($record = $this->adif_parser->get_record()) {
 				if (count($record) == 0) {
@@ -370,8 +372,6 @@ class API extends CI_Controller
 						echo json_encode(['status' => 'failed', 'reason' => "QSO Call is empty."]);
 						die();
 					}
-
-					$this->api_model->update_last_used($obj['key']);
 
 					$msg = $this->logbook_model->import($record, $obj['station_profile_id'], NULL, NULL, NULL, NULL, NULL, NULL, false, false, true);
 
