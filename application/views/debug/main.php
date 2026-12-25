@@ -138,6 +138,21 @@
                         <td>Collation</td>
                         <td><?php echo $this->db->dbcollat; ?></td>
                     </tr>
+                    <?php if (isset($schema_status)) { ?>
+                    <tr>
+                        <td>Schema Optimization</td>
+                        <td>
+                            <?php if (empty($schema_status['needs_optimization'])) { ?>
+                                <span class="badge text-bg-success">Optimized (InnoDB / utf8mb4)</span>
+                            <?php } else { ?>
+                                <span class="badge text-bg-warning">Pending</span>
+                                <small class="d-block text-muted mt-1">
+                                    Run <code>php index.php cron optimize_schema</code> via CLI (or let CLI cron upgrade automatically).
+                                </small>
+                            <?php } ?>
+                        </td>
+                    </tr>
+                    <?php } ?>
                 </table>
             </div>
         </div>

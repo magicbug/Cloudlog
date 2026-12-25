@@ -31,5 +31,32 @@ class Cron extends CI_Controller {
 
         $this->load->library('cron_runner');
         $this->cron_runner->run_due();
+
+        // Incrementally optimize legacy MyISAM/charset/COL_DXCC tables on CLI ticks only
+        if (is_cli()) {
+            $this->load->library('schema_optimizer');
+            $this->schema_optimizer->run_cli_step(false, false);
+        }
+    }
+
+    /**
+     * Manual CLI command to run all pending schema optimizations in one pass:
+     *   php index.php cron optimize_schema
+     */
+    public function optimize_schema()
+    {
+        if (!is_cli()) {
+            show_error('CLI only', 403);
+            return;
+        }
+
+        $this->load->library('schema_optimizer');
+        $result = $this->schema_optimizer->run_cli_step(true, true);
+        if (!empty($result['errors'])) {
+            foreach ($result['errors'] as $error) {
+                echo "ERROR: {$error}\n";
+            }
+            exit(1);
+        }
     }
 }
