@@ -2,6 +2,8 @@
 
 class Stations extends CI_Model {
 
+	private $active_station_cache = array();
+
     function all_with_count() {
 
 		$this->db->select('station_profile.*, dxcc_entities.name as station_country, dxcc_entities.end as dxcc_end, count('.$this->config->item('table_name').'.station_id) as qso_total');
@@ -342,6 +344,7 @@ class Stations extends CI_Model {
 
 		// QSO entry remembers the last station it saved. Set Active replaces that.
 		$this->remember_qso_station($clean_new);
+		$this->active_station_cache = array();
 	}
 
 	/**
@@ -412,49 +415,37 @@ class Stations extends CI_Model {
 		return array_keys($clean);
 	}
 
-	public function find_active() {
-		$this->db->where('user_id', $this->session->userdata('user_id'));
+	private function get_active_station_summary() {
+		$user_id = $this->session->userdata('user_id');
+		$cache_key = (string) $user_id;
+		if (array_key_exists($cache_key, $this->active_station_cache)) {
+			return $this->active_station_cache[$cache_key];
+		}
+
+		$this->db->select('station_id, station_gridsquare, station_profile_name');
+		$this->db->where('user_id', $user_id);
 		$this->db->where('station_active', 1);
+		$this->db->limit(1);
 		$query = $this->db->get('station_profile');
 
-		if($query->num_rows() >= 1) {
-			foreach ($query->result() as $row)
-			{
-				return $row->station_id;
-			}
-		} else {
-			return "0";
-		}
+		$row = ($query->num_rows() >= 1) ? $query->row() : null;
+		$this->active_station_cache[$cache_key] = $row;
+		return $row;
+	}
+
+	public function find_active() {
+		$row = $this->get_active_station_summary();
+		return ($row !== null) ? $row->station_id : "0";
 	}
 
 	public function find_gridsquare() {
-		$this->db->where('user_id', $this->session->userdata('user_id'));
-		$this->db->where('station_active', 1);
-		$query = $this->db->get('station_profile');
-
-		if($query->num_rows() >= 1) {
-			foreach ($query->result() as $row)
-			{
-				return $row->station_gridsquare;
-			}
-		} else {
-			return "0";
-		}
+		$row = $this->get_active_station_summary();
+		return ($row !== null) ? $row->station_gridsquare : "0";
 	}
 
 	public function find_name() {
-		$this->db->where('user_id', $this->session->userdata('user_id'));
-		$this->db->where('station_active', 1);
-		$query = $this->db->get('station_profile');
-
-		if($query->num_rows() >= 1) {
-			foreach ($query->result() as $row)
-			{
-				return $row->station_profile_name;
-			}
-		} else {
-			return "0";
-		}
+		$row = $this->get_active_station_summary();
+		return ($row !== null) ? $row->station_profile_name : "0";
 	}
 
 	/**

@@ -217,12 +217,18 @@ class Dayswithqso_model extends CI_Model
             return null;
         }
 
-        $min_date_query = $this->db->query('SELECT MIN(DATE(col_time_off)) AS min_date FROM ' . $this->config->item('table_name'));
-        $min_date = $min_date_query->row()->min_date;
-        $max_date_query = $this->db->query('SELECT MAX(DATE(col_time_off)) AS max_date FROM ' . $this->config->item('table_name'));
-        $max_date = $max_date_query->row()->max_date;
-
         $location_list = implode(',', array_map('intval', $logbooks_locations_array));
+
+        $bounds_query = $this->db->query(
+            'SELECT DATE(MIN(col_time_off)) AS min_date, DATE(MAX(col_time_off)) AS max_date FROM ' .
+            $this->config->item('table_name') . ' WHERE station_id IN (' . $location_list . ')'
+        );
+        $bounds = $bounds_query->row();
+        $min_date = $bounds ? $bounds->min_date : null;
+        $max_date = $bounds ? $bounds->max_date : null;
+        if (!$min_date || !$max_date) {
+            return null;
+        }
 
         $sql = "WITH RECURSIVE all_dates AS (
                     SELECT ? AS date
