@@ -53,6 +53,12 @@ class Cloudlog_hooks {
         return $current;
     }
 
+    public function has_handlers($hook_name)
+    {
+        $handlers = $this->get_handlers_for_hook($hook_name);
+        return !empty($handlers);
+    }
+
     public function do_action($hook_name, $payload = array(), $context = array())
     {
         $handlers = $this->get_handlers_for_hook($hook_name);

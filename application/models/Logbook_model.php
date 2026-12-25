@@ -5210,13 +5210,33 @@ class Logbook_model extends CI_Model
   function import_bulk($records, $station_id = "0", $skipDuplicate = false, $markClublog = false, $markLotw = false, $dxccAdif = false, $markQrz = false, $markHrd = false, $skipexport = false, $operatorName = false, $apicall = false, $skipStationCheck = false)
   {
     $custom_errors = '';
-    // Group InnoDB inserts into 500-row transactions to avoid per-QSO fsync overhead
-    foreach (array_chunk($records, 500) as $chunk) {
+    $this->load->library('cloudlog_hooks');
+    $can_batch_insert = (
+      $skipexport
+      && !$this->cloudlog_hooks->has_handlers('qso.action.after_save')
+      && !$this->session->userdata('user_amsat_status_upload')
+      && !$this->session->userdata('user_oscarwatch_status_upload')
+    );
+
+    // Group InnoDB inserts into 250-row chunks/transactions
+    foreach (array_chunk($records, 250) as $chunk) {
       $this->db->trans_start();
-      foreach ($chunk as $record) {
-        $one_error = $this->logbook_model->import($record, $station_id, $skipDuplicate, $markClublog, $markLotw, $dxccAdif, $markQrz, $markHrd, $skipexport, $operatorName, $apicall, $skipStationCheck, true);
-        if ($one_error != '') {
-          $custom_errors .= $one_error . "<br/>";
+      if ($can_batch_insert) {
+        $batch_rows = array();
+        $batch_seen = array();
+        foreach ($chunk as $record) {
+          $one_error = $this->logbook_model->import($record, $station_id, $skipDuplicate, $markClublog, $markLotw, $dxccAdif, $markQrz, $markHrd, $skipexport, $operatorName, $apicall, $skipStationCheck, true, $batch_rows, $batch_seen);
+          if ($one_error != '') {
+            $custom_errors .= $one_error . "<br/>";
+          }
+        }
+        $this->flush_import_batch($batch_rows);
+      } else {
+        foreach ($chunk as $record) {
+          $one_error = $this->logbook_model->import($record, $station_id, $skipDuplicate, $markClublog, $markLotw, $dxccAdif, $markQrz, $markHrd, $skipexport, $operatorName, $apicall, $skipStationCheck, true);
+          if ($one_error != '') {
+            $custom_errors .= $one_error . "<br/>";
+          }
         }
       }
       $this->db->trans_complete();
@@ -5224,6 +5244,33 @@ class Logbook_model extends CI_Model
     // Clear dashboard cache once after all records are imported, rather than after every single QSO
     $this->clear_dashboard_cache($station_id);
     return $custom_errors;
+  }
+
+  private function flush_import_batch(array &$batch_rows)
+  {
+    if (empty($batch_rows)) {
+      return;
+    }
+
+    // Normalize keys across all rows so CI insert_batch() always receives identical column lists
+    $all_keys = array();
+    foreach ($batch_rows as $row) {
+      foreach ($row as $k => $_) {
+        $all_keys[$k] = true;
+      }
+    }
+    $key_list = array_keys($all_keys);
+    $normalized = array();
+    foreach ($batch_rows as $row) {
+      $norm = array();
+      foreach ($key_list as $k) {
+        $norm[$k] = array_key_exists($k, $row) ? $row[$k] : null;
+      }
+      $normalized[] = $norm;
+    }
+
+    $this->db->insert_batch($this->config->item('table_name'), $normalized);
+    $batch_rows = array();
   }
   /*
      * $skipDuplicate - used in ADIF import to skip duplicate checking when importing QSOs
@@ -5233,7 +5280,7 @@ class Logbook_model extends CI_Model
      * $markHrd - used in ADIF import to mark QSOs as exported to HRDLog.net Logbook when importing QSOs
      * $skipexport - used in ADIF import to skip the realtime upload to QRZ Logbook when importing QSOs from ADIF
      */
-  function import($record, $station_id = "0", $skipDuplicate = false, $markClublog = false, $markLotw = false, $dxccAdif = false, $markQrz = false, $markHrd = false, $skipexport = false, $operatorName = false, $apicall = false, $skipStationCheck = false, $skipCacheClear = false)
+  function import($record, $station_id = "0", $skipDuplicate = false, $markClublog = false, $markLotw = false, $dxccAdif = false, $markQrz = false, $markHrd = false, $skipexport = false, $operatorName = false, $apicall = false, $skipStationCheck = false, $skipCacheClear = false, &$batch_rows = null, &$batch_seen = null)
   {
     // Fetch & memoize station accessibility, profile, and country once per station_id
     $station_ctx = $this->get_import_station_context($station_id, $apicall);
@@ -5359,6 +5406,14 @@ class Logbook_model extends CI_Model
         $record['cnty'] ?? '',
         $record['my_cnty'] ?? ''
       );
+
+      // Also check intra-batch duplicates when buffering rows for insert_batch()
+      if (!$skip && is_array($batch_seen)) {
+        $batch_key = strtoupper((string) ($record['call'] ?? '')) . '|' . $minute_prefix . '|' . strtoupper((string) $band) . '|' . strtoupper((string) $input_mode) . '|' . (string) $station_id . '|' . strtoupper((string) ($record['cnty'] ?? '')) . '|' . strtoupper((string) ($record['my_cnty'] ?? ''));
+        if (isset($batch_seen[$batch_key])) {
+          $skip = true;
+        }
+      }
     }
 
     if (!($skip)) {
@@ -5871,8 +5926,16 @@ class Logbook_model extends CI_Model
 
       $this->ensure_qso_distance($data, $station_profile->station_gridsquare ?? null);
 
-      // Save QSO
-      $this->add_qso($data, $skipexport);
+      // Save QSO (buffer into insert_batch() when bulk-importing without hooks)
+      if (is_array($batch_rows)) {
+        $batch_rows[] = $data;
+        if (is_array($batch_seen) && $skipDuplicate == NULL) {
+          $batch_key = strtoupper((string) ($record['call'] ?? '')) . '|' . substr($time_on, 0, 16) . '|' . strtoupper((string) $band) . '|' . strtoupper((string) $input_mode) . '|' . (string) $station_id . '|' . strtoupper((string) ($record['cnty'] ?? '')) . '|' . strtoupper((string) ($record['my_cnty'] ?? ''));
+          $batch_seen[$batch_key] = true;
+        }
+      } else {
+        $this->add_qso($data, $skipexport);
+      }
     } else {
       $my_error .= "Date/Time: " . $time_on . " Callsign: " . $record['call'] . " Band: " . $band . "  Duplicate<br>";
     }
