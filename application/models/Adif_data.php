@@ -180,6 +180,19 @@ class adif_data extends CI_Model {
     	$this->db->update($this->config->item('table_name'), $data);
     }
 
+    function mark_lotw_sent_batch(array $ids) {
+        if (empty($ids)) {
+            return;
+        }
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            $this->db->set('COL_LOTW_QSL_SENT', 'Y');
+            $this->db->set('COL_LOTW_QSLSDATE', 'now()', FALSE);
+            $this->db->where_in('COL_PRIMARY_KEY', $chunk);
+            $this->db->update($this->config->item('table_name'));
+        }
+    }
+
 	function sig_all($type) {
 		$CI =& get_instance();
 		$CI->load->model('logbooks_model');

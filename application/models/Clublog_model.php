@@ -286,18 +286,25 @@ class Clublog_model extends CI_Model {
 	// Marks the QSO each match belongs to. Returns how many were newly confirmed.
 	function apply_matches($matches, $station_ids) {
 		$this->load->library('clublog_matches');
-		$marked = 0;
+		$ids_to_mark = array();
 		foreach ($matches as $match) {
 			$candidates = $this->match_candidates($match['call'], $match['time'], $station_ids, Clublog_matches::WINDOW_SECONDS);
 			$id = $this->clublog_matches->pick($match, $candidates);
-			foreach ($candidates as $c) {
-				if ($id !== null && $c['id'] === $id && $c['status'] !== 'Y') {
-					$this->mark_qso_matched($id);
-					$marked++;
+			if ($id !== null && !isset($ids_to_mark[$id])) {
+				foreach ($candidates as $c) {
+					if ($c['id'] === $id && $c['status'] !== 'Y') {
+						$ids_to_mark[$id] = true;
+						break;
+					}
 				}
 			}
 		}
-		return $marked;
+
+		if (!empty($ids_to_mark)) {
+			$this->mark_qsos_matched_batch(array_keys($ids_to_mark));
+		}
+
+		return count($ids_to_mark);
 	}
 
 	function mark_qso_matched($qso_id) {
@@ -306,6 +313,21 @@ class Clublog_model extends CI_Model {
 			'COL_CLUBLOG_QSO_DOWNLOAD_STATUS' => 'Y',
 			'COL_CLUBLOG_QSO_DOWNLOAD_DATE' => gmdate('Y-m-d H:i:s'),
 		));
+	}
+
+	function mark_qsos_matched_batch(array $qso_ids) {
+		if (empty($qso_ids)) {
+			return;
+		}
+		$now = gmdate('Y-m-d H:i:s');
+		$qso_ids = array_values(array_unique(array_map('intval', $qso_ids)));
+		foreach (array_chunk($qso_ids, 1000) as $chunk) {
+			$this->db->where_in('COL_PRIMARY_KEY', $chunk);
+			$this->db->update($this->config->item('table_name'), array(
+				'COL_CLUBLOG_QSO_DOWNLOAD_STATUS' => 'Y',
+				'COL_CLUBLOG_QSO_DOWNLOAD_DATE' => $now,
+			));
+		}
 	}
 }
 

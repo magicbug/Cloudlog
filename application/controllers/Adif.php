@@ -93,9 +93,11 @@ class adif extends CI_Controller
 
 
 		if ($this->input->post('markLotw') == 1) {
+			$ids = array();
 			foreach ($data['qsos']->result() as $qso) {
-				$this->adif_data->mark_lotw_sent($qso->COL_PRIMARY_KEY);
+				$ids[] = (int) $qso->COL_PRIMARY_KEY;
 			}
+			$this->adif_data->mark_lotw_sent_batch($ids);
 		}
 	}
 
@@ -109,9 +111,11 @@ class adif extends CI_Controller
 
 		$data['qsos'] = $this->adif_data->export_custom($this->input->post('from'), $this->input->post('to'), $station_id);
 
+		$ids = array();
 		foreach ($data['qsos']->result() as $qso) {
-			$this->adif_data->mark_lotw_sent($qso->COL_PRIMARY_KEY);
+			$ids[] = (int) $qso->COL_PRIMARY_KEY;
 		}
+		$this->adif_data->mark_lotw_sent_batch($ids);
 
 		$this->load->view('adif/mark_lotw', $data);
 	}
@@ -127,9 +131,11 @@ class adif extends CI_Controller
 
 		$this->load->view('adif/data/exportall', $data);
 
+		$ids = array();
 		foreach ($data['qsos']->result() as $qso) {
-			$this->adif_data->mark_lotw_sent($qso->COL_PRIMARY_KEY);
+			$ids[] = (int) $qso->COL_PRIMARY_KEY;
 		}
+		$this->adif_data->mark_lotw_sent_batch($ids);
 	}
 
 	public function index()
