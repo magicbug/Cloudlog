@@ -102,8 +102,7 @@ echo "Replacement complete."
 echo "Waiting for database to be ready..."
 echo "Connecting to: Host=$MYSQL_HOST, User=$MYSQL_USER, Database=$MYSQL_DATABASE"
 
-# Give the database a moment, then test connection once
-sleep 2
+# Test database connection once (healthcheck already verified readiness)
 if mariadb -h"$MYSQL_HOST" -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" -D"$MYSQL_DATABASE" -e "SELECT 1;" >/dev/null 2>&1; then
     echo "Database is ready!"
 else

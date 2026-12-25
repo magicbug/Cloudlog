@@ -9,8 +9,8 @@
 
 # The user and group that own the CLOUDLOG_SUBDIR directories. Passed to 'chown' as-is.
 DIR_OWNERSHIP="root:www-data"
-# The list of directories that need to have ownership restored after a git pull
-declare -a CLOUDLOG_SUBDIRS=("application/config" "assets" "backup" "updates" "uploads" "images/eqsl_card_images")
+# The list of writable directories that need ownership restored after a git pull
+declare -a CLOUDLOG_SUBDIRS=("application/config" "application/logs" "assets/qslcard" "assets/json" "assets/sstvimages" "backup" "updates" "uploads" "images/eqsl_card_images")
 # The name of the Git remote to fetch/pull from
 GIT_REMOTE="origin"
 # If true, pull from the HEAD of the configured origin, otherwise the latest tag
@@ -52,8 +52,10 @@ fast_forward_to_head() {
 
 restore_ownership() {
 	for dir in "${CLOUDLOG_SUBDIRS[@]}"; do
-		echo "Setting ownership as $DIR_OWNERSHIP on $dir"
-		chown -R $DIR_OWNERSHIP $(pwd)/$dir
+		if [ -d "$(pwd)/$dir" ]; then
+			echo "Setting ownership as $DIR_OWNERSHIP on $dir"
+			chown -R $DIR_OWNERSHIP "$(pwd)/$dir"
+		fi
 	done
 }
 
