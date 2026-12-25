@@ -1122,6 +1122,9 @@ $(document).ready(function() {
             var greylineIntervalId = null;
 
             function refreshGreyline() {
+                if (document.hidden) {
+                    return;
+                }
                 greyline.setTime(new Date());
             }
 
@@ -1158,6 +1161,9 @@ $(document).ready(function() {
             var moonIntervalId = null;
 
             function refreshMoon() {
+                if (document.hidden) {
+                    return;
+                }
                 moonLayer.setTime(new Date());
             }
 
@@ -1295,9 +1301,15 @@ $(document).ready(function() {
             loadRadioStatus();
             loadRotatorStatus();
             
-            // Then refresh every 2 seconds
-            setInterval(loadRadioStatus, 2000);
-            setInterval(loadRotatorStatus, 2000);
+            // Then refresh every 2 seconds while tab is visible
+            setInterval(function() { if (!document.hidden) loadRadioStatus(); }, 2000);
+            setInterval(function() { if (!document.hidden) loadRotatorStatus(); }, 2000);
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) {
+                    loadRadioStatus();
+                    loadRotatorStatus();
+                }
+            });
         });
     </script>
 <?php } ?>
@@ -2285,6 +2297,10 @@ $(document).ready(function() {
         };
 
         const pollSelectedRadio = () => {
+            if (document.hidden) {
+                scheduleNextCATPoll(CAT_POLL_BASE_INTERVAL_MS);
+                return;
+            }
             const selectedRadioID = String($('select.radios option:selected').val() || '0');
             if (selectedRadioID !== '0') {
                 updateFromCAT(selectedRadioID);

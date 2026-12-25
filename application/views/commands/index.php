@@ -458,8 +458,11 @@ function initializeCommandsPage() {
             });
     });
 
-    // Auto-refresh command history every 10 seconds
-    setInterval(refreshCommandHistory, 10000);
+    // Auto-refresh command history every 10 seconds while tab is visible
+    setInterval(function() { if (!document.hidden) refreshCommandHistory(); }, 10000);
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden) refreshCommandHistory();
+    });
 }
 
 function showAlert(message, type) {
