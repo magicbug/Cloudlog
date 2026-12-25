@@ -1436,7 +1436,6 @@ class User extends CI_Controller
 	{
 		// Check our version and run any migrations
 		$this->load->library('Migration');
-		$this->load->library('encryption');
 
 		$this->migration->current();
 
@@ -1450,23 +1449,17 @@ class User extends CI_Controller
 
 		$data['user'] = $query->row();
 
-		// Read the cookie remeber_me and log the user in
-		if ($this->input->cookie(config_item('cookie_prefix') . 'remember_me')) {
-			try {
-				$encrypted_string = $this->input->cookie(config_item('cookie_prefix') . 'remember_me');
-				$decrypted_string = $this->encryption->decrypt($encrypted_string);
-				$this->user_model->update_session($decrypted_string);
-				$this->user_model->set_last_login($decrypted_string);
-
-				log_message('debug', '[User ID: ' . $decrypted_string . '] Remember Me Login Successful');
-
+		$this->load->model('remember_me_model');
+		$remember_cookie = $this->input->cookie(config_item('cookie_prefix') . 'remember_me');
+		if ($remember_cookie !== null && $remember_cookie !== '') {
+			$user_id = $this->remember_me_model->login_from_cookie($remember_cookie);
+			if ($user_id !== false) {
+				$this->user_model->update_session($user_id);
+				$this->user_model->set_last_login($user_id);
+				log_message('debug', '[User ID: ' . $user_id . '] Remember Me Login Successful');
 				redirect('dashboard');
-			} catch (Exception $e) {
-				// Something went wrong with the cookie
-				log_message('error', 'Remember Me Login Failed');
-				$this->session->set_flashdata('error', 'Remember Me Login Failed');
-				redirect('user/login');
 			}
+			$this->remember_me_model->clear_cookie();
 		}
 
 		if ($this->form_validation->run() == FALSE) {
@@ -1499,17 +1492,8 @@ class User extends CI_Controller
 
 				);
 
-				// Create a remember me cookie
 				if ($this->input->post('remember_me') == '1') {
-					$encrypted_string = $this->encryption->encrypt($data['user']->user_id);
-
-					$cookie = array(
-						'name'   => 'remember_me',
-						'value'  => $encrypted_string,
-						'expire' => '1209600',
-						'secure' => FALSE
-					);
-					$this->input->set_cookie($cookie);
+					$this->remember_me_model->issue_for_user($data['user']->user_id);
 				}
 				redirect('dashboard');
 			} else {
@@ -1690,8 +1674,12 @@ class User extends CI_Controller
 
 		$user_name = $this->session->userdata('user_name');
 
-		// Delete remember_me cookie
-		setcookie('remember_me', '', time() - 3600, '/');
+		$this->load->model('remember_me_model');
+		$remember_cookie = $this->input->cookie(config_item('cookie_prefix') . 'remember_me');
+		if ($remember_cookie !== null && $remember_cookie !== '') {
+			$this->remember_me_model->revoke_from_cookie($remember_cookie);
+		}
+		$this->remember_me_model->clear_cookie();
 
 		$this->user_model->clear_session();
 

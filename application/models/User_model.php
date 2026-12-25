@@ -382,8 +382,10 @@ class User_Model extends CI_Model {
 					return ECALLSIGNEXISTS;
 				}
 
+				$password_changed = ($fields['user_password'] != NULL);
+
 				// Hash password
-				if($fields['user_password'] != NULL)
+				if($password_changed)
 				{
 					$data['user_password'] = $this->_hash($fields['user_password']);
 					if($data['user_password'] == EPASSWORDINVALID) {
@@ -418,6 +420,11 @@ class User_Model extends CI_Model {
 				// Update the user
 				$this->db->where('user_id', $fields['id']);
 				$this->db->update($this->config->item('auth_table'), $data);
+				if ($password_changed) {
+					$CI =& get_instance();
+					$CI->load->model('remember_me_model');
+					$CI->remember_me_model->revoke_all_for_user($fields['id']);
+				}
 				$CI =& get_instance();
 				$CI->load->model('clublog_model');
 				$CI->clublog_model->invalidate_station_warning_cache($fields['id']);
@@ -453,6 +460,9 @@ class User_Model extends CI_Model {
 
 		if($this->exists_by_id($user_id)) {
 			$user_id = (int) $user_id;
+			$CI =& get_instance();
+			$CI->load->model('remember_me_model');
+			$CI->remember_me_model->revoke_all_for_user($user_id);
 			$this->db->where('user_id', $user_id);
 			$this->db->delete($this->config->item('auth_table'));
 			$this->db->where('user_id', $user_id);
@@ -851,7 +861,14 @@ class User_Model extends CI_Model {
 		$this->db->where('reset_password_code', $reset_code);
 		$this->db->update($this->config->item('auth_table'), $data);
 
-		return $this->db->affected_rows() > 0;
+		if ($this->db->affected_rows() > 0) {
+			$CI =& get_instance();
+			$CI->load->model('remember_me_model');
+			$CI->remember_me_model->revoke_all_for_user((int) $row->user_id);
+			return true;
+		}
+
+		return false;
 	}
 
 	private function password_reset_code_is_expired($reset_password_date) {
