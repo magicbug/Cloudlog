@@ -57,61 +57,49 @@ class Lookup extends CI_Controller {
 	}
 
 	public function scp() {
-		if($_POST['callsign']) {
-			$uppercase_callsign = strtoupper($_POST['callsign']);
+		$uppercase_callsign = isset($_POST['callsign']) ? strtoupper(trim($_POST['callsign'])) : '';
+		if ($uppercase_callsign === '') {
+			return;
 		}
 
 		// SCP results from logbook
 		$this->load->model('logbook_model');
 
-		$arCalls = array();
+		$seen = array();
 
 		$query = $this->logbook_model->get_callsigns($uppercase_callsign);
-
-		foreach ($query->result() as $row)
-	    {
-	    	if (in_array($row->COL_CALL, $arCalls) == false)
-			{
-					$arCalls[] = str_replace('0', 'Ø', $row->COL_CALL);
-			}
-	    }
-
-		// SCP results from master scp db
-		$file = 'updates/clublog_scp.txt';
-
-		if (is_readable($file)) {
-			$lines = file($file, FILE_IGNORE_NEW_LINES);
-			$input = preg_quote($uppercase_callsign, '~');
-			$result = preg_grep('~' . $input . '~', $lines, 0);
-			foreach ($result as &$value) {
-				if (in_array($value, $arCalls) == false)
-				{
-					$arCalls[] = str_replace('0', 'Ø', $value);
-				}
-			}
+		foreach ($query->result() as $row) {
+			$display = str_replace('0', 'Ø', $row->COL_CALL);
+			$seen[$display] = true;
 		}
 
-		$file = 'updates/masterscp.txt';
-
-		if (is_readable($file)) {
-			$lines = file($file, FILE_IGNORE_NEW_LINES);
-			$input = preg_quote($uppercase_callsign, '~');
-			$result = preg_grep('~' . $input . '~', $lines, 0);
-			foreach ($result as &$value) {
-				if (in_array($value, $arCalls) == false)
-				{
-					$arCalls[] = str_replace('0', 'Ø', $value);
+		// Stream SCP text files line-by-line instead of loading full arrays into memory
+		$files = array('updates/clublog_scp.txt', 'updates/masterscp.txt');
+		foreach ($files as $file) {
+			if (!is_readable($file)) {
+				continue;
+			}
+			$fh = @fopen($file, 'r');
+			if ($fh === false) {
+				continue;
+			}
+			while (($line = fgets($fh)) !== false) {
+				if (stripos($line, $uppercase_callsign) !== false) {
+					$call = trim($line);
+					if ($call !== '') {
+						$seen[str_replace('0', 'Ø', $call)] = true;
+					}
 				}
 			}
+			fclose($fh);
 		}
 
+		$arCalls = array_keys($seen);
 		sort($arCalls);
 
-		foreach ($arCalls as $strCall)
-		{
+		foreach ($arCalls as $strCall) {
 			echo " " . $strCall . " ";
 		}
-
 	}
 
 	public function dok($call) {
