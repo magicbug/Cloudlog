@@ -33,6 +33,26 @@ class OptionsLib {
         // Load optional managed config if present (fail gracefully when missing)
         $CI->load->config('managed', FALSE, TRUE);
 
+        // Fast path for web requests: check the autoloaded options file cache
+        // against the configured target migration version before hitting the DB.
+        // If the cache is warm and matches the target schema version, migrations
+        // were already verified within AUTOLOADS_CACHE_TTL and we avoid both the
+        // migrations table query and the options table query.
+        $cache_file = null;
+        if (!is_cli()) {
+            $expected_version = $this->expected_schema_version($CI);
+            if ($expected_version !== null) {
+                $cache_file = self::autoloads_cache_file($CI);
+                $cached_items = self::read_autoloads_cache($cache_file, $expected_version);
+                if ($cached_items !== null) {
+                    foreach ($cached_items as $option_name => $option_value) {
+                        $CI->config->set_item('option_' . $option_name, $option_value);
+                    }
+                    return;
+                }
+            }
+        }
+
         // Only load CI_Migration when the database schema version differs from
         // the configured target version. Loading CI_Migration unconditionally on
         // every request triggers SHOW TABLES, dbforge loading, and globbing
@@ -46,13 +66,8 @@ class OptionsLib {
             self::invalidate_autoloads_cache($CI);
         }
 
-        // Try loading autoload options from the file cache for web requests
-        // when migrations are up to date, avoiding loading options_model and
-        // querying the DB on every request. CLI requests (e.g. root cron) skip
-        // cache reads/writes so they cannot create 0640 files owned by another
-        // OS user that web workers cannot read or overwrite.
-        $cache_file = null;
-        if (!$ran_migration && $schema_version !== null && !is_cli()) {
+        // Fallback cache check when migration_auto_latest or custom config is used
+        if (!$ran_migration && $schema_version !== null && !is_cli() && $cache_file === null) {
             $cache_file = self::autoloads_cache_file($CI);
             $cached_items = self::read_autoloads_cache($cache_file, $schema_version);
             if ($cached_items !== null) {
@@ -92,7 +107,7 @@ class OptionsLib {
             }
         }
 
-        if ($cache_file !== null && !empty($cache_items)) {
+        if ($cache_file !== null && !$ran_migration && $schema_version !== null && !empty($cache_items)) {
             self::write_autoloads_cache($cache_file, $schema_version, $cache_items);
         }
     }
@@ -208,6 +223,38 @@ class OptionsLib {
     }
 
     /**
+     * Return the expected schema version string from migration config without
+     * querying the database, or null when it cannot be determined statically.
+     */
+    private function expected_schema_version($CI)
+    {
+        $CI->config->load('migration', TRUE, TRUE);
+        $migration_config = $CI->config->item('migration');
+
+        if (!is_array($migration_config)) {
+            return null;
+        }
+
+        if (empty($migration_config['migration_enabled'])) {
+            return 'disabled';
+        }
+
+        if (!empty($migration_config['migration_auto_latest']) || !isset($migration_config['migration_version'])) {
+            return null;
+        }
+
+        $migration_type = !empty($migration_config['migration_type'])
+            ? $migration_config['migration_type']
+            : 'sequential';
+
+        if ($migration_type === 'sequential') {
+            return (string) (int) $migration_config['migration_version'];
+        }
+
+        return (string) $migration_config['migration_version'];
+    }
+
+    /**
      * Check whether the database schema version differs from the configured
      * migration_version without loading CI_Migration.
      *
@@ -269,12 +316,12 @@ class OptionsLib {
         }
 
         $current_version = (string) $row->version;
-        $schema_version = $current_version;
-
         if ($migration_type === 'sequential') {
+            $schema_version = (string) (int) $current_version;
             return (int) $current_version !== (int) $target_version;
         }
 
+        $schema_version = $current_version;
         return $current_version !== $target_version;
     }
 
