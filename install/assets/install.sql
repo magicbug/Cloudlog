@@ -115,7 +115,6 @@ CREATE TABLE `station_profile` (
 -- ----------------------------
 -- Table structure for TABLE_HRD_CONTACTS_V01
 -- ----------------------------
-SET SESSION innodb_strict_mode = 0;
 DROP TABLE IF EXISTS `TABLE_HRD_CONTACTS_V01`;
 CREATE TABLE `TABLE_HRD_CONTACTS_V01` (
                                         `COL_PRIMARY_KEY` int(11) NOT NULL AUTO_INCREMENT,
@@ -292,7 +291,6 @@ CREATE TABLE `TABLE_HRD_CONTACTS_V01` (
                                         KEY `HRD_IDX_COL_PFX` (`COL_PFX`),
                                         KEY `HRD_IDX_COL_TIME_ON` (`COL_TIME_ON`)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
-SET SESSION innodb_strict_mode = DEFAULT;
 
 -- ----------------------------
 -- Records of TABLE_HRD_CONTACTS_V01

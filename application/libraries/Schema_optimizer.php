@@ -188,31 +188,31 @@ class Schema_optimizer {
 
 			// 1. Convert MyISAM tables to InnoDB (small tables first, QSO table last)
 			if (!empty($status['myisam_tables'])) {
-				// Wide tables like TABLE_HRD_CONTACTS_V01 (160+ columns) exceed InnoDB's
-				// static 8126-byte strict-mode DDL check on MariaDB 10.x / MySQL even
-				// though actual rows fit easily with ROW_FORMAT=DYNAMIC.
+				// Best-effort: relax innodb_strict_mode for this session when permitted
+				// (MariaDB allows this for normal users; MySQL 8.0 requires SESSION_VARIABLES_ADMIN,
+				// so ignore privilege errors and rely on the TEXT fallback if error 1118 occurs).
 				$prev_strict = null;
-				$strict_q = $CI->db->query('SELECT @@SESSION.innodb_strict_mode AS val');
-				if ($strict_q !== FALSE && $strict_q->num_rows() > 0) {
-					$prev_strict = (int) $strict_q->row()->val;
+				$strict_res = $this->safe_query($CI, 'SELECT @@SESSION.innodb_strict_mode AS val');
+				if ($strict_res['ok'] && $strict_res['query']->num_rows() > 0) {
+					$prev_strict = (int) $strict_res['query']->row()->val;
 				}
-				$CI->db->query('SET SESSION innodb_strict_mode = 0');
+				$relaxed_strict = $this->safe_query($CI, 'SET SESSION innodb_strict_mode = 0')['ok'];
 
 				try {
 					foreach ($status['myisam_tables'] as $tbl) {
 						if ($verbose) {
 							echo "Converting `{$tbl}` from MyISAM to InnoDB (ROW_FORMAT=DYNAMIC)...\n";
 						}
-						if ($CI->db->query("ALTER TABLE `{$tbl}` ENGINE=InnoDB ROW_FORMAT=DYNAMIC")) {
+						$res = $this->safe_query($CI, "ALTER TABLE `{$tbl}` ENGINE=InnoDB ROW_FORMAT=DYNAMIC");
+						if ($res['ok']) {
 							$actions[] = "Converted {$tbl} to InnoDB";
 							log_message('info', "Schema_optimizer: converted `{$tbl}` to InnoDB (ROW_FORMAT=DYNAMIC).");
 						} else {
-							$err = $CI->db->error();
-							$err_code = isset($err['code']) ? (int) $err['code'] : 0;
-							$err_msg = isset($err['message']) ? (string) $err['message'] : 'unknown error';
+							$err_code = $res['code'];
+							$err_msg = $res['message'];
 
 							// Error 1118 (Row size too large > 8126): convert unindexed wide
-							// VARCHAR(>=64) columns to TEXT in the same ALTER so InnoDB accepts
+							// VARCHAR(>=32) columns to TEXT in the same ALTER so InnoDB accepts
 							// the 160+ column QSO table on MariaDB 10.x / MySQL 5.7-8.0.
 							if ($err_code === 1118 || stripos($err_msg, 'Row size too large') !== false) {
 								$converted = $this->convert_wide_table_to_innodb($CI, $tbl, $verbose, $actions, $errors);
@@ -234,8 +234,8 @@ class Schema_optimizer {
 						}
 					}
 				} finally {
-					if ($prev_strict !== null) {
-						$CI->db->query('SET SESSION innodb_strict_mode = ' . $prev_strict);
+					if ($relaxed_strict && $prev_strict !== null) {
+						$this->safe_query($CI, 'SET SESSION innodb_strict_mode = ' . $prev_strict);
 					}
 				}
 			}
@@ -246,12 +246,12 @@ class Schema_optimizer {
 					if ($verbose) {
 						echo "Converting `{$tbl}` charset to utf8mb4...\n";
 					}
-					if ($CI->db->query("ALTER TABLE `{$tbl}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci")) {
+					$res = $this->safe_query($CI, "ALTER TABLE `{$tbl}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
+					if ($res['ok']) {
 						$actions[] = "Converted {$tbl} to utf8mb4";
 						log_message('info', "Schema_optimizer: converted `{$tbl}` to utf8mb4.");
 					} else {
-						$err = $CI->db->error();
-						$msg = "Failed to convert `{$tbl}` to utf8mb4: " . ($err['message'] ?? 'unknown error');
+						$msg = "Failed to convert `{$tbl}` to utf8mb4: " . $res['message'];
 						$errors[] = $msg;
 						log_message('error', 'Schema_optimizer: ' . $msg);
 					}
@@ -267,19 +267,20 @@ class Schema_optimizer {
 				if ($verbose) {
 					echo "Sanitizing and converting `{$qso_table}`.`COL_DXCC` to smallint(6)...\n";
 				}
-				$CI->db->query(
+				$this->safe_query(
+					$CI,
 					"UPDATE `{$qso_table}`
 					 SET `COL_DXCC` = NULL
 					 WHERE `COL_DXCC` IS NOT NULL
 					   AND (`COL_DXCC` = '' OR `COL_DXCC` NOT REGEXP '^[0-9]+$' OR CAST(`COL_DXCC` AS SIGNED) > 32767)"
 				);
 
-				if ($CI->db->query("ALTER TABLE `{$qso_table}` MODIFY COLUMN `COL_DXCC` smallint(6) DEFAULT NULL")) {
+				$res = $this->safe_query($CI, "ALTER TABLE `{$qso_table}` MODIFY COLUMN `COL_DXCC` smallint(6) DEFAULT NULL");
+				if ($res['ok']) {
 					$actions[] = "Converted {$qso_table}.COL_DXCC to smallint(6)";
 					log_message('info', "Schema_optimizer: converted `{$qso_table}`.COL_DXCC to smallint(6).");
 				} else {
-					$err = $CI->db->error();
-					$msg = "Failed to convert `{$qso_table}`.COL_DXCC: " . ($err['message'] ?? 'unknown error');
+					$msg = "Failed to convert `{$qso_table}`.COL_DXCC: " . $res['message'];
 					$errors[] = $msg;
 					log_message('error', 'Schema_optimizer: ' . $msg);
 				}
@@ -358,17 +359,49 @@ class Schema_optimizer {
 		}
 
 		$alter_sql = "ALTER TABLE `{$tbl}` " . implode(', ', $modifies) . ", ENGINE=InnoDB ROW_FORMAT=DYNAMIC";
-		if ($CI->db->query($alter_sql)) {
+		$res = $this->safe_query($CI, $alter_sql);
+		if ($res['ok']) {
 			$actions[] = "Converted {$tbl} to InnoDB (with " . count($modifies) . " wide VARCHAR columns as TEXT)";
 			log_message('info', "Schema_optimizer: converted `{$tbl}` to InnoDB (with " . count($modifies) . " wide VARCHAR columns as TEXT).");
 			return true;
 		}
 
-		$err = $CI->db->error();
-		$msg = "Failed to convert `{$tbl}` to InnoDB after TEXT fallback: " . ($err['message'] ?? 'unknown error');
+		$msg = "Failed to convert `{$tbl}` to InnoDB after TEXT fallback: " . $res['message'];
 		$errors[] = $msg;
 		log_message('error', 'Schema_optimizer: ' . $msg);
 		return false;
+	}
+
+	/**
+	 * Run a SQL query catching PHP 8.1+ mysqli_sql_exception cleanly.
+	 */
+	private function safe_query($CI, $sql, $binds = array())
+	{
+		try {
+			$query = empty($binds) ? $CI->db->query($sql) : $CI->db->query($sql, $binds);
+			if ($query === FALSE) {
+				$err = $CI->db->error();
+				return array(
+					'ok' => false,
+					'query' => false,
+					'code' => isset($err['code']) ? (int) $err['code'] : 0,
+					'message' => isset($err['message']) ? (string) $err['message'] : 'unknown error',
+				);
+			}
+			return array(
+				'ok' => true,
+				'query' => $query,
+				'code' => 0,
+				'message' => '',
+			);
+		} catch (\Throwable $e) {
+			return array(
+				'ok' => false,
+				'query' => false,
+				'code' => (int) $e->getCode(),
+				'message' => $e->getMessage(),
+			);
+		}
 	}
 
 	private function in_cron_cooldown()
