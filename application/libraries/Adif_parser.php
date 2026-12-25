@@ -133,7 +133,43 @@ class ADIF_Parser
 	
 	public function load_from_file($fname) //allows the user to accept a filename as input
 	{
-		$this->data = $string = mb_convert_encoding(file_get_contents($fname), "UTF-8");
+		$this->data = $this->to_utf8(file_get_contents($fname));
+	}
+
+	// Many Windows loggers write their ADIF files in Windows-1252. Convert the letters that
+	// are not valid UTF-8 one by one, a log merged from several programs can hold both.
+	private function to_utf8($data)
+	{
+		if (mb_check_encoding($data, "UTF-8")) {
+			return $data;
+		}
+
+		return preg_replace_callback('/[\x80-\xFF]+/', function ($letters) {
+			if (mb_check_encoding($letters[0], "UTF-8")) {
+				return $letters[0];
+			}
+			return mb_convert_encoding($letters[0], "UTF-8", "Windows-1252");
+		}, $data);
+	}
+	
+	// The length of a field is given in characters, but some loggers (fldigi for example) count
+	// bytes. With accented letters that is too long and reaches into the next field. Use the
+	// bytes only if a new tag (or the end of the record) follows them and not the characters.
+	private function value_length($text, $len)
+	{
+		$bytes = mb_strlen(mb_strcut($text, 0, $len, "UTF-8"), "UTF-8");
+		if ($bytes >= $len) {
+			return $len;
+		}
+
+		$next_tag = '/^\s*(<[^<>:]+:\d+(:[^<>]*)?>|$)/';
+		$surplus = mb_substr($text, $bytes, $len - $bytes, "UTF-8");
+		if (preg_match($next_tag, mb_substr($text, $bytes, NULL, "UTF-8"))
+			&& (trim($surplus) === '' || !preg_match($next_tag, mb_substr($text, $len, NULL, "UTF-8")))) {
+			return $bytes;
+		}
+
+		return $len;
 	}
 	
 	//the following function does the processing of the array into its key and value pairs
@@ -174,6 +210,7 @@ class ADIF_Parser
 				$len = (int)$len_str;
 				$a++;
 
+				$len = $this->value_length(mb_substr($record, $a, NULL, "UTF-8"), $len);
 				$value = mb_substr($record, $a, $len, "UTF-8");
 				$a = $a + $len - 1;
 				$return[mb_strtolower($tag_name, "UTF-8")] = $value;
