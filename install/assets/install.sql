@@ -290,7 +290,7 @@ CREATE TABLE `TABLE_HRD_CONTACTS_V01` (
                                         KEY `HRD_IDX_COL_MODE` (`COL_MODE`),
                                         KEY `HRD_IDX_COL_PFX` (`COL_PFX`),
                                         KEY `HRD_IDX_COL_TIME_ON` (`COL_TIME_ON`)
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ----------------------------
 -- Records of TABLE_HRD_CONTACTS_V01
@@ -325,7 +325,7 @@ CREATE TABLE `timezones` (
                            `offset` decimal(3,1) NOT NULL,
                            `name` varchar(120) COLLATE utf8mb4_bin NOT NULL,
                            PRIMARY KEY (`id`)
-) ENGINE=MyISAM AUTO_INCREMENT=151 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB AUTO_INCREMENT=151 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- ----------------------------
 -- Records of timezones
@@ -432,7 +432,7 @@ CREATE TABLE `users` (
                        PRIMARY KEY (`user_id`),
                        UNIQUE KEY `user_name` (`user_name`),
                        UNIQUE KEY `user_email` (`user_email`)
-) ENGINE=MyISAM AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4;
 
 -- ----------------------------
 -- Table structure for user_remember_tokens
