@@ -24,6 +24,12 @@ class OptionsLib {
         // Make Codeigniter functions available to library
         $CI =& get_instance();
 
+        // Avoid accumulating every SQL statement in memory on production installs
+        // whose existing application/config/database.php still sets save_queries = TRUE.
+        if (defined('ENVIRONMENT') && ENVIRONMENT === 'production' && !empty($CI->db) && property_exists($CI->db, 'save_queries')) {
+            $CI->db->save_queries = FALSE;
+        }
+
         // Load optional managed config if present (fail gracefully when missing)
         $CI->load->config('managed', FALSE, TRUE);
 
