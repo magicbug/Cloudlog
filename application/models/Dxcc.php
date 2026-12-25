@@ -336,7 +336,7 @@ class DXCC extends CI_Model {
 		$sql = '';
 		if (!empty($postdata['year']) && $postdata['year'] !== 'All') {
 			$year = (int) $postdata['year'];
-			$sql .= " and YEAR(col_time_on) = " . $year;
+			$sql .= " and col_time_on >= '" . $year . "-01-01 00:00:00' and col_time_on <= '" . $year . "-12-31 23:59:59'";
 		}
 		return $sql;
 	}

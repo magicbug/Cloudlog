@@ -601,28 +601,28 @@ class Logbook_model extends CI_Model
         $this->db->where('COL_DXCC', '339');
         break;
       case 'QSLRDATE':
-        $this->db->where('date(COL_QSLRDATE)=date(SYSDATE())');
+        $this->db->where('COL_QSLRDATE >= CURDATE() AND COL_QSLRDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'QSLSDATE':
-        $this->db->where('date(COL_QSLSDATE)=date(SYSDATE())');
+        $this->db->where('COL_QSLSDATE >= CURDATE() AND COL_QSLSDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'EQSLRDATE':
-        $this->db->where('date(COL_EQSL_QSLRDATE)=date(SYSDATE())');
+        $this->db->where('COL_EQSL_QSLRDATE >= CURDATE() AND COL_EQSL_QSLRDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'EQSLSDATE':
-        $this->db->where('date(COL_EQSL_QSLSDATE)=date(SYSDATE())');
+        $this->db->where('COL_EQSL_QSLSDATE >= CURDATE() AND COL_EQSL_QSLSDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'LOTWRDATE':
-        $this->db->where('date(COL_LOTW_QSLRDATE)=date(SYSDATE())');
+        $this->db->where('COL_LOTW_QSLRDATE >= CURDATE() AND COL_LOTW_QSLRDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'LOTWSDATE':
-        $this->db->where('date(COL_LOTW_QSLSDATE)=date(SYSDATE())');
+        $this->db->where('COL_LOTW_QSLSDATE >= CURDATE() AND COL_LOTW_QSLSDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'QRZRDATE':
-        $this->db->where('date(COL_QRZCOM_QSO_DOWNLOAD_DATE)=date(SYSDATE())');
+        $this->db->where('COL_QRZCOM_QSO_DOWNLOAD_DATE >= CURDATE() AND COL_QRZCOM_QSO_DOWNLOAD_DATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'QRZSDATE':
-        $this->db->where('date(COL_QRZCOM_QSO_UPLOAD_DATE)=date(SYSDATE())');
+        $this->db->where('COL_QRZCOM_QSO_UPLOAD_DATE >= CURDATE() AND COL_QRZCOM_QSO_UPLOAD_DATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
     }
 
@@ -3160,7 +3160,7 @@ class Logbook_model extends CI_Model
     $this->db->select('COL_GRIDSQUARE');
     $this->db->where_in('station_id', $logbooks_locations_array);
     $this->db->group_start();
-    $this->db->like('COL_GRIDSQUARE', $grid);
+    $this->db->like('COL_GRIDSQUARE', $grid, 'after');
     $this->db->or_like('COL_VUCC_GRIDS', $grid);
     $this->db->group_end();
 
@@ -3190,7 +3190,7 @@ class Logbook_model extends CI_Model
     $this->db->select('COL_GRIDSQUARE');
     $this->db->where_in('station_id', $logbooks_locations_array);
     $this->db->group_start();
-    $this->db->like('SUBSTRING(COL_GRIDSQUARE, 1, 4)', substr($grid, 0, 4));
+    $this->db->like('COL_GRIDSQUARE', substr($grid, 0, 4), 'after');
     $this->db->or_like('COL_VUCC_GRIDS', substr($grid, 0, 4));
     $this->db->group_end();
 
@@ -3248,12 +3248,12 @@ class Logbook_model extends CI_Model
       $this->db->where('COL_PROP_MODE = ' . $propagation);
     }
 
-    // If date is set, we add it to the where-statement
+    // If date is set, we add it to the where-statement (sargable range)
     if ($fromdate != "") {
-      $this->db->where("date(" . $this->config->item('table_name') . ".COL_TIME_ON) >= '" . $fromdate . "'");
+      $this->db->where($this->config->item('table_name') . ".COL_TIME_ON >=", $fromdate . " 00:00:00");
     }
     if ($todate != "") {
-      $this->db->where("date(" . $this->config->item('table_name') . ".COL_TIME_ON) <= '" . $todate . "'");
+      $this->db->where($this->config->item('table_name') . ".COL_TIME_ON <=", $todate . " 23:59:59");
     }
 
     $query = $this->db->get($this->config->item('table_name'));

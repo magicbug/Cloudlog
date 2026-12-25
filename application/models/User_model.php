@@ -82,7 +82,7 @@ class User_Model extends CI_Model {
 
 		$clean_callsign = $this->security->xss_clean($callsign);
 
-		$this->db->where('UPPER(user_callsign)', strtoupper($clean_callsign));
+		$this->db->where('user_callsign', $clean_callsign);
 		$r = $this->db->get($this->config->item('auth_table'));
 		return $r;
 	}
@@ -182,7 +182,7 @@ class User_Model extends CI_Model {
 	function exists_by_callsign($callsign, $exclude_user_id = NULL) {
 		$clean_callsign = $this->security->xss_clean($callsign);
 
-		$this->db->where('UPPER(user_callsign)', strtoupper($clean_callsign));
+		$this->db->where('user_callsign', $clean_callsign);
 		if ($exclude_user_id !== NULL && $exclude_user_id !== '') {
 			$this->db->where('user_id !=', $this->security->xss_clean($exclude_user_id));
 		}

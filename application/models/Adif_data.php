@@ -124,12 +124,12 @@ class adif_data extends CI_Model {
         $this->db->from($this->config->item('table_name'));
         $this->db->where($this->config->item('table_name').'.station_id', $station_id);
 
-        // If date is set, we format the date and add it to the where-statement
+        // If date is set, use sargable datetime bounds so MySQL can use the COL_TIME_ON index
         if ($from) {
-			$this->db->where('DATE('.$this->config->item('table_name').'.COL_TIME_ON) >= '.$this->db->escape($from), NULL, FALSE);
+			$this->db->where($this->config->item('table_name').'.COL_TIME_ON >=', $from . ' 00:00:00');
         }
         if ($to) {
-			$this->db->where('DATE('.$this->config->item('table_name').'.COL_TIME_ON) <= '.$this->db->escape($to), NULL, FALSE);
+			$this->db->where($this->config->item('table_name').'.COL_TIME_ON <=', $to . ' 23:59:59');
         }
         if ($exportLotw) {
             $this->db->group_start();
