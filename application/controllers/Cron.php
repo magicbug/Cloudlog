@@ -32,10 +32,47 @@ class Cron extends CI_Controller {
         $this->load->library('cron_runner');
         $this->cron_runner->run_due();
 
-        // Incrementally optimize legacy MyISAM/charset/COL_DXCC tables on CLI ticks only
+        // Incrementally optimize legacy MyISAM/charset/COL_DXCC tables and prune old logs on CLI ticks only
         if (is_cli()) {
             $this->load->library('schema_optimizer');
             $this->schema_optimizer->run_cli_step(false, false);
+            $this->cleanup_old_logs(30);
+        }
+    }
+
+    /**
+     * Prune daily CodeIgniter log files older than $retention_days (CLI only, at most once per day).
+     */
+    private function cleanup_old_logs($retention_days = 30)
+    {
+        $log_dir = APPPATH . 'logs/';
+        if (!is_dir($log_dir) || !is_writable($log_dir)) {
+            return;
+        }
+
+        $marker = APPPATH . 'cache/.log_cleanup_last';
+        if (is_file($marker) && (time() - (int) @filemtime($marker)) < 86400) {
+            return;
+        }
+        @touch($marker);
+
+        $cutoff = time() - ((int) $retention_days * 86400);
+        $files = @glob($log_dir . 'log-*.php');
+        if (!is_array($files)) {
+            return;
+        }
+
+        foreach ($files as $file) {
+            if (!is_file($file)) {
+                continue;
+            }
+            if (!preg_match('/^log-\d{4}-\d{2}-\d{2}\.php$/', basename($file))) {
+                continue;
+            }
+            $mtime = @filemtime($file);
+            if ($mtime !== false && $mtime < $cutoff) {
+                @unlink($file);
+            }
         }
     }
 
