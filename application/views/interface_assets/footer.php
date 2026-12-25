@@ -58,15 +58,15 @@ $load_fancybox = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbook
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/leaflet/leaflet.geodesic.js"></script>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/qra-utils.js?<?php echo filemtime(FCPATH . 'assets/js/qra-utils.js'); ?>"></script>
 <?php } ?>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/radiohelpers.js"></script>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/darkmodehelpers.js"></script>
+<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/radiohelpers.js?v=<?php echo @filemtime(FCPATH . 'assets/js/radiohelpers.js'); ?>"></script>
+<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/darkmodehelpers.js?v=<?php echo @filemtime(FCPATH . 'assets/js/darkmodehelpers.js'); ?>"></script>
 <script src="<?php echo base_url(); ?>assets/js/bootstrapdialog/js/bootstrap-dialog.min.js"></script>
-<?php if ($load_leaflet) { ?>
+<?php if (in_array($uri_seg1, ['gridmap', 'activated_gridmap'], true) || ($uri_seg1 == 'awards' && in_array($this->uri->segment(2), ['ffma', 'gridmaster', 'wab'], true))) { ?>
     <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/easyprint.js"></script>
 <?php } ?>
 <script type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/common.js?v=<?php echo @filemtime(FCPATH . 'assets/js/sections/common.js'); ?>"></script>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/eqslcharcounter.js"></script>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/version_dialog.js"></script>
+<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/eqslcharcounter.js?v=<?php echo @filemtime(FCPATH . 'assets/js/sections/eqslcharcounter.js'); ?>"></script>
+<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/sections/version_dialog.js?v=<?php echo @filemtime(FCPATH . 'assets/js/sections/version_dialog.js'); ?>"></script>
 
 <script src="<?php echo base_url(); ?>assets/js/htmx.min.js"></script>
 
