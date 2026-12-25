@@ -153,6 +153,11 @@ class Schema_optimizer {
 			return array('status' => 'up_to_date', 'actions' => array());
 		}
 
+		// Avoid hammering the DB every cron tick if a previous step failed
+		if (!$all && $this->in_cron_cooldown()) {
+			return array('status' => 'cooldown', 'actions' => array());
+		}
+
 		// Acquire non-blocking MySQL lock so concurrent cron ticks never collide.
 		$lock_query = $CI->db->query('SELECT GET_LOCK(?, 0) AS got_lock', array(self::LOCK_NAME));
 		$got_lock = ($lock_query !== FALSE && $lock_query->num_rows() > 0 && (int) $lock_query->row()->got_lock === 1);
@@ -200,9 +205,25 @@ class Schema_optimizer {
 							log_message('info', "Schema_optimizer: converted `{$tbl}` to InnoDB (ROW_FORMAT=DYNAMIC).");
 						} else {
 							$err = $CI->db->error();
-							$msg = "Failed to convert `{$tbl}` to InnoDB: " . ($err['message'] ?? 'unknown error');
-							$errors[] = $msg;
-							log_message('error', 'Schema_optimizer: ' . $msg);
+							$err_code = isset($err['code']) ? (int) $err['code'] : 0;
+							$err_msg = isset($err['message']) ? (string) $err['message'] : 'unknown error';
+
+							// Error 1118 (Row size too large > 8126): convert unindexed wide
+							// VARCHAR(>=64) columns to TEXT in the same ALTER so InnoDB accepts
+							// the 160+ column QSO table on MariaDB 10.x / MySQL 5.7-8.0.
+							if ($err_code === 1118 || stripos($err_msg, 'Row size too large') !== false) {
+								$converted = $this->convert_wide_table_to_innodb($CI, $tbl, $verbose, $actions, $errors);
+								if (!$converted && !$all) {
+									$this->mark_cron_cooldown($CI);
+								}
+							} else {
+								$msg = "Failed to convert `{$tbl}` to InnoDB: {$err_msg}";
+								$errors[] = $msg;
+								log_message('error', 'Schema_optimizer: ' . $msg);
+								if (!$all) {
+									$this->mark_cron_cooldown($CI);
+								}
+							}
 						}
 
 						if (!$all) {
@@ -281,6 +302,85 @@ class Schema_optimizer {
 			'actions' => $actions,
 			'errors' => $errors,
 		);
+	}
+
+	/**
+	 * Fallback for wide tables (e.g. TABLE_HRD_CONTACTS_V01) that exceed InnoDB's
+	 * 8126-byte static row size limit on MariaDB 10.x / MySQL. Converts unindexed
+	 * VARCHAR(>=64) columns to TEXT in a single ALTER TABLE alongside ENGINE=InnoDB.
+	 */
+	private function convert_wide_table_to_innodb($CI, $tbl, $verbose, array &$actions, array &$errors)
+	{
+		$indexed = array();
+		$idx_q = $CI->db->query("SHOW INDEX FROM `{$tbl}`");
+		if ($idx_q !== FALSE) {
+			foreach ($idx_q->result() as $row) {
+				if (isset($row->Column_name)) {
+					$indexed[strtolower((string) $row->Column_name)] = true;
+				}
+			}
+		}
+
+		$col_q = $CI->db->query(
+			"SELECT COLUMN_NAME, CHARACTER_MAXIMUM_LENGTH
+			 FROM information_schema.COLUMNS
+			 WHERE TABLE_SCHEMA = DATABASE()
+			   AND TABLE_NAME = ?
+			   AND DATA_TYPE = 'varchar'
+			   AND CHARACTER_MAXIMUM_LENGTH >= 64
+			 ORDER BY CHARACTER_MAXIMUM_LENGTH DESC, COLUMN_NAME ASC",
+			array($tbl)
+		);
+
+		$modifies = array();
+		if ($col_q !== FALSE) {
+			foreach ($col_q->result() as $row) {
+				$col = (string) $row->COLUMN_NAME;
+				if (isset($indexed[strtolower($col)])) {
+					continue;
+				}
+				$modifies[] = "MODIFY COLUMN `{$col}` TEXT DEFAULT NULL";
+			}
+		}
+
+		if (empty($modifies)) {
+			$msg = "Failed to convert `{$tbl}` to InnoDB: Row size too large and no unindexed wide VARCHAR columns available to convert to TEXT.";
+			$errors[] = $msg;
+			log_message('error', 'Schema_optimizer: ' . $msg);
+			return false;
+		}
+
+		if ($verbose) {
+			echo "Retrying `{$tbl}` with " . count($modifies) . " unindexed wide VARCHAR columns converted to TEXT + ENGINE=InnoDB ROW_FORMAT=DYNAMIC...\n";
+		}
+
+		$alter_sql = "ALTER TABLE `{$tbl}` " . implode(', ', $modifies) . ", ENGINE=InnoDB ROW_FORMAT=DYNAMIC";
+		if ($CI->db->query($alter_sql)) {
+			$actions[] = "Converted {$tbl} to InnoDB (with " . count($modifies) . " wide VARCHAR columns as TEXT)";
+			log_message('info', "Schema_optimizer: converted `{$tbl}` to InnoDB (with " . count($modifies) . " wide VARCHAR columns as TEXT).");
+			return true;
+		}
+
+		$err = $CI->db->error();
+		$msg = "Failed to convert `{$tbl}` to InnoDB after TEXT fallback: " . ($err['message'] ?? 'unknown error');
+		$errors[] = $msg;
+		log_message('error', 'Schema_optimizer: ' . $msg);
+		return false;
+	}
+
+	private function in_cron_cooldown()
+	{
+		$marker = APPPATH . 'cache/.schema_optimizer_retry_after';
+		if (!is_file($marker)) {
+			return false;
+		}
+		return (time() - (int) @filemtime($marker)) < 86400;
+	}
+
+	private function mark_cron_cooldown($CI)
+	{
+		$marker = APPPATH . 'cache/.schema_optimizer_retry_after';
+		@touch($marker);
 	}
 
 	private function mark_completed($CI)
