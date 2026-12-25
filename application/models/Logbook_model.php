@@ -3,6 +3,9 @@
 class Logbook_model extends CI_Model
 {
   private $import_station_cache = array();
+  private $submode_cache = array();
+  private $dxcc_entity_cache = array();
+  private $dxcc_lookup_cache = array();
 
   private function get_import_station_context($station_id, $apicall)
   {
@@ -5992,27 +5995,46 @@ class Logbook_model extends CI_Model
 
   function get_main_mode_from_mode($mode)
   {
-    return ($this->get_main_mode_if_submode($mode) == null ? $mode : $this->get_main_mode_if_submode($mode));
+    $main = $this->get_main_mode_if_submode($mode);
+    return ($main === null ? $mode : $main);
   }
 
   function get_main_mode_if_submode($mode)
   {
+    $cache_key = (string) $mode;
+    if (array_key_exists($cache_key, $this->submode_cache)) {
+      return $this->submode_cache[$cache_key];
+    }
+
     $this->db->select('mode');
     $this->db->where('submode', $mode);
+    $this->db->limit(1);
 
     $query = $this->db->get('adif_modes');
-    if ($query->num_rows() > 0) {
-      $row = $query->row_array();
-      return $row['mode'];
-    } else {
-      return null;
-    }
+    $result = ($query->num_rows() > 0) ? $query->row_array()['mode'] : null;
+    $this->submode_cache[$cache_key] = $result;
+    return $result;
   }
  
   /*
      * Check the dxxc_prefixes table and return (dxcc, country)
      */
   public function check_dxcc_table($call, $date)
+  {
+    $cache_key = strtoupper((string) $call) . '|' . substr((string) $date, 0, 10);
+    if (array_key_exists($cache_key, $this->dxcc_lookup_cache)) {
+      return $this->dxcc_lookup_cache[$cache_key];
+    }
+
+    $result = $this->check_dxcc_table_uncached($call, $date);
+    if (count($this->dxcc_lookup_cache) >= 10000) {
+      $this->dxcc_lookup_cache = array();
+    }
+    $this->dxcc_lookup_cache[$cache_key] = $result;
+    return $result;
+  }
+
+  private function check_dxcc_table_uncached($call, $date)
   {
 
     $csadditions = '/^P$|^R$|^A$|^M$|^B$/';
@@ -6349,13 +6371,17 @@ class Logbook_model extends CI_Model
 
   public function get_entity($dxcc)
   {
+    $cache_key = (string) $dxcc;
+    if (array_key_exists($cache_key, $this->dxcc_entity_cache)) {
+      return $this->dxcc_entity_cache[$cache_key];
+    }
+
     $sql = "SELECT name, cqz, lat, `long` FROM dxcc_entities WHERE adif = ?";
     $query = $this->db->query($sql, array($dxcc));
 
-    if ($query->num_rows() > 0) {
-      return $query->row_array();
-    }
-    return '';
+    $result = ($query->num_rows() > 0) ? $query->row_array() : '';
+    $this->dxcc_entity_cache[$cache_key] = $result;
+    return $result;
   }
 
   /*
