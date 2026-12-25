@@ -120,7 +120,9 @@ class DXCC extends CI_Model {
 			}
 		}
 
-		foreach ($bands as $band) {             	// Looping through bands and entities to generate the array needed for display
+		$bands_set = array();
+		foreach ($bands as $band) {
+			$bands_set[$band] = true;
 			foreach ($dxccArray as $dxcc) {
 				$dxccMatrix[$dxcc->adif]['name'] = ucwords(strtolower($dxcc->name), "- (/");
 				$dxccMatrix[$dxcc->adif]['Dxccprefix'] = $dxcc->prefix;
@@ -128,20 +130,49 @@ class DXCC extends CI_Model {
 					$dxccMatrix[$dxcc->adif]['Deleted'] = isset($dxcc->Enddate) ? 1 : 0;
 				$dxccMatrix[$dxcc->adif][$band] = '-';
 			}
+		}
 
-			// If worked is checked, we add worked entities to the array
-			if ($postdata['worked'] != NULL) {
-				$workedDXCC = $this->getDxccBandWorked($location_list, $band, $postdata);
-				foreach ($workedDXCC as $wdxcc) {
-					$dxccMatrix[$wdxcc->dxcc][$band] = '<div class="bg-danger awardsBgDanger" ><a href=\'javascript:viewDxccQsosByStatus(' . $wdxcc->dxcc . ', "W")\'>W</a></div>';
+		// Fetch all selected bands in a single grouped query for worked and a single grouped query for confirmed
+		if ($postdata['worked'] != NULL && !empty($bands)) {
+			$workedRows = $this->getDxccAllBandsStatus($location_list, $bands, $postdata, false);
+			foreach ($workedRows as $row) {
+				if (!isset($dxccMatrix[$row->dxcc])) {
+					continue;
+				}
+				$badge = '<div class="bg-danger awardsBgDanger" ><a href=\'javascript:viewDxccQsosByStatus(' . $row->dxcc . ', "W")\'>W</a></div>';
+				if ($row->prop_slot === 'SAT') {
+					if (isset($bands_set['SAT'])) {
+						$dxccMatrix[$row->dxcc]['SAT'] = $badge;
+					}
+				} else {
+					if ($row->prop_slot === 'EME' && isset($bands_set['EME'])) {
+						$dxccMatrix[$row->dxcc]['EME'] = $badge;
+					}
+					if (isset($bands_set[$row->col_band])) {
+						$dxccMatrix[$row->dxcc][$row->col_band] = $badge;
+					}
 				}
 			}
+		}
 
-			// If confirmed is checked, we add confirmed entities to the array
-			if ($postdata['confirmed'] != NULL) {
-				$confirmedDXCC = $this->getDxccBandConfirmed($location_list, $band, $postdata);
-				foreach ($confirmedDXCC as $cdxcc) {
-					$dxccMatrix[$cdxcc->dxcc][$band] = '<div class="bg-success awardsBgSuccess"><a href=\'javascript:viewDxccQsosByStatus(' . $cdxcc->dxcc . ', "C")\'>C</a></div>';
+		if ($postdata['confirmed'] != NULL && !empty($bands)) {
+			$confirmedRows = $this->getDxccAllBandsStatus($location_list, $bands, $postdata, true);
+			foreach ($confirmedRows as $row) {
+				if (!isset($dxccMatrix[$row->dxcc])) {
+					continue;
+				}
+				$badge = '<div class="bg-success awardsBgSuccess"><a href=\'javascript:viewDxccQsosByStatus(' . $row->dxcc . ', "C")\'>C</a></div>';
+				if ($row->prop_slot === 'SAT') {
+					if (isset($bands_set['SAT'])) {
+						$dxccMatrix[$row->dxcc]['SAT'] = $badge;
+					}
+				} else {
+					if ($row->prop_slot === 'EME' && isset($bands_set['EME'])) {
+						$dxccMatrix[$row->dxcc]['EME'] = $badge;
+					}
+					if (isset($bands_set[$row->col_band])) {
+						$dxccMatrix[$row->dxcc][$row->col_band] = $badge;
+					}
 				}
 			}
 		}
@@ -172,6 +203,35 @@ class DXCC extends CI_Model {
 		else {
 			return 0;
 		}
+	}
+
+	function getDxccAllBandsStatus($location_list, $bands, $postdata, $confirmed = false) {
+		$prop_expr = "CASE WHEN col_prop_mode IN ('SAT', 'EME') THEN col_prop_mode ELSE '' END";
+		$sql = "select adif as dxcc, x.col_band, x.prop_slot from dxcc_entities
+				join (
+					select col_dxcc, col_band, {$prop_expr} as prop_slot
+					from ".$this->config->item('table_name')." thcv
+					where station_id in (" . $location_list . ") and col_dxcc > 0";
+
+		$sql .= $this->addBandToQuery($bands, $this->getSatFilter($postdata));
+		$sql .= $this->addModeToQuery($postdata['mode']);
+		$sql .= $this->addYearToQuery($postdata);
+		if ($confirmed) {
+			$sql .= $this->addQslToQuery($postdata);
+		}
+
+		$sql .= " group by col_dxcc, col_band, {$prop_expr}
+				) x on dxcc_entities.adif = x.col_dxcc";
+
+		if ($postdata['includedeleted'] == NULL) {
+			$sql .= " and dxcc_entities.end is null";
+		}
+
+		$sql .= $this->addContinentsToQuery($postdata);
+
+		$query = $this->db->query($sql);
+
+		return $query->result();
 	}
 
 	function getDxccBandConfirmed($location_list, $band, $postdata) {
