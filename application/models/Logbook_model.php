@@ -5339,7 +5339,10 @@ class Logbook_model extends CI_Model
       if (isset($record['call'])) {
         $this->db->where('COL_CALL', $record['call']);
       }
-      $this->db->where("DATE_FORMAT(COL_TIME_ON, '%Y-%m-%d %H:%i') = DATE_FORMAT(\"" . $time_on . "\", '%Y-%m-%d %H:%i')");
+      // Sargable 1-minute bounds so MySQL uses idx_call_time_band instead of DATE_FORMAT()
+      $minute_prefix = substr($time_on, 0, 16);
+      $this->db->where('COL_TIME_ON >=', $minute_prefix . ':00');
+      $this->db->where('COL_TIME_ON <=', $minute_prefix . ':59');
       $this->db->where('COL_BAND', $band);
       $this->db->where('COL_MODE', $input_mode);
       $this->db->where('station_id', $station_id);
