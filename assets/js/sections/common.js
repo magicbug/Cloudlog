@@ -955,46 +955,45 @@ function showQsoActionsMenu(_this) {
     });
     return _dropdownMenuClone;
 }
-if ($('.table-responsive .dropdown-toggle').length > 0) {
-    $('.table-responsive .dropdown-toggle').off('mouseenter.qsoMenu').on('mouseenter.qsoMenu', function () {
-        var $dd = $(this).closest('.dropdown');
-        if ($dd.find('.menuOnResultTab').length > 0) {
-            showQsoActionsMenu($dd);
-        }
-    });
-    $('.table-responsive .dropdown-toggle').off('click.qsoMenu').on('click.qsoMenu', function (e) {
-        var $dd = $(this).closest('.dropdown');
-        var $orig = $dd.find('.menuOnResultTab').first();
-        if ($orig.length === 0) {
-            return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        var qsoId = $orig.attr('data-qsoid') || '';
-        var $existing = $('.menuOnBody[data-source-qsoid="' + qsoId + '"]');
-        if ($existing.length > 0 && $existing.attr('data-opened-by-click') === '1') {
-            $existing.remove();
-            $(this).attr('aria-expanded', 'false');
-            return;
-        }
-        var $menu = showQsoActionsMenu($dd);
-        if ($menu) {
-            $menu.attr('data-opened-by-click', '1');
-            $(this).attr('aria-expanded', 'true');
-        }
-    });
-    $(document).off('click.qsoMenuDismiss keydown.qsoMenuDismiss').on('click.qsoMenuDismiss', function (e) {
-        if (!$(e.target).closest('.menuOnBody, .table-responsive .dropdown-toggle').length) {
-            $('.menuOnBody').remove();
-            $('.table-responsive .dropdown-toggle').attr('aria-expanded', 'false');
-        }
-    }).on('keydown.qsoMenuDismiss', function (e) {
-        if (e.key === 'Escape') {
-            $('.menuOnBody').remove();
-            $('.table-responsive .dropdown-toggle').attr('aria-expanded', 'false');
-        }
-    });
-}
+// Delegated, so rows loaded later via AJAX (e.g. search results) get the menu as well.
+$(document).off('mouseenter.qsoMenu').on('mouseenter.qsoMenu', '.table-responsive .dropdown-toggle', function () {
+    var $dd = $(this).closest('.dropdown');
+    if ($dd.find('.menuOnResultTab').length > 0) {
+        showQsoActionsMenu($dd);
+    }
+});
+$(document).off('click.qsoMenu').on('click.qsoMenu', '.table-responsive .dropdown-toggle', function (e) {
+    var $dd = $(this).closest('.dropdown');
+    var $orig = $dd.find('.menuOnResultTab').first();
+    if ($orig.length === 0) {
+        return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    var qsoId = $orig.attr('data-qsoid') || '';
+    var $existing = $('.menuOnBody[data-source-qsoid="' + qsoId + '"]');
+    if ($existing.length > 0 && $existing.attr('data-opened-by-click') === '1') {
+        $existing.remove();
+        $(this).attr('aria-expanded', 'false');
+        return;
+    }
+    var $menu = showQsoActionsMenu($dd);
+    if ($menu) {
+        $menu.attr('data-opened-by-click', '1');
+        $(this).attr('aria-expanded', 'true');
+    }
+});
+$(document).off('click.qsoMenuDismiss keydown.qsoMenuDismiss').on('click.qsoMenuDismiss', function (e) {
+    if (!$(e.target).closest('.menuOnBody, .table-responsive .dropdown-toggle').length) {
+        $('.menuOnBody').remove();
+        $('.table-responsive .dropdown-toggle').attr('aria-expanded', 'false');
+    }
+}).on('keydown.qsoMenuDismiss', function (e) {
+    if (e.key === 'Escape') {
+        $('.menuOnBody').remove();
+        $('.table-responsive .dropdown-toggle').attr('aria-expanded', 'false');
+    }
+});
 
 function getDataTablesLanguageUrl() {
     // Check if lang_datatables_language is defined, otherwise default to en-GB
