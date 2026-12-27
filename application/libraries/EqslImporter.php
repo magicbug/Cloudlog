@@ -124,7 +124,11 @@ class EqslImporter
 							foreach ($matches[2] as $match) {
 								// Look for the link that has the .adi file, and download it to $file
 								if (substr($match, -4, 4) == ".adi") {
-									$adi_url = 'https://eqsl.cc/qslcard/' . $match;
+									$adi_url = $this->CI->electronicqsl->resolve_eqsl_url($match, $eqsl_url);
+									if ($adi_url === false) {
+										log_message('error', 'eQSL ADIF link rejected: ' . $match);
+										return $this->result('eQSL.cc is not responding. Please try importing QSOs later.');
+									}
 									$adi_body = $this->CI->electronicqsl->fetch_eqsl_url($adi_url);
 									if ($adi_body === false) {
 										log_message('error', 'eQSL ADIF download failed for ' . $adi_url);

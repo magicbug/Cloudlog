@@ -64,34 +64,129 @@ class Electronicqsl {
 	}
 
 	/**
+	 * Resolve an href or src from eQSL HTML against a page URL, then allowlist-check.
+	 *
+	 * @param string $href Relative or absolute reference from eQSL HTML
+	 * @param string|null $base_url Page URL (e.g. DownloadInBox.cfm); defaults to EQSL site root
+	 * @return string|false
+	 */
+	public function resolve_eqsl_url($href, $base_url = null)
+	{
+		$href = trim((string) $href);
+		if ($href === '') {
+			return false;
+		}
+
+		if ($base_url === null) {
+			$base_url = self::EQSL_BASE . '/';
+		}
+
+		if (preg_match('#^https?://#i', $href)) {
+			return $this->is_allowed_eqsl_url($href) ? $href : false;
+		}
+
+		if (strpos($href, '//') === 0) {
+			$url = 'https:' . $href;
+			return $this->is_allowed_eqsl_url($url) ? $url : false;
+		}
+
+		$resolved = $this->resolve_relative_eqsl_url($base_url, $href);
+		if ($resolved === false) {
+			return false;
+		}
+
+		return $this->is_allowed_eqsl_url($resolved) ? $resolved : false;
+	}
+
+	/**
 	 * Resolve an img src from eQSL HTML to a full allowlisted URL, or false.
 	 */
 	public function resolve_eqsl_resource_url($src)
 	{
-		$src = trim((string) $src);
-		if ($src === '') {
+		return $this->resolve_eqsl_url($src, self::EQSL_BASE . '/');
+	}
+
+	/**
+	 * Merge a relative reference onto a base URL and normalise the path.
+	 *
+	 * @return string|false
+	 */
+	private function resolve_relative_eqsl_url($base_url, $relative_ref)
+	{
+		$base = parse_url($base_url);
+		if (!is_array($base) || empty($base['scheme']) || empty($base['host'])) {
 			return false;
 		}
 
-		if (preg_match('#^https?://#i', $src)) {
-			return $this->is_allowed_eqsl_url($src) ? $src : false;
+		$ref_path = $relative_ref;
+		$query = '';
+		$fragment = '';
+		$q_pos = strpos($relative_ref, '?');
+		$hash_pos = strpos($relative_ref, '#');
+		if ($q_pos !== false) {
+			$ref_path = substr($relative_ref, 0, $q_pos);
+			$query = substr($relative_ref, $q_pos);
+			if ($hash_pos !== false && $hash_pos > $q_pos) {
+				$query = substr($relative_ref, $q_pos, $hash_pos - $q_pos);
+				$fragment = substr($relative_ref, $hash_pos);
+			}
+		} elseif ($hash_pos !== false) {
+			$ref_path = substr($relative_ref, 0, $hash_pos);
+			$fragment = substr($relative_ref, $hash_pos);
 		}
 
-		if (strpos($src, '//') === 0) {
-			$url = 'https:' . $src;
-			return $this->is_allowed_eqsl_url($url) ? $url : false;
+		if ($ref_path !== '' && $ref_path[0] === '/') {
+			$path = $ref_path;
+		} else {
+			$base_path = isset($base['path']) ? (string) $base['path'] : '/';
+			if ($ref_path === '') {
+				$path = $base_path;
+			} else {
+				if (substr($base_path, -1) !== '/') {
+					$base_path = preg_replace('#/[^/]*$#', '/', $base_path);
+				}
+				$path = $base_path . $ref_path;
+			}
 		}
 
-		if ($src[0] !== '/') {
-			$src = '/' . $src;
-		}
-
-		if (strpos($src, '..') !== false) {
+		$normalized = $this->normalize_eqsl_url_path($path);
+		if ($normalized === false) {
 			return false;
 		}
 
-		$url = self::EQSL_BASE . $src;
-		return $this->is_allowed_eqsl_url($url) ? $url : false;
+		$scheme = strtolower((string) $base['scheme']);
+		return $scheme . '://' . $base['host'] . $normalized . $query . $fragment;
+	}
+
+	/**
+	 * Collapse . and .. segments; reject .. that would escape above the URL root.
+	 *
+	 * @return string|false
+	 */
+	private function normalize_eqsl_url_path($path)
+	{
+		$segments = explode('/', (string) $path);
+		$result = array();
+
+		foreach ($segments as $segment) {
+			if ($segment === '' || $segment === '.') {
+				continue;
+			}
+			if ($segment === '..') {
+				if (count($result) === 0) {
+					return false;
+				}
+				array_pop($result);
+				continue;
+			}
+			$result[] = $segment;
+		}
+
+		if (count($result) === 0) {
+			return '/';
+		}
+
+		return '/' . implode('/', $result);
 	}
 
 	/**
