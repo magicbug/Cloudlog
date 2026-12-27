@@ -1066,6 +1066,7 @@ $(document).ready(function() {
         <script src="<?php echo base_url(); ?>assets/js/remote-operation.js"></script>
     <?php } ?>
     <?php if ($this->session->userdata('isWinkeyEnabled') && !$this->session->userdata('isWinkeyWebsocketEnabled')) { ?>
+        <script src="<?php echo base_url(); ?>assets/js/cw-macros.js?<?php echo filemtime(FCPATH . 'assets/js/cw-macros.js'); ?>"></script>
         <script src="<?php echo base_url(); ?>assets/js/winkey.js"></script>
     <?php } ?>
     
@@ -3117,6 +3118,7 @@ if ($cwWebsocketPage && $this->session->userdata('isWinkeyEnabled') && $this->se
     if ($this->uri->segment(1) == "contesting") {
         echo '<script src="' . base_url() . 'assets/js/cw-sidetone.js"></script>' . "\n";
     }
+    echo '<script src="' . base_url() . 'assets/js/cw-macros.js?' . filemtime(FCPATH . 'assets/js/cw-macros.js') . '"></script>' . "\n";
     echo '<script src="' . base_url() . 'assets/js/cw-websocket.js?' . filemtime(FCPATH . 'assets/js/cw-websocket.js') . '"></script>' . "\n";
 }
 if (isset($scripts) && is_array($scripts)) {

@@ -341,18 +341,10 @@ function closeModal() {
 	}, 200)
 }
 
-function UpdateMacros(macrotext) { 
-
-    // Get the values from the form set to uppercase
-    let CALL = document.getElementById("callsign").value.toUpperCase();
-    let RSTS = document.getElementById("rst_sent").value;
-
-    let newString;
-    newString = macrotext.replace(/\[MYCALL\]/g, my_call);
-    newString = newString.replace(/\[CALL\]/g, CALL);
-    newString = newString.replace(/\[RSTS\]/g, RSTS);
-    console.log(newString);
-    return newString;
+if (typeof window.UpdateMacros !== 'function') {
+    window.UpdateMacros = function (macrotext) {
+        return String(macrotext || '');
+    };
 }
 
 // Call url and store the returned json data as variables

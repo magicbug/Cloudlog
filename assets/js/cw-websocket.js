@@ -384,15 +384,10 @@
     };
 
     function UpdateMacros(macrotext) {
-        const callField = document.getElementById('callsign');
-        const rstField = document.getElementById('rst_sent');
-        const CALL = callField ? callField.value.toUpperCase() : '';
-        const RSTS = rstField ? rstField.value : '';
-        let newString = String(macrotext || '');
-        newString = newString.replace(/\[MYCALL\]/g, my_call);
-        newString = newString.replace(/\[CALL\]/g, CALL);
-        newString = newString.replace(/\[RSTS\]/g, RSTS);
-        return newString;
+        if (typeof window.UpdateMacros === 'function') {
+            return window.UpdateMacros(macrotext);
+        }
+        return String(macrotext || '');
     }
 
     function getMacros() {
