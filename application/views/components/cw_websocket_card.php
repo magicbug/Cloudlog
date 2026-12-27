@@ -8,7 +8,7 @@
           Status: Disconnected
         </div>
 
-        <button id="toggleLogButton" onclick="toggleMessageLog()" class="btn btn-sm btn-outline-secondary" title="Toggle Message Log">
+        <button type="button" id="toggleLogButton" onclick="toggleMessageLog()" class="btn btn-sm btn-outline-secondary" title="Toggle Message Log">
           <i class="fas fa-list"></i>
         </button>
 
@@ -68,11 +68,11 @@
       <div class="row mb-3">
         <div class="col-12">
           <div class="btn-group" role="group" aria-label="CW Function Keys">
-            <button id="morsekey_func1" onclick="morsekey_func1()" class="btn btn-warning">F1</button>
-            <button id="morsekey_func2" onclick="morsekey_func2()" class="btn btn-warning">F2</button>
-            <button id="morsekey_func3" onclick="morsekey_func3()" class="btn btn-warning">F3</button>
-            <button id="morsekey_func4" onclick="morsekey_func4()" class="btn btn-warning">F4</button>
-            <button id="morsekey_func5" onclick="morsekey_func5()" class="btn btn-warning">F5</button>
+            <button type="button" id="morsekey_func1" onclick="morsekey_func1()" class="btn btn-warning">F1</button>
+            <button type="button" id="morsekey_func2" onclick="morsekey_func2()" class="btn btn-warning">F2</button>
+            <button type="button" id="morsekey_func3" onclick="morsekey_func3()" class="btn btn-warning">F3</button>
+            <button type="button" id="morsekey_func4" onclick="morsekey_func4()" class="btn btn-warning">F4</button>
+            <button type="button" id="morsekey_func5" onclick="morsekey_func5()" class="btn btn-warning">F5</button>
           </div>
         </div>
       </div>
