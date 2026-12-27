@@ -8,7 +8,7 @@
           Status: Disconnected
         </div>
 
-        <button type="button" id="toggleLogButton" onclick="toggleMessageLog()" class="btn btn-sm btn-outline-secondary" title="Toggle Message Log">
+        <button type="button" id="toggleLogButton" onclick="window.toggleMessageLog()" class="btn btn-sm btn-outline-secondary" title="Toggle Message Log">
           <i class="fas fa-list"></i>
         </button>
 
@@ -18,7 +18,7 @@
           hx-trigger="click"
           _="on htmx:afterOnLoad wait 10ms then add .show to #modal then add .show to #modal-backdrop"><i class="fas fa-keyboard"></i> Macros</button>
 
-        <button type="button" class="btn btn-sm btn-secondary" onclick="openWinkeyRelaySettings()"><i class="fas fa-network-wired"></i> Relay</button>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="window.openWinkeyRelaySettings()"><i class="fas fa-network-wired"></i> Relay</button>
       </h4>
     </div>
 
@@ -68,11 +68,11 @@
       <div class="row mb-3">
         <div class="col-12">
           <div class="btn-group" role="group" aria-label="CW Function Keys">
-            <button type="button" id="morsekey_func1" onclick="morsekey_func1()" class="btn btn-warning">F1</button>
-            <button type="button" id="morsekey_func2" onclick="morsekey_func2()" class="btn btn-warning">F2</button>
-            <button type="button" id="morsekey_func3" onclick="morsekey_func3()" class="btn btn-warning">F3</button>
-            <button type="button" id="morsekey_func4" onclick="morsekey_func4()" class="btn btn-warning">F4</button>
-            <button type="button" id="morsekey_func5" onclick="morsekey_func5()" class="btn btn-warning">F5</button>
+            <button type="button" id="morsekey_func1" onclick="window.morsekey_func1()" class="btn btn-warning">F1</button>
+            <button type="button" id="morsekey_func2" onclick="window.morsekey_func2()" class="btn btn-warning">F2</button>
+            <button type="button" id="morsekey_func3" onclick="window.morsekey_func3()" class="btn btn-warning">F3</button>
+            <button type="button" id="morsekey_func4" onclick="window.morsekey_func4()" class="btn btn-warning">F4</button>
+            <button type="button" id="morsekey_func5" onclick="window.morsekey_func5()" class="btn btn-warning">F5</button>
           </div>
         </div>
       </div>
@@ -108,8 +108,8 @@
           <div class="d-flex align-items-center justify-content-center">
             <span class="me-3 fw-bold">CW Speed:</span>
             <div class="btn-group me-2" role="group" aria-label="Speed Control">
-              <button id="cwSpeedDown" onclick="adjustCwSpeed(-1)" class="btn btn-outline-secondary btn-sm" type="button">-</button>
-              <button id="cwSpeedUp" onclick="adjustCwSpeed(1)" class="btn btn-outline-secondary btn-sm" type="button">+</button>
+              <button id="cwSpeedDown" onclick="window.adjustCwSpeed(-1)" class="btn btn-outline-secondary btn-sm" type="button">-</button>
+              <button id="cwSpeedUp" onclick="window.adjustCwSpeed(1)" class="btn btn-outline-secondary btn-sm" type="button">+</button>
             </div>
             <span id="cwSpeedDisplay" class="badge bg-info fs-6 px-3 py-2">-- WPM</span>
           </div>
@@ -120,7 +120,7 @@
         <div class="col-12">
           <div class="input-group">
             <input id="sendText" type="text" class="form-control" placeholder="Enter CW message..." aria-label="CW Message">
-            <button onclick="sendMyMessage()" id="sendButton" type="button" class="btn btn-success">Send</button>
+            <button onclick="window.sendMyMessage()" id="sendButton" type="button" class="btn btn-success">Send</button>
           </div>
         </div>
       </div>
