@@ -549,32 +549,62 @@ $('#start_date').change(function () {
 
 // On Key up check and suggest callsigns
 var dupeCheckTimer = null;
+var contestScpTimer = null;
+var contestScpXhr = null;
+var contestCallhistoryTimer = null;
+var contestTableSearchTimer = null;
+var lastContestCallVal = null;
+
 $("#callsign").keyup(function () {
 	var call = $(this).val();
-	if (call.length >= 3) {
+	if (call === lastContestCallVal) {
+		return;
+	}
+	lastContestCallVal = call;
 
-		$.ajax({
-			url: 'lookup/scp',
-			method: 'POST',
-			data: {
-				callsign: $(this).val().toUpperCase()
-			},
-			success: function (result) {
-				if (result && result.trim() !== '') {
-					renderScpSuggestions(result, call.toUpperCase());
-				} else {
-					renderScpSuggestions('', '');
-				}
+	clearTimeout(contestScpTimer);
+	clearTimeout(contestCallhistoryTimer);
+	clearTimeout(contestTableSearchTimer);
+
+	if (call.length >= 3) {
+		var upperCall = call.toUpperCase();
+		contestScpTimer = setTimeout(function () {
+			if (contestScpXhr && contestScpXhr.readyState !== 4) {
+				contestScpXhr.abort();
 			}
-		});
+			contestScpXhr = $.ajax({
+				url: 'lookup/scp',
+				method: 'POST',
+				data: {
+					callsign: upperCall
+				},
+				success: function (result) {
+					if (result && result.trim() !== '') {
+						renderScpSuggestions(result, upperCall);
+					} else {
+						renderScpSuggestions('', '');
+					}
+				}
+			});
+		}, 150);
+
 		// Debounced dupe check while typing
 		clearTimeout(dupeCheckTimer);
 		dupeCheckTimer = setTimeout(function() { checkIfWorkedBefore(); }, 400);
-		var qTable = $('.qsotable').DataTable();
-		qTable.search(call).draw();
-		lookupCallhistory(call.toUpperCase());
+
+		contestTableSearchTimer = setTimeout(function () {
+			var qTable = $('.qsotable').DataTable();
+			qTable.search(call).draw();
+		}, 150);
+
+		contestCallhistoryTimer = setTimeout(function () {
+			lookupCallhistory(upperCall);
+		}, 180);
 	}
 	else if (call.length <= 2) {
+		if (contestScpXhr && contestScpXhr.readyState !== 4) {
+			contestScpXhr.abort();
+		}
 		renderScpSuggestions('', '');
 		$('#callsign').css({'border-color': '', 'box-shadow': ''});
 		$('#callsign_info').text("").removeClass('text-bg-danger text-bg-success');

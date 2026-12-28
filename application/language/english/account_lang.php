@@ -113,9 +113,9 @@ $lang['account_default_band_settings'] = 'Settings for Default Band and Confirma
 $lang['account_gridmap_default_band'] = 'Default Band';
 $lang['account_qsl_settings'] = 'Default QSL-Methods';
 
-$lang['account_winkeyer'] = 'Winkeyer';
-$lang['account_winkeyer_hint'] = "Winkeyer support in Cloudlog is very experimental.<br><br>Read the wiki first at <a href='https://docs.cloudlog.org/guide/winkey/' target='_blank'>https://docs.cloudlog.org/guide/winkey/</a> before enabling.";
-$lang['account_winkeyer_enabled'] = "Winkeyer Features Enabled";
+$lang['account_winkeyer'] = 'CW Keying';
+$lang['account_winkeyer_hint'] = "CW keying support in Cloudlog is experimental. Web Sockets send CW through Cloudlog Aurora, which can drive a Winkeyer or a DTR/RTS serial keying interface.<br><br>Read the wiki first at <a href='https://docs.cloudlog.org/guide/winkey/' target='_blank'>https://docs.cloudlog.org/guide/winkey/</a> before enabling.";
+$lang['account_winkeyer_enabled'] = "CW Features Enabled";
 
 $lang['account_map_params'] = "Map Settings";
 $lang['account_map_qso_by_default'] = "QSO (by default)";

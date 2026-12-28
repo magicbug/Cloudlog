@@ -746,7 +746,7 @@ var favs={};
 	/*
 	  Populate the Satellite Names Field on the QSO Panel
 	*/
-	$.getJSON(base_url+"assets/json/satellite_data.json", function( data ) {
+	getSatelliteData(function( data ) {
 
 		// Build the options array
 		var items = [];
@@ -896,7 +896,7 @@ function populateSatelliteModes(satName, done) {
 		}
 		return;
 	}
-	$.getJSON(base_url + "assets/json/satellite_data.json", function (data) {
+	getSatelliteData(function (data) {
 		if ($list.length) {
 			$list.find('option').remove();
 			var sat_modes = [];
@@ -910,9 +910,37 @@ function populateSatelliteModes(satName, done) {
 		if (typeof done === 'function') {
 			done(data);
 		}
-	}).fail(function () {
+	}, function () {
 		if (typeof done === 'function') {
 			done(null);
+		}
+	});
+}
+
+var satelliteDataCache = null;
+var satelliteDataPromise = null;
+
+function getSatelliteData(onSuccess, onFail) {
+	if (satelliteDataCache !== null) {
+		if (typeof onSuccess === 'function') {
+			onSuccess(satelliteDataCache);
+		}
+		return;
+	}
+	if (!satelliteDataPromise) {
+		satelliteDataPromise = $.getJSON(base_url + "assets/json/satellite_data.json").done(function (data) {
+			satelliteDataCache = data;
+		}).fail(function () {
+			satelliteDataPromise = null;
+		});
+	}
+	satelliteDataPromise.done(function (data) {
+		if (typeof onSuccess === 'function') {
+			onSuccess(data);
+		}
+	}).fail(function () {
+		if (typeof onFail === 'function') {
+			onFail();
 		}
 	});
 }
@@ -981,8 +1009,8 @@ $(document).on('change', '#sat_mode', function(){
 			// Store selected sat mode
 			selected_sat_mode = value;
 
-			// get Json file
-			$.getJSON(base_url + "assets/json/satellite_data.json", function( data ) {
+			// get Json file (cached in memory)
+			getSatelliteData(function( data ) {
 
 				$.each( data, function( key, val ) {
 					if (key == selected_sat) {
@@ -2279,34 +2307,53 @@ function quickLookupDxcc(callsign) {
 }
 
 // On Key up check and suggest callsigns
+var callsignScpTimer = null;
+var callsignScpXhr = null;
+var lastCallsignKeyupVal = null;
+
 $("#callsign").keyup(function() {
+	var currentCall = $(this).val();
+	if (currentCall === lastCallsignKeyupVal) {
+		return;
+	}
+	lastCallsignKeyupVal = currentCall;
+
 	if (callsignDxccQuickTimer) {
 		clearTimeout(callsignDxccQuickTimer);
 	}
+	if (callsignScpTimer) {
+		clearTimeout(callsignScpTimer);
+	}
 
-	var currentCall = $(this).val();
 	if (currentCall.length >= 3) {
 		callsignDxccQuickTimer = setTimeout(function() {
 			quickLookupDxcc(currentCall);
 		}, 200);
-	}
 
-	if ($(this).val().length >= 3) {
-	  $('.callsign-suggest').show();
-	  $callsign = $(this).val().replace('Ø', '0');
-	  lookupQsoCallhistory($callsign.toUpperCase());
-	  $.ajax({
-		url: 'lookup/scp',
-		method: 'POST',
-		data: {
-		  callsign: $callsign.toUpperCase()
-		},
-		success: function(result) {
-		  $('.callsign-suggestions').text(result);
-		}
-	  });
+		$('.callsign-suggest').show();
+		$callsign = currentCall.replace('Ø', '0').toUpperCase();
+		lookupQsoCallhistory($callsign);
+
+		callsignScpTimer = setTimeout(function() {
+			if (callsignScpXhr && callsignScpXhr.readyState !== 4) {
+				callsignScpXhr.abort();
+			}
+			callsignScpXhr = $.ajax({
+				url: 'lookup/scp',
+				method: 'POST',
+				data: {
+					callsign: $callsign
+				},
+				success: function(result) {
+					$('.callsign-suggestions').text(result);
+				}
+			});
+		}, 180);
 	} else {
-	  renderQsoCallhistoryPanel([], 'Type a callsign to see membership details from your uploaded call history files.');
+		if (callsignScpXhr && callsignScpXhr.readyState !== 4) {
+			callsignScpXhr.abort();
+		}
+		renderQsoCallhistoryPanel([], 'Type a callsign to see membership details from your uploaded call history files.');
 	}
   });
 

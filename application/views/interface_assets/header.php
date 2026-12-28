@@ -21,12 +21,12 @@
 
 	<!-- Bootstrap CSS -->
 	<?php if ($this->optionslib->get_theme()) { ?>
-		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/<?php echo $this->optionslib->get_theme(); ?>/bootstrap.min.css">
+		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/<?php echo $this->optionslib->get_theme(); ?>/bootstrap.min.css?v=<?php echo @filemtime(FCPATH . 'assets/css/' . $this->optionslib->get_theme() . '/bootstrap.min.css'); ?>">
 		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/general.css?v=<?php echo filemtime(FCPATH . 'assets/css/general.css'); ?>">
 		<?php if ($load_selectize) { ?>
 			<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/selectize.bootstrap4.css" />
 		<?php } ?>
-		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/bootstrap-dialog.css" />
+		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/bootstrap-dialog.css?v=<?php echo @filemtime(FCPATH . 'assets/css/bootstrap-dialog.css'); ?>" />
 		<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/<?php echo $this->optionslib->get_theme(); ?>/overrides.css?v=<?php echo filemtime(FCPATH . 'assets/css/' . $this->optionslib->get_theme() . '/overrides.css'); ?>">
 	<?php } ?>
 
@@ -70,11 +70,11 @@
 	<?php } ?>
 
 	<?php if (file_exists(APPPATH . '../assets/css/custom.css')) {
-		echo '<link rel="stylesheet" href="' . base_url() . 'assets/css/custom.css">';
+		echo '<link rel="stylesheet" href="' . base_url() . 'assets/css/custom.css?v=' . @filemtime(FCPATH . 'assets/css/custom.css') . '">';
 	} ?>
 
 	<?php if (file_exists(APPPATH . '../assets/js/sections/custom.js')) {
-		echo '<script src="' . base_url() . 'assets/js/sections/custom.js"></script>';
+		echo '<script defer src="' . base_url() . 'assets/js/sections/custom.js?v=' . @filemtime(FCPATH . 'assets/js/sections/custom.js') . '"></script>';
 	} ?>
 
 	<link rel="icon" href="<?php echo base_url(); ?>favicon.ico">

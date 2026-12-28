@@ -18,6 +18,9 @@ class Debug extends CI_Controller {
 
         $data['migration_version'] = $this->MigrationVersion->getMigrationVersion();
 
+        $this->load->library('schema_optimizer');
+        $data['schema_status'] = $this->schema_optimizer->get_status();
+
         // Test writing to backup folder
         $backup_folder = $this->is_really_writable('backup');
         $data['backup_folder'] = $backup_folder;

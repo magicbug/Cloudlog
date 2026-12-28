@@ -1063,8 +1063,8 @@
         if (obj.type === 'error') {
             const message = typeof obj.message === 'string' ? obj.message : '';
             const hint = message === 'audio_device_mapping_failed'
-                ? ' On Aurora: open Radio Settings, refresh devices, re-pick Radio Output / Radio Input, and save.'
-                : (message === 'no_radio_configured' ? ' On Aurora: enable internet remote audio on a radio and set both Radio Output & Radio Input.' : '');
+                ? ' On Aurora: open Radio Settings, refresh devices, re-pick Radio Input / Radio Output, and save.'
+                : (message === 'no_radio_configured' ? ' On Aurora: enable internet remote audio on a radio and set both Radio Input & Radio Output.' : '');
             const nameHint = (message === 'unknown_radio_name' && obj.radioName !== undefined && obj.radioName !== null)
                 ? ' No row named "' + String(obj.radioName) + '" with internet remote audio + both devices. Match the radio name exactly.'
                 : '';

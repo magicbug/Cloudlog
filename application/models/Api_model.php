@@ -8,6 +8,24 @@
 
 class API_Model extends CI_Model
 {
+	private $key_cache = array();
+
+	private function get_key_row($key)
+	{
+		if (!$key) {
+			return null;
+		}
+		$cache_key = (string) $key;
+		if (array_key_exists($cache_key, $this->key_cache)) {
+			return $this->key_cache[$cache_key];
+		}
+
+		$this->db->where('key', $key);
+		$query = $this->db->get('api', 1);
+		$row = ($query->num_rows() > 0) ? $query->row() : null;
+		$this->key_cache[$cache_key] = $row;
+		return $row;
+	}
 
 	// GET API Keys
 	function keys()
@@ -49,10 +67,8 @@ class API_Model extends CI_Model
 
 	function key_userid($key)
 	{
-		$this->db->where('key', $key);
-		$query = $this->db->get('api');
-
-		return $query->result_array()[0]['user_id'];
+		$row = $this->get_key_row($key);
+		return $row ? $row->user_id : null;
 	}
 
 	function update_key_description($key, $description)
@@ -100,12 +116,8 @@ class API_Model extends CI_Model
 			return "No Key Found";
 		}
 
-		// Check that the key is valid
-		$this->db->where('key', $key);
-		$query = $this->db->get('api', 1); // Limit to 1 row for performance
-
-		if ($query->num_rows() > 0) {
-			$row = $query->row();
+		$row = $this->get_key_row($key);
+		if ($row !== null) {
 			if ($row->status == "active") {
 				return $row->rights;
 			} else {
@@ -146,9 +158,23 @@ class API_Model extends CI_Model
 
 	function update_last_used($key)
 	{
+		$clean_key = xss_clean($key);
+		$row = $this->get_key_row($clean_key);
+		// Throttle high-frequency polling updates (e.g. 2s CAT polls) to once per minute
+		if ($row !== null && !empty($row->last_used)) {
+			$last_ts = strtotime($row->last_used);
+			if ($last_ts !== false && (time() - $last_ts) < 60) {
+				return;
+			}
+		}
+
 		$this->db->set('last_used', 'NOW()', FALSE);
-		$this->db->where('key', xss_clean($key));
+		$this->db->where('key', $clean_key);
 		$this->db->update('api');
+
+		if ($row !== null) {
+			$row->last_used = date('Y-m-d H:i:s');
+		}
 	}
 
 	// FUNCTION: string name(string $column)

@@ -50,16 +50,17 @@ class Update extends CI_Controller {
     /*
      * Load the dxcc entities
      */
-	public function dxcc_entities() {
+	public function dxcc_entities($xml_data = null) {
 		// Load Database connectors
 		$this->load->model('dxcc_entities');
 
-		// Load the cty file
-		$xml_data = simplexml_load_file($this->make_update_path("cty.xml"));
-		
-		//$xml_data->entities->entity->count();
+		// Load the cty file if not already parsed by caller
+		if ($xml_data === null) {
+			$xml_data = simplexml_load_file($this->make_update_path("cty.xml"));
+		}
 
         $count = 0;
+        $batch = array();
 		foreach ($xml_data->entities->entity as $entity) {
 			$startinfo = strtotime($entity->start);
             $endinfo = strtotime($entity->end);
@@ -68,12 +69,16 @@ class Update extends CI_Controller {
             $end_date = ($endinfo) ? date('Y-m-d H:i:s',$endinfo) : null;
         
             if(!$entity->cqz) {
-                $data = array(
+                if (!empty($batch)) {
+                    $this->db->insert_batch('dxcc_entities', $batch);
+                    $batch = array();
+                }
+                $this->db->insert('dxcc_entities', array(
                     'prefix' => (string) $entity->call,
                     'name' =>  (string) $entity->entity,
-                );
+                ));
             } else {
-                $data = array(
+                $batch[] = array(
                     'adif' => (int) $entity->adif,
                     'name' =>  (string) $entity->name,
                     'prefix' => (string)  $entity->prefix,
@@ -87,11 +92,17 @@ class Update extends CI_Controller {
                 );	
             }
         
-            $this->db->insert('dxcc_entities', $data); 
             $count += 1;
-            if ($count % 10  == 0)
+            if (count($batch) >= 500) {
+                $this->db->insert_batch('dxcc_entities', $batch);
+                $batch = array();
                 $this->update_status();
+            }
 		}
+
+        if (!empty($batch)) {
+            $this->db->insert_batch('dxcc_entities', $batch);
+        }
 
         $this->update_status();
         $this->load->model('dxcc');
@@ -104,13 +115,16 @@ class Update extends CI_Controller {
     /*
      * Load the dxcc exceptions
      */
-	public function dxcc_exceptions() {
+	public function dxcc_exceptions($xml_data = null) {
 		// Load Database connectors
 		$this->load->model('dxcc_exceptions');
-		// Load the cty file
-		$xml_data = simplexml_load_file($this->make_update_path("cty.xml"));
+		// Load the cty file if not already parsed by caller
+		if ($xml_data === null) {
+			$xml_data = simplexml_load_file($this->make_update_path("cty.xml"));
+		}
 		
         $count = 0;
+        $batch = array();
 		foreach ($xml_data->exceptions->exception as $record) {
 			$startinfo = strtotime($record->start);
             $endinfo = strtotime($record->end);
@@ -118,7 +132,7 @@ class Update extends CI_Controller {
             $start_date = ($startinfo) ? date('Y-m-d H:i:s',$startinfo) : null;
             $end_date = ($endinfo) ? date('Y-m-d H:i:s',$endinfo) : null;
 
-            $data = array(
+            $batch[] = array(
             	'record' => (int) $record->attributes()->record,
             	'call' => (string) $record->call,
             	'entity' =>  (string) $record->entity,
@@ -131,11 +145,17 @@ class Update extends CI_Controller {
                 'end' => $end_date,
             );
        
-            $this->db->insert('dxcc_exceptions', $data); 
             $count += 1;
-            if ($count % 10  == 0)
+            if (count($batch) >= 500) {
+                $this->db->insert_batch('dxcc_exceptions', $batch);
+                $batch = array();
                 $this->update_status();
+            }
 		}
+
+        if (!empty($batch)) {
+            $this->db->insert_batch('dxcc_exceptions', $batch);
+        }
 
         $this->update_status();
 	    return $count;	
@@ -144,13 +164,16 @@ class Update extends CI_Controller {
     /*
      * Load the dxcc prefixes
      */
-	public function dxcc_prefixes() {
+	public function dxcc_prefixes($xml_data = null) {
 		// Load Database connectors
 		$this->load->model('dxcc_prefixes');
-		// Load the cty file
-		$xml_data = simplexml_load_file($this->make_update_path("cty.xml"));
+		// Load the cty file if not already parsed by caller
+		if ($xml_data === null) {
+			$xml_data = simplexml_load_file($this->make_update_path("cty.xml"));
+		}
 		
         $count = 0;
+        $batch = array();
 		foreach ($xml_data->prefixes->prefix as $record) {
 			$startinfo = strtotime($record->start);
             $endinfo = strtotime($record->end);
@@ -158,7 +181,7 @@ class Update extends CI_Controller {
             $start_date = ($startinfo) ? date('Y-m-d H:i:s',$startinfo) : null;
             $end_date = ($endinfo) ? date('Y-m-d H:i:s',$endinfo) : null;
             
-            $data = array(
+            $batch[] = array(
             	'record' => (int) $record->attributes()->record,
             	'call' => (string) $record->call,
             	'entity' =>  (string) $record->entity,
@@ -171,19 +194,27 @@ class Update extends CI_Controller {
                 'end' => $end_date,
             );
        
-            $this->db->insert('dxcc_prefixes', $data); 
             $count += 1;
-            if ($count % 10  == 0)
+            if (count($batch) >= 500) {
+                $this->db->insert_batch('dxcc_prefixes', $batch);
+                $batch = array();
                 $this->update_status();
+            }
 		}
 
-		//print("$count prefixes processed");
+        if (!empty($batch)) {
+            $this->db->insert_batch('dxcc_prefixes', $batch);
+        }
+
         $this->update_status();
 	    return $count;	
 	}
 
 	// Updates the DXCC & Exceptions from the Club Log Cty.xml file.
 	public function dxcc() {
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
 		$this->load->library('cron_runner');
 		$this->cron_runner->run_guarded('update_dxcc', function () {
 	    $this->update_status("Downloading file");
@@ -238,11 +269,12 @@ class Update extends CI_Controller {
 		$this->setup_model->invalidate_country_count_cache();
 		$this->update_status();
 
-	    // Parse the three sections of the file and update the tables
+	    // Parse cty.xml once and batch-insert the three sections
+	    $xml_data = simplexml_load_file($this->make_update_path("cty.xml"));
 	    $this->db->trans_start();
-		$this->dxcc_entities();
-		$this->dxcc_exceptions();
-		$this->dxcc_prefixes();
+		$this->dxcc_entities($xml_data);
+		$this->dxcc_exceptions($xml_data);
+		$this->dxcc_prefixes($xml_data);
 		$this->db->trans_complete();
 
 		$this->dxcc->invalidate_dxcc_count_cache();

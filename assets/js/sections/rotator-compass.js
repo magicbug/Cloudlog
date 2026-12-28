@@ -260,6 +260,12 @@
 
 	pollStatus();
 	refreshTarget();
-	setInterval(pollStatus, 1500);
-	targetTimer = setInterval(refreshTarget, 2000);
+	setInterval(function () { if (!document.hidden) pollStatus(); }, 1500);
+	targetTimer = setInterval(function () { if (!document.hidden) refreshTarget(); }, 2000);
+	document.addEventListener('visibilitychange', function () {
+		if (!document.hidden) {
+			pollStatus();
+			refreshTarget();
+		}
+	});
 }());

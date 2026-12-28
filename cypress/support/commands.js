@@ -19,7 +19,7 @@ Cypress.Commands.add("login", () => {
 	cy.dismissVersionDialogIfOpen();
 	cy.get('input[name="user_name"]').first().clear({ force: true }).type(username);
 	cy.get("#floatingPassword").clear({ force: true }).type(password);
-	cy.get('button[type="submit"]').click();
+	cy.get('button[type="submit"]').click({ force: true });
 	cy.url({ timeout: 15000 }).should("include", "/dashboard");
 	cy.dismissVersionDialogIfOpen();
 });

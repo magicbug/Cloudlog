@@ -151,6 +151,8 @@
 
         <div id="radio_status"></div>
 
+        <?php $this->load->view('components/cw_websocket_card'); ?>
+
         <!-- 2. HERO SINGLE-ROW HIGH-SPEED QSO ENTRY CONSOLE -->
         <div class="card contesting-entry-card mb-3">
             <!-- Always-visible card-header (also anchors offline-qso-queue-badge cleanly!) -->

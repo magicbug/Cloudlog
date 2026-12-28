@@ -348,7 +348,8 @@ class Contesting_model extends CI_Model {
 		$this->db->from($this->config->item('table_name'));
 		$this->db->where("coalesce(COL_CONTEST_ID, '') <> ''", NULL, FALSE);
 		$this->db->where('station_id', $station_id);
-		$this->db->where('year(col_time_on)', $year, false);
+		$this->db->where('col_time_on >=', $year . '-01-01 00:00:00');
+		$this->db->where('col_time_on <=', $year . '-12-31 23:59:59');
 		$this->db->order_by('COL_CONTEST_ID', 'ASC');
 		$data = $this->db->get();
 
@@ -363,7 +364,8 @@ class Contesting_model extends CI_Model {
 		$this->db->from($this->config->item('table_name'));
 		$this->db->where("coalesce(COL_CONTEST_ID, '') <> ''", NULL, FALSE);
 		$this->db->where('station_id', $station_id);
-		$this->db->where('year(col_time_on)', $year, false);
+		$this->db->where('col_time_on >=', $year . '-01-01 00:00:00');
+		$this->db->where('col_time_on <=', $year . '-12-31 23:59:59');
 		$this->db->where('col_contest_id', $contestid);
 		$data = $this->db->get();
 

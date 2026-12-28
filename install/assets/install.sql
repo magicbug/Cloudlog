@@ -290,7 +290,7 @@ CREATE TABLE `TABLE_HRD_CONTACTS_V01` (
                                         KEY `HRD_IDX_COL_MODE` (`COL_MODE`),
                                         KEY `HRD_IDX_COL_PFX` (`COL_PFX`),
                                         KEY `HRD_IDX_COL_TIME_ON` (`COL_TIME_ON`)
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
 
 -- ----------------------------
 -- Records of TABLE_HRD_CONTACTS_V01
@@ -325,7 +325,7 @@ CREATE TABLE `timezones` (
                            `offset` decimal(3,1) NOT NULL,
                            `name` varchar(120) COLLATE utf8mb4_bin NOT NULL,
                            PRIMARY KEY (`id`)
-) ENGINE=MyISAM AUTO_INCREMENT=151 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB AUTO_INCREMENT=151 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- ----------------------------
 -- Records of timezones
@@ -432,7 +432,25 @@ CREATE TABLE `users` (
                        PRIMARY KEY (`user_id`),
                        UNIQUE KEY `user_name` (`user_name`),
                        UNIQUE KEY `user_email` (`user_email`)
-) ENGINE=MyISAM AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4;
+
+-- ----------------------------
+-- Table structure for user_remember_tokens
+-- ----------------------------
+DROP TABLE IF EXISTS `user_remember_tokens`;
+CREATE TABLE `user_remember_tokens` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `selector` char(32) NOT NULL,
+  `validator_hash` char(64) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `last_used_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `selector` (`selector`),
+  KEY `user_id` (`user_id`),
+  KEY `expires_at` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ----------------------------
 -- Records of users

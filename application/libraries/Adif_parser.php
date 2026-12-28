@@ -26,189 +26,194 @@ class ADIF_Parser
 	
 	public function initialize() //this function locates the <EOH>
 	{
+		if (!is_string($this->data) || $this->data === '') {
+			echo "Error: ADIF File Does Not Contain Any QSOs";
+			return 0;
+		}
 
-		$pos = mb_stripos(mb_strtoupper($this->data, "UTF-8"), "<EOH>", 0, "UTF-8");
+		$pos = stripos($this->data, "<EOH>");
 
-		$in_tag = false;
-		$tag = "";
-		$value_length = "";
-		$value = "";
-
-		if($pos == false) //did we find the end of headers?
+		if ($pos === false) //did we find the end of headers?
 		{
-			// Just skip if we did not find (optional) headers
-			$pos = 0;
-			goto noheaders;
-		};
-			
-		while($this->i < $pos)
-		{
-			//skip comments
-			if(mb_substr($this->data, $this->i, 1, "UTF-8") == "#")
-			{
-				while($this->i < $pos)
-				{
-					if(mb_substr($this->data, $this->i, 1, "UTF-8") == "\n")
-					{
-						break;
-					}
-				
-					$this->i++;
-				}
-			}else{
-				//find the beginning of a tag
-				if(mb_substr($this->data, $this->i, 1, "UTF-8") == "<")
-				{
-					$this->i++;
-					//record the key
-					while($this->i < $pos && mb_substr($this->data, $this->i, 1, "UTF-8") != ':')
-					{
-						$tag = $tag.mb_substr($this->data, $this->i, 1, "UTF-8");
-						$this->i++;
-					}
-					
-					$this->i++; //iterate past the :
-					
-					//find out how long the value is
-					
-					while($this->i < $pos && mb_substr($this->data, $this->i, 1, "UTF-8") != '>')
-					{
-						$value_length = $value_length.mb_substr($this->data, $this->i, 1, "UTF-8");
-						$this->i++;
-					}
-					
-					$this->i++; //iterate past the >
-					
-					$len = (int)$value_length;
-					//copy the value into the buffer
-
-					if ($this->i + $len > $pos) {
-						$len = $len - ($this->i + $len - $pos);
-					}
-					$value = mb_substr($this->data, $this->i, $len, "UTF-8");
-					$this->i = $this->i + $len;
-
-					$this->headers[mb_strtolower(trim($tag), "UTF-8")] = $value; //convert it to lowercase and trim it in case of \r
-					//clear all of our variables
-					$tag = "";
-					$value_length = "";
-					$value = "";
-					
+			$body_start = 0;
+		} else {
+			$header_str = substr($this->data, 0, $pos);
+			$parsed_headers = $this->record_to_array($header_str);
+			if (is_array($parsed_headers)) {
+				foreach ($parsed_headers as $k => $v) {
+					$this->headers[trim($k)] = $v;
 				}
 			}
+			$body_start = $pos + 5; // iterate past <eoh>
+		}
 
-			$this->i++;
-			
-		};
-
-		
-		$this->i = $pos+5; //iterate past the <eoh>
-
-		// Skip to here in case we did not find headers
-		noheaders:
-		if($this->i >= mb_strlen($this->data, "UTF-8")) //is this the end of the file?
+		if ($body_start >= strlen($this->data)) // is this the end of the file?
 		{
 			echo "Error: ADIF File Does Not Contain Any QSOs";
 			return 0;
-		};
+		}
 
-        $this->datasplit = preg_split("/<eor>/i", mb_substr($this->data, $this->i, NULL, "UTF-8"));
+		$this->datasplit = preg_split("/<eor>/i", substr($this->data, $body_start));
+		$this->data = null; // Free raw file buffer now that records are split
 		$this->currentarray = 0;
+		$this->i = 0;
 		return 1;
 	}
 	
 	public function feed($input_data) //allows the parser to be fed a string
 	{
-		
-		if (strpos($input_data, "<EOH>") !== false) {
-			$arr=explode("<EOH>",$input_data);
-			$newstring = $arr[1];
-			$this->data = $newstring;
+		$input_data = $this->to_utf8($input_data);
+		$pos = stripos($input_data, "<EOH>");
+		if ($pos !== false) {
+			$body = substr($input_data, $pos + 5);
 		} else {
-			$this->data = $input_data;
+			$body = $input_data;
 		}
 
-        $this->datasplit = preg_split("/<eor>/i", mb_substr($this->data, $this->i, NULL, "UTF-8"));
+		$this->data = null;
+		$this->datasplit = preg_split("/<eor>/i", $body);
+		$this->currentarray = 0;
 	}
 	
 	public function load_from_file($fname) //allows the user to accept a filename as input
 	{
-		$this->data = $string = mb_convert_encoding(file_get_contents($fname), "UTF-8");
+		$raw = file_get_contents($fname);
+		if ($raw === false) {
+			$this->data = '';
+			return;
+		}
+		$this->data = $this->to_utf8($raw);
+	}
+
+	// Many Windows loggers write ADIF in Windows-1252. Convert only the letters
+	// that are not valid UTF-8, because a merged log can contain both.
+	private function to_utf8($data)
+	{
+		if (!is_string($data) || $data === '' || mb_check_encoding($data, 'UTF-8')) {
+			return $data;
+		}
+
+		return preg_replace_callback('/[\x80-\xFF]+/', function ($letters) {
+			if (mb_check_encoding($letters[0], 'UTF-8')) {
+				return $letters[0];
+			}
+			return mb_convert_encoding($letters[0], 'UTF-8', 'Windows-1252');
+		}, $data);
+	}
+
+	// ADIF lengths are characters, but some loggers count bytes. With accented
+	// letters a byte count is too long and reaches into the next field. Use the
+	// byte length only if a new tag, or the end of the record, follows there.
+	private function value_length($text, $len)
+	{
+		$chars_in_byte_slice = mb_strlen(mb_strcut($text, 0, $len, 'UTF-8'), 'UTF-8');
+		if ($chars_in_byte_slice >= $len) {
+			return $len;
+		}
+
+		$next_tag = '/^\s*(<[^<>:]+:\d+(:[^<>]*)?>|$)/';
+		$surplus = mb_substr($text, $chars_in_byte_slice, $len - $chars_in_byte_slice, 'UTF-8');
+		if (preg_match($next_tag, mb_substr($text, $chars_in_byte_slice, null, 'UTF-8'))
+			&& (trim($surplus) === '' || !preg_match($next_tag, mb_substr($text, $len, null, 'UTF-8')))) {
+			return $chars_in_byte_slice;
+		}
+
+		return $len;
 	}
 	
-	//the following function does the processing of the array into its key and value pairs
+	// O(L) byte-indexed scanner with UTF-8 character length support for tag values
 	public function record_to_array($record)
 	{
 		$return = array();
-		for($a = 0; $a < mb_strlen($record, "UTF-8"); $a++)
-		{
-			if(mb_substr($record, $a, 1, "UTF-8") == '<') //find the start of the tag
-			{
-				$tag_name = "";
-				$value = "";
-				$len_str = "";
-				$len = 0;
-				$a++; //go past the <
-				while(mb_substr($record, $a, 1, "UTF-8") != ':') //get the tag
-				{
-					$tag_name = $tag_name.mb_substr($record, $a, 1, "UTF-8"); //append this char to the tag name
-					$a++;
-					// Prevent iterating $a past record length
-					if ($a == mb_strlen($record, "UTF-8")) {
-						return;
-					}
-				};
-				$a++; //iterate past the colon
-				while(mb_substr($record, $a, 1, "UTF-8") != '>' && mb_substr($record, $a, 1, "UTF-8") != ':')
-				{
-					$len_str = $len_str.mb_substr($record, $a, 1, "UTF-8");
-					$a++;
-				};
-				if(mb_substr($record, $a, 1, "UTF-8") == ':')
-				{
-					while(mb_substr($record, $a, 1, "UTF-8") != '>')
-					{
-						$a++;
-					};
-				};
-				$len = (int)$len_str;
-				$a++;
+		$record_len = strlen($record);
+		$pos = 0;
 
-				$value = mb_substr($record, $a, $len, "UTF-8");
-				$a = $a + $len - 1;
-				$return[mb_strtolower($tag_name, "UTF-8")] = $value;
-			};
-			//skip comments
-			if(mb_substr($record, $a, 1, "UTF-8") == "#")
-			{
-				while($a < mb_strlen($record, "UTF-8"))
-				{
-					if(mb_substr($record, $a, 1, "UTF-8") == "\n")
-					{
-						break;
-					}
-					$a++;
+		while ($pos < $record_len) {
+			$ch = $record[$pos];
+
+			if ($ch === '#') {
+				$nl = strpos($record, "\n", $pos);
+				if ($nl === false) {
+					break;
 				}
+				$pos = $nl + 1;
+				continue;
 			}
-		};
+
+			if ($ch === '<') {
+				$close = strpos($record, '>', $pos + 1);
+				if ($close === false) {
+					break;
+				}
+
+				$colon = strpos($record, ':', $pos + 1);
+				if ($colon === false || $colon > $close) {
+					$pos = $close + 1;
+					continue;
+				}
+
+				$tag_name = substr($record, $pos + 1, $colon - $pos - 1);
+				$colon2 = strpos($record, ':', $colon + 1);
+				if ($colon2 !== false && $colon2 < $close) {
+					$len_str = substr($record, $colon + 1, $colon2 - $colon - 1);
+				} else {
+					$len_str = substr($record, $colon + 1, $close - $colon - 1);
+				}
+
+				$len = (int) $len_str;
+				$val_start = $close + 1;
+
+				if ($len <= 0 || $val_start >= $record_len) {
+					$value = '';
+					$pos = $val_start;
+				} else {
+					$slice = substr($record, $val_start);
+					$len = $this->value_length($slice, $len);
+					$value = mb_substr($slice, 0, $len, 'UTF-8');
+					$pos = $val_start + strlen($value);
+				}
+
+				$return[strtolower($tag_name)] = $value;
+				continue;
+			}
+
+			$next_tag = strpos($record, '<', $pos + 1);
+			$next_comment = strpos($record, '#', $pos + 1);
+			if ($next_tag === false && $next_comment === false) {
+				break;
+			} elseif ($next_tag === false) {
+				$pos = $next_comment;
+			} elseif ($next_comment === false) {
+				$pos = $next_tag;
+			} else {
+				$pos = ($next_tag < $next_comment) ? $next_tag : $next_comment;
+			}
+		}
+
 		return $return;
 	}
 	
 	//finds the next record in the file
 	public function get_record()
 	{
-	    // Are we at the end of the array containing the QSOs?
-        if($this->currentarray >= count($this->datasplit)) {
-            return array(); //return nothing
-        } else {
-            // Is this a valid QSO?
-            if (mb_stristr($this->datasplit[$this->currentarray], "<CALL:", false, "UTF-8")) {
-                return $this->record_to_array($this->datasplit[$this->currentarray++]); //process and return output
-            }
-            else {
-                return array();
-            }
-        }
+		// Skip incomplete records (for example a QSO with no CALL) instead of
+		// treating the first bad record as end-of-file. Callers stop on the
+		// empty array, so aborting here dropped every later QSO in the ADIF.
+		while ($this->currentarray < count($this->datasplit)) {
+			$chunk = $this->datasplit[$this->currentarray++];
+			if (!mb_stristr($chunk, "<CALL:", false, "UTF-8")) {
+				continue;
+			}
+
+			$record = $this->record_to_array($chunk);
+			if (!is_array($record) || empty($record['call'])) {
+				continue;
+			}
+
+			return $record;
+		}
+
+		return array();
  	}
 	
 	public function get_header($key)

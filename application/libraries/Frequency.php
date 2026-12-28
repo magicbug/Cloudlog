@@ -103,18 +103,24 @@ class Frequency {
 		return $this->getDefaultFrequency($band, $mode);
 	}
 
+	private $band_cache = array();
+
 	function getDefaultFrequency($band, $mode) {
-		$CI =& get_instance();
-		$db =& $CI->db;
+		if (!array_key_exists($band, $this->band_cache)) {
+			$CI =& get_instance();
+			$db =& $CI->db;
 
-		$db->from('bands');
-		$db->where('bands.band', $band);
+			$db->from('bands');
+			$db->where('bands.band', $band);
+			$db->limit(1);
 
-		$result = $db->get()->row();
+			$this->band_cache[$band] = $db->get()->row();
+		}
 
+		$result = $this->band_cache[$band];
 		$mode = strtolower($mode);
 
-		return $result->$mode;
+		return $result ? $result->$mode : null;
 	}
 
 	public function GetBand($Frequency) {

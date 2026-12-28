@@ -32,13 +32,42 @@ class Database {
 			return false;
 
 		$query = file_get_contents(__DIR__.'/../assets/install.sql');
+		if ($query === false || $query === '') {
+			$mysqli->close();
+			return false;
+		}
 
-		// Execute a multi query
-		$mysqli->multi_query($query);
+		// mysqli::multi_query() returns after the first statement. Drain every
+		// remaining result so later tables, including users, exist before the
+		// installer redirects and the first request starts migrations.
+		try {
+			if (!$mysqli->multi_query($query)) {
+				$mysqli->close();
+				return false;
+			}
 
-		// Close the connection
-		$mysqli->close();
+			do {
+				if ($result = $mysqli->store_result()) {
+					$result->free();
+				}
+				if ($mysqli->errno) {
+					$mysqli->close();
+					return false;
+				}
+			} while ($mysqli->more_results() && $mysqli->next_result());
 
-		return true;
+			if ($mysqli->errno) {
+				$mysqli->close();
+				return false;
+			}
+
+			$users = $mysqli->query("SHOW TABLES LIKE 'users'");
+			$ok = $users && $users->num_rows > 0;
+			$mysqli->close();
+			return $ok;
+		} catch (Throwable $e) {
+			$mysqli->close();
+			return false;
+		}
 	}
 }

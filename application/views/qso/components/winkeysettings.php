@@ -12,7 +12,8 @@
 			<div id="save-response"></div>
 
 			<div class="alert alert-light border small py-2 mb-3" role="note">
-				<strong>Macro tokens:</strong> <code>[MYCALL]</code>, <code>[CALL]</code>, <code>[RSTS]</code>
+				<strong>Macro tokens:</strong> <code>[MYCALL]</code>, <code>[CALL]</code>, <code>[RSTS]</code>, <code>[EXCH]</code>, <code>[SERIAL]</code>, <code>[EXCHSENT]</code>, <code>[GRID]</code>
+				<div class="mt-1">On Contesting, <code>[EXCH]</code> is the live sent report for the current exchange type. Existing <code>[RSTS]</code> macros also send that report unless the macro already uses a contest token.</div>
 			</div>
 
 			<div class="row g-2 align-items-end mb-2 small text-muted fw-bold">

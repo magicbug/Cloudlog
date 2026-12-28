@@ -1371,11 +1371,20 @@ $bandmap_theme = ($this->optionslib->get_theme() === 'darkly') ? 'dark' : 'light
                 lastSelectedRadio = null;
             }
             
-            // Start monitoring for changes (poll every 500ms)
-            setInterval(monitorSelectedRadio, 500);
+            // Monitor selectedRadio changes across tabs via storage event + fallback when visible
+            window.addEventListener('storage', function(e) {
+                if (e.key === 'selectedRadio') monitorSelectedRadio();
+            });
+            setInterval(function() { if (!document.hidden) monitorSelectedRadio(); }, 1000);
             
-            // Start polling the radio endpoint (poll every 1 second)
-            setInterval(pollRadioEndpoint, 1000);
+            // Start polling the radio endpoint while tab is visible
+            setInterval(function() { if (!document.hidden) pollRadioEndpoint(); }, 1000);
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) {
+                    monitorSelectedRadio();
+                    pollRadioEndpoint();
+                }
+            });
             
             // Set initial 20m band with 4x zoom
             const center = (bandStart + bandEnd) / 2;

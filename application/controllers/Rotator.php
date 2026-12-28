@@ -14,6 +14,9 @@ class Rotator extends CI_Controller {
 	}
 
 	function status() {
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
 		$query = $this->rotator_model->status();
 		if ($query->num_rows() > 0) {
 			echo '<tr class="titles">';
@@ -58,6 +61,9 @@ class Rotator extends CI_Controller {
 	}
 
 	function json($id = null) {
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
 		$this->output->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 		$this->output->set_header('Pragma: no-cache');
 		header('Content-Type: application/json');

@@ -112,8 +112,16 @@
 	function startPolling() {
 		if (pollTimer) clearInterval(pollTimer);
 		pollStatus();
-		pollTimer = setInterval(pollStatus, 2000);
+		pollTimer = setInterval(function () {
+			if (!document.hidden) pollStatus();
+		}, 2000);
 	}
+
+	document.addEventListener('visibilitychange', function () {
+		if (!document.hidden && pollTimer) {
+			pollStatus();
+		}
+	});
 
 	function queueHeading(azimuth) {
 		var id = selectedRotatorId();

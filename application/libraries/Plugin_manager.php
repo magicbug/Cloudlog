@@ -210,6 +210,17 @@ class Plugin_manager {
             return array('ok' => false, 'message' => 'Plugin files are missing on disk.');
         }
 
+        if ($enabled) {
+            $read_only_policy_error = $this->validate_plugin_read_only_policy($plugin_dir);
+            if ($read_only_policy_error !== null) {
+                return array(
+                    'ok' => false,
+                    'message' => 'Plugin blocked by security policy.',
+                    'security_alert' => $read_only_policy_error,
+                );
+            }
+        }
+
         $status = $enabled ? 'enabled' : 'disabled';
         if (!$this->CI->plugins_model->set_status($slug, $status)) {
             return array('ok' => false, 'message' => 'Failed to update plugin status.');
@@ -424,7 +435,7 @@ class Plugin_manager {
         $entry_file = isset($manifest['entry']) ? trim((string)$manifest['entry']) : 'Plugin.php';
         $class_name = isset($manifest['class']) ? trim((string)$manifest['class']) : 'Plugin';
 
-        if (!preg_match('/^[A-Za-z0-9_\/.-]+$/', $entry_file)) {
+        if (!preg_match('/^[A-Za-z0-9_\/.-]+$/', $entry_file) || strtolower(pathinfo($entry_file, PATHINFO_EXTENSION)) !== 'php') {
             log_message('error', 'Plugin entry path invalid for ' . $plugin->plugin_slug);
             return null;
         }
@@ -657,16 +668,24 @@ class Plugin_manager {
         log_message('error', 'Plugin auto-disabled: ' . $slug . ' reason=' . $reason);
     }
 
-    private function validate_plugin_read_only_policy($plugin_root)
+    public function validate_plugin_read_only_policy($plugin_root)
     {
         $plugin_root_real = realpath($plugin_root);
         if ($plugin_root_real === false || !is_dir($plugin_root_real)) {
             return 'Plugin files are missing on disk.';
         }
 
-        $php_files = $this->collect_php_files($plugin_root_real);
+        $entry_error = $this->validate_plugin_entry_file($plugin_root_real);
+        if ($entry_error !== null) {
+            return $entry_error;
+        }
+
+        $php_files = $this->collect_executable_plugin_files($plugin_root_real);
+        if ($php_files === false) {
+            return 'Plugin policy check failed: unable to read plugin files.';
+        }
         if (empty($php_files)) {
-            return null;
+            return 'Plugin policy check failed: no executable plugin files were found.';
         }
 
         foreach ($php_files as $php_file) {
@@ -685,12 +704,34 @@ class Plugin_manager {
         return null;
     }
 
-    private function collect_php_files($root)
+    private function validate_plugin_entry_file($plugin_root_real)
+    {
+        $manifest_path = $plugin_root_real . DIRECTORY_SEPARATOR . 'manifest.json';
+        $manifest = $this->read_manifest($manifest_path);
+        if (!$manifest) {
+            return 'Plugin policy check failed: manifest.json is missing or invalid.';
+        }
+
+        $entry_file = isset($manifest['entry']) ? trim((string)$manifest['entry']) : 'Plugin.php';
+        if (!preg_match('/^[A-Za-z0-9_\/.-]+$/', $entry_file) || strtolower(pathinfo($entry_file, PATHINFO_EXTENSION)) !== 'php') {
+            return 'Plugin entry must be a .php file inside the plugin directory.';
+        }
+
+        $entry_path = realpath($plugin_root_real . DIRECTORY_SEPARATOR . $entry_file);
+        $plugin_root_prefix = $plugin_root_real . DIRECTORY_SEPARATOR;
+        if ($entry_path === false || strpos($entry_path, $plugin_root_prefix) !== 0 || !is_file($entry_path)) {
+            return 'Plugin entry file missing or outside plugin root.';
+        }
+
+        return null;
+    }
+
+    private function collect_executable_plugin_files($root)
     {
         $files = array();
         $items = @scandir($root);
         if (!is_array($items)) {
-            return $files;
+            return false;
         }
 
         foreach ($items as $item) {
@@ -700,11 +741,21 @@ class Plugin_manager {
 
             $path = $root . DIRECTORY_SEPARATOR . $item;
             if (is_dir($path)) {
-                $files = array_merge($files, $this->collect_php_files($path));
+                $nested = $this->collect_executable_plugin_files($path);
+                if ($nested === false) {
+                    return false;
+                }
+                $files = array_merge($files, $nested);
                 continue;
             }
 
-            if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'php') {
+            $contents = @file_get_contents($path);
+            if ($contents === false) {
+                return false;
+            }
+
+            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            if ($extension === 'php' || stripos($contents, '<?php') !== false || strpos($contents, '<?=') !== false) {
                 $files[] = $path;
             }
         }

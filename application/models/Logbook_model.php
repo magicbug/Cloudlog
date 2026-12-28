@@ -2,6 +2,46 @@
 
 class Logbook_model extends CI_Model
 {
+  private $import_station_cache = array();
+  private $submode_cache = array();
+  private $dxcc_entity_cache = array();
+  private $dxcc_lookup_cache = array();
+
+  private function get_import_station_context($station_id, $apicall)
+  {
+    $cache_key = (string) $station_id . '|' . (string) $this->session->userdata('user_id') . '|' . ($apicall ? '1' : '0');
+    if (array_key_exists($cache_key, $this->import_station_cache)) {
+      return $this->import_station_cache[$cache_key];
+    }
+
+    $this->load->model('stations');
+    $accessible = $apicall ? true : (bool) $this->stations->check_station_is_accessible($station_id);
+    if (!$accessible) {
+      $ctx = array('accessible' => false, 'profile' => null, 'station_row' => null);
+      $this->import_station_cache[$cache_key] = $ctx;
+      return $ctx;
+    }
+
+    $profile = $this->stations->profile_clean($station_id);
+    $station_row = null;
+    if ($station_id != "0") {
+      $this->db->select('station_profile.*, dxcc_entities.name as station_country');
+      $this->db->where('station_id', $station_id);
+      $this->db->join('dxcc_entities', 'station_profile.station_dxcc = dxcc_entities.adif', 'left outer');
+      $station_result = $this->db->get('station_profile');
+      if ($station_result->num_rows() > 0) {
+        $station_row = $station_result->row_array();
+      }
+    }
+
+    $ctx = array(
+      'accessible' => true,
+      'profile' => $profile,
+      'station_row' => $station_row,
+    );
+    $this->import_station_cache[$cache_key] = $ctx;
+    return $ctx;
+  }
 
   private function normalize_pota_refs($value)
   {
@@ -601,28 +641,28 @@ class Logbook_model extends CI_Model
         $this->db->where('COL_DXCC', '339');
         break;
       case 'QSLRDATE':
-        $this->db->where('date(COL_QSLRDATE)=date(SYSDATE())');
+        $this->db->where('COL_QSLRDATE >= CURDATE() AND COL_QSLRDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'QSLSDATE':
-        $this->db->where('date(COL_QSLSDATE)=date(SYSDATE())');
+        $this->db->where('COL_QSLSDATE >= CURDATE() AND COL_QSLSDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'EQSLRDATE':
-        $this->db->where('date(COL_EQSL_QSLRDATE)=date(SYSDATE())');
+        $this->db->where('COL_EQSL_QSLRDATE >= CURDATE() AND COL_EQSL_QSLRDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'EQSLSDATE':
-        $this->db->where('date(COL_EQSL_QSLSDATE)=date(SYSDATE())');
+        $this->db->where('COL_EQSL_QSLSDATE >= CURDATE() AND COL_EQSL_QSLSDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'LOTWRDATE':
-        $this->db->where('date(COL_LOTW_QSLRDATE)=date(SYSDATE())');
+        $this->db->where('COL_LOTW_QSLRDATE >= CURDATE() AND COL_LOTW_QSLRDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'LOTWSDATE':
-        $this->db->where('date(COL_LOTW_QSLSDATE)=date(SYSDATE())');
+        $this->db->where('COL_LOTW_QSLSDATE >= CURDATE() AND COL_LOTW_QSLSDATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'QRZRDATE':
-        $this->db->where('date(COL_QRZCOM_QSO_DOWNLOAD_DATE)=date(SYSDATE())');
+        $this->db->where('COL_QRZCOM_QSO_DOWNLOAD_DATE >= CURDATE() AND COL_QRZCOM_QSO_DOWNLOAD_DATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
       case 'QRZSDATE':
-        $this->db->where('date(COL_QRZCOM_QSO_UPLOAD_DATE)=date(SYSDATE())');
+        $this->db->where('COL_QRZCOM_QSO_UPLOAD_DATE >= CURDATE() AND COL_QRZCOM_QSO_UPLOAD_DATE < CURDATE() + INTERVAL 1 DAY', NULL, FALSE);
         break;
     }
 
@@ -876,86 +916,112 @@ class Logbook_model extends CI_Model
       $this->maybe_queue_qso_webhook('qso.created', $last_id, isset($data['station_id']) ? $data['station_id'] : 0);
     }
 
-    // No point in fetching hrdlog code or qrz api key and qrzrealtime setting if we're skipping the export
+    // No point in fetching realtime upload credentials if we're skipping export
     if (!$skipexport) {
+      $upload_cfg = $this->get_realtime_upload_config($data['station_id']);
+      if ($upload_cfg) {
+        $has_clublog = isset($upload_cfg->ucp, $upload_cfg->ucn)
+          && (($upload_cfg->ucp ?? '') != '')
+          && (($upload_cfg->ucn ?? '') != '')
+          && ($upload_cfg->clublogrealtime == 1);
+        $has_hrdlog = isset($upload_cfg->hrdlog_code, $upload_cfg->hrdlog_username)
+          && ($upload_cfg->hrdlogrealtime == 1);
+        $has_qrz = isset($upload_cfg->qrzapikey) && ($upload_cfg->qrzrealtime == 1);
+        $has_webadif = isset($upload_cfg->webadifapikey) && ($upload_cfg->webadifrealtime == 1);
 
-
-      $clublog_creds = $this->exists_clublog_credentials($data['station_id']);
-      if (isset($clublog_creds->ucp) && isset($clublog_creds->ucn) && (($clublog_creds->ucp ?? '') != '') && (($clublog_creds->ucn ?? '') != '') && ($clublog_creds->clublogrealtime == 1)) {
-        
-        // Validate that Clublog username is an email address
-        if (!filter_var($clublog_creds->ucn, FILTER_VALIDATE_EMAIL)) {
-          log_message('error', 'Clublog realtime upload failed for QSO ID: ' . $last_id . ' - Username must be a valid email address. Clublog no longer accepts callsigns as usernames.');
-        } else {
-          $CI = &get_instance();
-          $CI->load->library('AdifHelper');
-          $qso = $this->get_qso($last_id, true)->result();
-
-          $adif = $CI->adifhelper->getAdifLine($qso[0], true);
-          $CI->load->model('user_model');
-          $clublog_password = $CI->user_model->decrypt_third_party_password($clublog_creds->ucp);
-          $clublog_result = $this->push_qso_to_clublog($clublog_creds->ucn, $clublog_password, $data['COL_STATION_CALLSIGN'], $adif);
-        
-          if ($clublog_result['status'] == 'OK') {
-            $this->mark_clublog_qsos_sent($last_id);
-            log_message('info', 'Clublog realtime upload successful for QSO ID: ' . $last_id);
-          } else {
-            log_message('error', 'Clublog realtime upload failed for QSO ID: ' . $last_id . ' - ' . $clublog_result['status']);
-            
-            // If Clublog responds with a 403, reset the user's credentials
-            if (isset($clublog_result['http_code']) && $clublog_result['http_code'] == 403) {
-              $CI->load->model('clublog_model');
-              $CI->clublog_model->reset_clublog_user_fields($clublog_creds->user_id, true, 'Clublog realtime upload failed with HTTP 403 for station ' . $data['COL_STATION_CALLSIGN'] . ' (QSO ID ' . $last_id . ').', true);
-              log_message('error', 'Clublog API access denied - credentials reset for user ID: ' . $clublog_creds->user_id);
+        if ($has_clublog || $has_hrdlog || $has_qrz || $has_webadif) {
+          $station_callsign = isset($data['COL_STATION_CALLSIGN']) ? $data['COL_STATION_CALLSIGN'] : '';
+          $model = $this;
+          register_shutdown_function(function () use (
+            $model, $last_id, $upload_cfg, $station_callsign,
+            $has_clublog, $has_hrdlog, $has_qrz, $has_webadif
+          ) {
+            if (function_exists('fastcgi_finish_request')) {
+              @fastcgi_finish_request();
             }
+            $model->run_realtime_uploads($last_id, $upload_cfg, $station_callsign, $has_clublog, $has_hrdlog, $has_qrz, $has_webadif);
+          });
+        }
+      }
+    }
+  }
+
+  function get_realtime_upload_config($station_id)
+  {
+    $sql = 'SELECT prof.hrdlog_username, prof.hrdlog_code, prof.hrdlogrealtime,
+                   prof.qrzapikey, prof.qrzrealtime,
+                   prof.webadifapikey, prof.webadifapiurl, prof.webadifrealtime,
+                   prof.clublogrealtime,
+                   auth.user_id, auth.user_clublog_name AS ucn, auth.user_clublog_password AS ucp
+            FROM station_profile prof
+            LEFT JOIN ' . $this->config->item('auth_table') . ' auth ON auth.user_id = prof.user_id
+            WHERE prof.station_id = ?
+            LIMIT 1';
+
+    $query = $this->db->query($sql, array($station_id));
+    $result = $query->row();
+    return $result ? $result : false;
+  }
+
+  function run_realtime_uploads($last_id, $upload_cfg, $station_callsign, $has_clublog, $has_hrdlog, $has_qrz, $has_webadif)
+  {
+    $CI = &get_instance();
+    $CI->load->library('AdifHelper');
+    $qso = $this->get_qso($last_id, true)->result();
+    if (empty($qso)) {
+      return;
+    }
+
+    if ($has_clublog) {
+      if (!filter_var($upload_cfg->ucn, FILTER_VALIDATE_EMAIL)) {
+        log_message('error', 'Clublog realtime upload failed for QSO ID: ' . $last_id . ' - Username must be a valid email address. Clublog no longer accepts callsigns as usernames.');
+      } else {
+        $adif_clublog = $CI->adifhelper->getAdifLine($qso[0], true);
+        $CI->load->model('user_model');
+        $clublog_password = $CI->user_model->decrypt_third_party_password($upload_cfg->ucp);
+        $clublog_result = $this->push_qso_to_clublog($upload_cfg->ucn, $clublog_password, $station_callsign, $adif_clublog);
+
+        if ($clublog_result['status'] == 'OK') {
+          $this->mark_clublog_qsos_sent($last_id);
+          log_message('info', 'Clublog realtime upload successful for QSO ID: ' . $last_id);
+        } else {
+          log_message('error', 'Clublog realtime upload failed for QSO ID: ' . $last_id . ' - ' . $clublog_result['status']);
+
+          if (isset($clublog_result['http_code']) && $clublog_result['http_code'] == 403) {
+            $CI->load->model('clublog_model');
+            $CI->clublog_model->reset_clublog_user_fields($upload_cfg->user_id, true, 'Clublog realtime upload failed with HTTP 403 for station ' . $station_callsign . ' (QSO ID ' . $last_id . ').', true);
+            log_message('error', 'Clublog API access denied - credentials reset for user ID: ' . $upload_cfg->user_id);
           }
         }
       }
+    }
 
-      $result = '';
-      $result = $this->exists_hrdlog_credentials($data['station_id']);
-      // Push qso to hrdlog if code is set, and realtime upload is enabled, and we're not importing an adif-file
-      if (isset($result->hrdlog_code) && isset($result->hrdlog_username) && $result->hrdlogrealtime == 1) {
-        $CI = &get_instance();
-        $CI->load->library('AdifHelper');
-        $qso = $this->get_qso($last_id, true)->result();
+    $adif_standard = null;
+    if ($has_hrdlog || $has_qrz || $has_webadif) {
+      $adif_standard = $CI->adifhelper->getAdifLine($qso[0]);
+    }
 
-        $adif = $CI->adifhelper->getAdifLine($qso[0]);
-        $result = $this->push_qso_to_hrdlog($result->hrdlog_username, $result->hrdlog_code, $adif);
-        if (($result['status'] == 'OK') || (($result['status'] == 'error') || ($result['status'] == 'duplicate') || ($result['status'] == 'auth_error'))) {
-          $this->mark_hrdlog_qsos_sent($last_id);
-        }
+    if ($has_hrdlog) {
+      $result = $this->push_qso_to_hrdlog($upload_cfg->hrdlog_username, $upload_cfg->hrdlog_code, $adif_standard);
+      if (($result['status'] == 'OK') || (($result['status'] == 'error') || ($result['status'] == 'duplicate') || ($result['status'] == 'auth_error'))) {
+        $this->mark_hrdlog_qsos_sent($last_id);
       }
-      $result = ''; // Empty result from previous hrdlog-attempt for safety
-      $result = $this->exists_qrz_api_key($data['station_id']);
-      // Push qso to qrz if apikey is set, and realtime upload is enabled, and we're not importing an adif-file
-      if (isset($result->qrzapikey) && $result->qrzrealtime == 1) {
-        $CI = &get_instance();
-        $CI->load->library('AdifHelper');
-        $qso = $this->get_qso($last_id, true)->result();
+    }
 
-        $adif = $CI->adifhelper->getAdifLine($qso[0]);
-        $result = $this->push_qso_to_qrz($result->qrzapikey, $adif);
-        if (($result['status'] == 'OK') || (($result['status'] == 'error') && ($result['message'] == 'STATUS=FAIL&REASON=Unable to add QSO to database: duplicate&EXTENDED='))) {
-          $this->mark_qrz_qsos_sent($last_id);
-        }
+    if ($has_qrz) {
+      $result = $this->push_qso_to_qrz($upload_cfg->qrzapikey, $adif_standard);
+      if (($result['status'] == 'OK') || (($result['status'] == 'error') && ($result['message'] == 'STATUS=FAIL&REASON=Unable to add QSO to database: duplicate&EXTENDED='))) {
+        $this->mark_qrz_qsos_sent($last_id);
       }
+    }
 
-      $result = $this->exists_webadif_api_key($data['station_id']);
-      // Push qso to webadif if apikey is set, and realtime upload is enabled, and we're not importing an adif-file
-      if (isset($result->webadifapikey) && $result->webadifrealtime == 1) {
-        $CI = &get_instance();
-        $CI->load->library('AdifHelper');
-        $qso = $this->get_qso($last_id, true)->result();
-
-        $adif = $CI->adifhelper->getAdifLine($qso[0]);
-        if ($this->push_qso_to_webadif(
-          $result->webadifapiurl,
-          $result->webadifapikey,
-          $adif
-        )) {
-          $this->mark_webadif_qsos_sent([$last_id]);
-        }
+    if ($has_webadif) {
+      if ($this->push_qso_to_webadif(
+        $upload_cfg->webadifapiurl,
+        $upload_cfg->webadifapikey,
+        $adif_standard
+      )) {
+        $this->mark_webadif_qsos_sent([$last_id]);
       }
     }
   }
@@ -2790,13 +2856,7 @@ class Logbook_model extends CI_Model
             INNER JOIN " . $this->config->item('table_name') . " qsos ON qsos.COL_PRIMARY_KEY = FilteredIDs.COL_PRIMARY_KEY
             INNER JOIN station_profile ON qsos.station_id = station_profile.station_id
             LEFT JOIN dxcc_entities ON qsos.col_dxcc = dxcc_entities.adif
-            LEFT JOIN lotw_users lotw ON lotw.id = (
-                SELECT lu.id
-                FROM lotw_users lu
-                WHERE lu.callsign = qsos.COL_CALL
-                ORDER BY lu.lastupload DESC, lu.id DESC
-                LIMIT 1
-            )
+            LEFT JOIN lotw_users lotw ON lotw.callsign = qsos.COL_CALL
             ORDER BY qsos.COL_TIME_ON DESC, qsos.COL_PRIMARY_KEY DESC";
     
     return $this->db->query($sql);
@@ -3166,7 +3226,7 @@ class Logbook_model extends CI_Model
     $this->db->select('COL_GRIDSQUARE');
     $this->db->where_in('station_id', $logbooks_locations_array);
     $this->db->group_start();
-    $this->db->like('COL_GRIDSQUARE', $grid);
+    $this->db->like('COL_GRIDSQUARE', $grid, 'after');
     $this->db->or_like('COL_VUCC_GRIDS', $grid);
     $this->db->group_end();
 
@@ -3196,7 +3256,7 @@ class Logbook_model extends CI_Model
     $this->db->select('COL_GRIDSQUARE');
     $this->db->where_in('station_id', $logbooks_locations_array);
     $this->db->group_start();
-    $this->db->like('SUBSTRING(COL_GRIDSQUARE, 1, 4)', substr($grid, 0, 4));
+    $this->db->like('COL_GRIDSQUARE', substr($grid, 0, 4), 'after');
     $this->db->or_like('COL_VUCC_GRIDS', substr($grid, 0, 4));
     $this->db->group_end();
 
@@ -3254,12 +3314,12 @@ class Logbook_model extends CI_Model
       $this->db->where('COL_PROP_MODE = ' . $propagation);
     }
 
-    // If date is set, we add it to the where-statement
+    // If date is set, we add it to the where-statement (sargable range)
     if ($fromdate != "") {
-      $this->db->where("date(" . $this->config->item('table_name') . ".COL_TIME_ON) >= '" . $fromdate . "'");
+      $this->db->where($this->config->item('table_name') . ".COL_TIME_ON >=", $fromdate . " 00:00:00");
     }
     if ($todate != "") {
-      $this->db->where("date(" . $this->config->item('table_name') . ".COL_TIME_ON) <= '" . $todate . "'");
+      $this->db->where($this->config->item('table_name') . ".COL_TIME_ON <=", $todate . " 23:59:59");
     }
 
     $query = $this->db->get($this->config->item('table_name'));
@@ -5150,15 +5210,67 @@ class Logbook_model extends CI_Model
   function import_bulk($records, $station_id = "0", $skipDuplicate = false, $markClublog = false, $markLotw = false, $dxccAdif = false, $markQrz = false, $markHrd = false, $skipexport = false, $operatorName = false, $apicall = false, $skipStationCheck = false)
   {
     $custom_errors = '';
-    foreach ($records as $record) {
-      $one_error = $this->logbook_model->import($record, $station_id, $skipDuplicate, $markClublog, $markLotw, $dxccAdif, $markQrz, $markHrd, $skipexport, $operatorName, $apicall, $skipStationCheck, true);
-      if ($one_error != '') {
-        $custom_errors .= $one_error . "<br/>";
+    $this->load->library('cloudlog_hooks');
+    $can_batch_insert = (
+      $skipexport
+      && !$this->cloudlog_hooks->has_handlers('qso.action.after_save')
+      && !$this->session->userdata('user_amsat_status_upload')
+      && !$this->session->userdata('user_oscarwatch_status_upload')
+    );
+
+    // Group InnoDB inserts into 250-row chunks/transactions
+    foreach (array_chunk($records, 250) as $chunk) {
+      $this->db->trans_start();
+      if ($can_batch_insert) {
+        $batch_rows = array();
+        $batch_seen = array();
+        foreach ($chunk as $record) {
+          $one_error = $this->logbook_model->import($record, $station_id, $skipDuplicate, $markClublog, $markLotw, $dxccAdif, $markQrz, $markHrd, $skipexport, $operatorName, $apicall, $skipStationCheck, true, $batch_rows, $batch_seen);
+          if ($one_error != '') {
+            $custom_errors .= $one_error . "<br/>";
+          }
+        }
+        $this->flush_import_batch($batch_rows);
+      } else {
+        foreach ($chunk as $record) {
+          $one_error = $this->logbook_model->import($record, $station_id, $skipDuplicate, $markClublog, $markLotw, $dxccAdif, $markQrz, $markHrd, $skipexport, $operatorName, $apicall, $skipStationCheck, true);
+          if ($one_error != '') {
+            $custom_errors .= $one_error . "<br/>";
+          }
+        }
       }
+      $this->db->trans_complete();
     }
     // Clear dashboard cache once after all records are imported, rather than after every single QSO
     $this->clear_dashboard_cache($station_id);
     return $custom_errors;
+  }
+
+  private function flush_import_batch(array &$batch_rows)
+  {
+    if (empty($batch_rows)) {
+      return;
+    }
+
+    // Normalize keys across all rows so CI insert_batch() always receives identical column lists
+    $all_keys = array();
+    foreach ($batch_rows as $row) {
+      foreach ($row as $k => $_) {
+        $all_keys[$k] = true;
+      }
+    }
+    $key_list = array_keys($all_keys);
+    $normalized = array();
+    foreach ($batch_rows as $row) {
+      $norm = array();
+      foreach ($key_list as $k) {
+        $norm[$k] = array_key_exists($k, $row) ? $row[$k] : null;
+      }
+      $normalized[] = $norm;
+    }
+
+    $this->db->insert_batch($this->config->item('table_name'), $normalized);
+    $batch_rows = array();
   }
   /*
      * $skipDuplicate - used in ADIF import to skip duplicate checking when importing QSOs
@@ -5168,15 +5280,15 @@ class Logbook_model extends CI_Model
      * $markHrd - used in ADIF import to mark QSOs as exported to HRDLog.net Logbook when importing QSOs
      * $skipexport - used in ADIF import to skip the realtime upload to QRZ Logbook when importing QSOs from ADIF
      */
-  function import($record, $station_id = "0", $skipDuplicate = false, $markClublog = false, $markLotw = false, $dxccAdif = false, $markQrz = false, $markHrd = false, $skipexport = false, $operatorName = false, $apicall = false, $skipStationCheck = false, $skipCacheClear = false)
+  function import($record, $station_id = "0", $skipDuplicate = false, $markClublog = false, $markLotw = false, $dxccAdif = false, $markQrz = false, $markHrd = false, $skipexport = false, $operatorName = false, $apicall = false, $skipStationCheck = false, $skipCacheClear = false, &$batch_rows = null, &$batch_seen = null)
   {
-    // be sure that station belongs to user
-    $this->load->model('stations');
-    if (!$this->stations->check_station_is_accessible($station_id) && $apicall == false) {
+    // Fetch & memoize station accessibility, profile, and country once per station_id
+    $station_ctx = $this->get_import_station_context($station_id, $apicall);
+    if (!$station_ctx['accessible']) {
       return 'Station not accessible<br>';
     }
 
-    $station_profile = $this->stations->profile_clean($station_id);
+    $station_profile = $station_ctx['profile'];
     $station_profile_call = $station_profile->station_callsign;
 
     if (($station_id != 0) && (!(isset($record['station_callsign'])))) {
@@ -5277,7 +5389,10 @@ class Logbook_model extends CI_Model
       if (isset($record['call'])) {
         $this->db->where('COL_CALL', $record['call']);
       }
-      $this->db->where("DATE_FORMAT(COL_TIME_ON, '%Y-%m-%d %H:%i') = DATE_FORMAT(\"" . $time_on . "\", '%Y-%m-%d %H:%i')");
+      // Sargable 1-minute bounds so MySQL uses idx_call_time_band instead of DATE_FORMAT()
+      $minute_prefix = substr($time_on, 0, 16);
+      $this->db->where('COL_TIME_ON >=', $minute_prefix . ':00');
+      $this->db->where('COL_TIME_ON <=', $minute_prefix . ':59');
       $this->db->where('COL_BAND', $band);
       $this->db->where('COL_MODE', $input_mode);
       $this->db->where('station_id', $station_id);
@@ -5291,6 +5406,14 @@ class Logbook_model extends CI_Model
         $record['cnty'] ?? '',
         $record['my_cnty'] ?? ''
       );
+
+      // Also check intra-batch duplicates when buffering rows for insert_batch()
+      if (!$skip && is_array($batch_seen)) {
+        $batch_key = strtoupper((string) ($record['call'] ?? '')) . '|' . $minute_prefix . '|' . strtoupper((string) $band) . '|' . strtoupper((string) $input_mode) . '|' . (string) $station_id . '|' . strtoupper((string) ($record['cnty'] ?? '')) . '|' . strtoupper((string) ($record['my_cnty'] ?? ''));
+        if (isset($batch_seen[$batch_key])) {
+          $skip = true;
+        }
+      }
     }
 
     if (!($skip)) {
@@ -5776,43 +5899,43 @@ class Logbook_model extends CI_Model
         'COL_WEB' => (!empty($record['web'])) ? $record['web'] : ''
       );
 
-      // Collect field information from the station profile table thats required for the QSO.
-      if ($station_id != "0") {
-        $this->db->select('station_profile.*, dxcc_entities.name as station_country');
-        $this->db->where('station_id', $station_id);
-        $this->db->join('dxcc_entities', 'station_profile.station_dxcc = dxcc_entities.adif', 'left outer');
-        $station_result = $this->db->get('station_profile');
+      // Apply memoized station profile fields required for the QSO
+      if ($station_id != "0" && !empty($station_ctx['station_row'])) {
+        $data['station_id'] = $station_id;
+        $row = $station_ctx['station_row'];
 
-        if ($station_result->num_rows() > 0) {
-          $data['station_id'] = $station_id;
-
-          $row = $station_result->row_array();
-
-          if (strpos(trim($row['station_gridsquare']), ',') !== false) {
-            $data['COL_MY_VUCC_GRIDS'] = strtoupper(trim($row['station_gridsquare']));
-          } else {
-            $data['COL_MY_GRIDSQUARE'] = strtoupper(trim($row['station_gridsquare']));
-          }
-
-          $data['COL_MY_CITY'] = trim($row['station_city']);
-          $data['COL_MY_IOTA'] = strtoupper(trim($row['station_iota']));
-          $data['COL_MY_SOTA_REF'] = strtoupper(trim($row['station_sota']));
-          $data['COL_MY_WWFF_REF'] = strtoupper(trim($row['station_wwff']));
-          $data['COL_MY_POTA_REF'] = $row['station_pota'] == null ? '' : $this->normalize_pota_refs($row['station_pota']);
-
-          $data['COL_STATION_CALLSIGN'] = strtoupper(trim($row['station_callsign']));
-          $data['COL_MY_DXCC'] = strtoupper(trim($row['station_dxcc']));
-          $data['COL_MY_COUNTRY'] = strtoupper(trim($row['station_country']));
-          $data['COL_MY_CNTY'] = strtoupper(trim($row['station_cnty']));
-          $data['COL_MY_CQ_ZONE'] = strtoupper(trim($row['station_cq']));
-          $data['COL_MY_ITU_ZONE'] = strtoupper(trim($row['station_itu']));
+        if (strpos(trim($row['station_gridsquare']), ',') !== false) {
+          $data['COL_MY_VUCC_GRIDS'] = strtoupper(trim($row['station_gridsquare']));
+        } else {
+          $data['COL_MY_GRIDSQUARE'] = strtoupper(trim($row['station_gridsquare']));
         }
+
+        $data['COL_MY_CITY'] = trim($row['station_city']);
+        $data['COL_MY_IOTA'] = strtoupper(trim($row['station_iota']));
+        $data['COL_MY_SOTA_REF'] = strtoupper(trim($row['station_sota']));
+        $data['COL_MY_WWFF_REF'] = strtoupper(trim($row['station_wwff']));
+        $data['COL_MY_POTA_REF'] = $row['station_pota'] == null ? '' : $this->normalize_pota_refs($row['station_pota']);
+
+        $data['COL_STATION_CALLSIGN'] = strtoupper(trim($row['station_callsign']));
+        $data['COL_MY_DXCC'] = strtoupper(trim($row['station_dxcc']));
+        $data['COL_MY_COUNTRY'] = strtoupper(trim($row['station_country']));
+        $data['COL_MY_CNTY'] = strtoupper(trim($row['station_cnty']));
+        $data['COL_MY_CQ_ZONE'] = strtoupper(trim($row['station_cq']));
+        $data['COL_MY_ITU_ZONE'] = strtoupper(trim($row['station_itu']));
       }
 
       $this->ensure_qso_distance($data, $station_profile->station_gridsquare ?? null);
 
-      // Save QSO
-      $this->add_qso($data, $skipexport);
+      // Save QSO (buffer into insert_batch() when bulk-importing without hooks)
+      if (is_array($batch_rows)) {
+        $batch_rows[] = $data;
+        if (is_array($batch_seen) && $skipDuplicate == NULL) {
+          $batch_key = strtoupper((string) ($record['call'] ?? '')) . '|' . substr($time_on, 0, 16) . '|' . strtoupper((string) $band) . '|' . strtoupper((string) $input_mode) . '|' . (string) $station_id . '|' . strtoupper((string) ($record['cnty'] ?? '')) . '|' . strtoupper((string) ($record['my_cnty'] ?? ''));
+          $batch_seen[$batch_key] = true;
+        }
+      } else {
+        $this->add_qso($data, $skipexport);
+      }
     } else {
       $my_error .= "Date/Time: " . $time_on . " Callsign: " . $record['call'] . " Band: " . $band . "  Duplicate<br>";
     }
@@ -5935,27 +6058,46 @@ class Logbook_model extends CI_Model
 
   function get_main_mode_from_mode($mode)
   {
-    return ($this->get_main_mode_if_submode($mode) == null ? $mode : $this->get_main_mode_if_submode($mode));
+    $main = $this->get_main_mode_if_submode($mode);
+    return ($main === null ? $mode : $main);
   }
 
   function get_main_mode_if_submode($mode)
   {
+    $cache_key = (string) $mode;
+    if (array_key_exists($cache_key, $this->submode_cache)) {
+      return $this->submode_cache[$cache_key];
+    }
+
     $this->db->select('mode');
     $this->db->where('submode', $mode);
+    $this->db->limit(1);
 
     $query = $this->db->get('adif_modes');
-    if ($query->num_rows() > 0) {
-      $row = $query->row_array();
-      return $row['mode'];
-    } else {
-      return null;
-    }
+    $result = ($query->num_rows() > 0) ? $query->row_array()['mode'] : null;
+    $this->submode_cache[$cache_key] = $result;
+    return $result;
   }
  
   /*
      * Check the dxxc_prefixes table and return (dxcc, country)
      */
   public function check_dxcc_table($call, $date)
+  {
+    $cache_key = strtoupper((string) $call) . '|' . substr((string) $date, 0, 10);
+    if (array_key_exists($cache_key, $this->dxcc_lookup_cache)) {
+      return $this->dxcc_lookup_cache[$cache_key];
+    }
+
+    $result = $this->check_dxcc_table_uncached($call, $date);
+    if (count($this->dxcc_lookup_cache) >= 10000) {
+      $this->dxcc_lookup_cache = array();
+    }
+    $this->dxcc_lookup_cache[$cache_key] = $result;
+    return $result;
+  }
+
+  private function check_dxcc_table_uncached($call, $date)
   {
 
     $csadditions = '/^P$|^R$|^A$|^M$|^B$/';
@@ -6022,19 +6164,26 @@ class Logbook_model extends CI_Model
 
     $len = strlen($call);
 
-    // query the table, removing a character from the right until a match
-    for ($i = $len; $i > 0; $i--) {
-      //printf("searching for %s\n", substr($call, 0, $i));
-      $dxcc_result = $this->db->select('`call`, `entity`, `adif`, `cqz`, `cont`,`lat`,`long`')
-        ->where('call', substr($call, 0, $i))
-        ->where('(start <= ', $date)
-        ->or_where("start is null)", NULL, false)
-        ->where('(end >= ', $date)
-        ->or_where("end is null)", NULL, false)
-        ->get('dxcc_prefixes');
+    // Query all candidate prefixes in a single round-trip, preferring the longest match
+    if ($len > 0) {
+      $prefixes = array();
+      for ($i = $len; $i > 0; $i--) {
+        $prefixes[] = substr($call, 0, $i);
+      }
 
-      //$dxcc_result = $this->db->query("select `call`, `entity`, `adif` from dxcc_prefixes where `call` = '".substr($call, 0, $i) ."'");
-      //print $this->db->last_query();
+      $dxcc_result = $this->db->select('`call`, `entity`, `adif`, `cqz`, `cont`,`lat`,`long`')
+        ->where_in('call', $prefixes)
+        ->group_start()
+          ->where('start <=', $date)
+          ->or_where('start IS NULL', NULL, false)
+        ->group_end()
+        ->group_start()
+          ->where('end >=', $date)
+          ->or_where('end IS NULL', NULL, false)
+        ->group_end()
+        ->order_by('CHAR_LENGTH(`call`)', 'DESC', false)
+        ->limit(1)
+        ->get('dxcc_prefixes');
 
       if ($dxcc_result->num_rows() > 0) {
         $row = $dxcc_result->row_array();
@@ -6114,19 +6263,26 @@ class Logbook_model extends CI_Model
 
       $len = strlen($call);
 
-      // query the table, removing a character from the right until a match
-      for ($i = $len; $i > 0; $i--) {
-        //printf("searching for %s\n", substr($call, 0, $i));
-        $dxcc_result = $this->db->select('*')
-          ->where('call', substr($call, 0, $i))
-          ->where('(start <= ', $date)
-          ->or_where("start is null)", NULL, false)
-          ->where('(end >= ', $date)
-          ->or_where("end is null)", NULL, false)
-          ->get('dxcc_prefixes');
+      // Query all candidate prefixes in a single round-trip, preferring the longest match
+      if ($len > 0) {
+        $prefixes = array();
+        for ($i = $len; $i > 0; $i--) {
+          $prefixes[] = substr($call, 0, $i);
+        }
 
-        //$dxcc_result = $this->db->query("select `call`, `entity`, `adif` from dxcc_prefixes where `call` = '".substr($call, 0, $i) ."'");
-        //print $this->db->last_query();
+        $dxcc_result = $this->db->select('*')
+          ->where_in('call', $prefixes)
+          ->group_start()
+            ->where('start <=', $date)
+            ->or_where('start IS NULL', NULL, false)
+          ->group_end()
+          ->group_start()
+            ->where('end >=', $date)
+            ->or_where('end IS NULL', NULL, false)
+          ->group_end()
+          ->order_by('CHAR_LENGTH(`call`)', 'DESC', false)
+          ->limit(1)
+          ->get('dxcc_prefixes');
 
         if ($dxcc_result->num_rows() > 0) {
           $row = $dxcc_result->row_array();
@@ -6278,13 +6434,17 @@ class Logbook_model extends CI_Model
 
   public function get_entity($dxcc)
   {
+    $cache_key = (string) $dxcc;
+    if (array_key_exists($cache_key, $this->dxcc_entity_cache)) {
+      return $this->dxcc_entity_cache[$cache_key];
+    }
+
     $sql = "SELECT name, cqz, lat, `long` FROM dxcc_entities WHERE adif = ?";
     $query = $this->db->query($sql, array($dxcc));
 
-    if ($query->num_rows() > 0) {
-      return $query->row_array();
-    }
-    return '';
+    $result = ($query->num_rows() > 0) ? $query->row_array() : '';
+    $this->dxcc_entity_cache[$cache_key] = $result;
+    return $result;
   }
 
   /*

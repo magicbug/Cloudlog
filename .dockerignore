@@ -1,0 +1,13 @@
+.git
+.github
+.vscode
+.idea
+node_modules
+cypress
+site
+application/logs/*.php
+assets/json/sota_summits.csv
+assets/json/pota_parks.csv
+assets/json/pota.txt
+*.log
+*.swp
