@@ -174,6 +174,7 @@ $range_end = $page_offset + $rows_count;
 					</div>
 				</div>
 
+				<div id="visitor-log-wrap">
 				<div class="table-responsive">
 					<table class="table table-hover align-middle mb-0 visitor-log-table">
 						<thead>
@@ -247,9 +248,10 @@ $range_end = $page_offset + $rows_count;
 							0 QSOs
 						<?php } ?>
 					</small>
-					<div class="pagination-links visitor-pagination">
+					<div class="pagination-links visitor-pagination" hx-boost="true" hx-select="#visitor-log-wrap" hx-target="#visitor-log-wrap" hx-swap="outerHTML" hx-push-url="true">
 						<?php echo $this->pagination->create_links(); ?>
 					</div>
+				</div>
 				</div>
 			</div>
 		</div>
@@ -350,26 +352,38 @@ $range_end = $page_offset + $rows_count;
 <script>
 document.addEventListener('DOMContentLoaded', function() {
 	var pills = document.querySelectorAll('#visitorModePills .visitor-filter-pill');
-	var rows = document.querySelectorAll('#visitorLogBody tr[data-vcat]');
-	var emptyRow = document.getElementById('visitorFilterEmpty');
 	if (!pills.length) return;
+
+	var activeFilter = 'all';
+
+	function applyVisitorFilter(filter) {
+		activeFilter = filter || 'all';
+		var rows = document.querySelectorAll('#visitorLogBody tr[data-vcat]');
+		var emptyRow = document.getElementById('visitorFilterEmpty');
+		var shown = 0;
+		rows.forEach(function(tr) {
+			var match = (activeFilter === 'all' || tr.getAttribute('data-vcat') === activeFilter);
+			tr.style.display = match ? '' : 'none';
+			if (match) shown++;
+		});
+		if (emptyRow) {
+			emptyRow.style.display = (rows.length > 0 && shown === 0) ? '' : 'none';
+		}
+	}
 
 	pills.forEach(function(btn) {
 		btn.addEventListener('click', function() {
 			var filter = this.getAttribute('data-vfilter');
 			pills.forEach(function(p) { p.classList.remove('is-active'); });
 			this.classList.add('is-active');
-
-			var shown = 0;
-			rows.forEach(function(tr) {
-				var match = (filter === 'all' || tr.getAttribute('data-vcat') === filter);
-				tr.style.display = match ? '' : 'none';
-				if (match) shown++;
-			});
-			if (emptyRow) {
-				emptyRow.style.display = (rows.length > 0 && shown === 0) ? '' : 'none';
-			}
+			applyVisitorFilter(filter);
 		});
+	});
+
+	document.body.addEventListener('htmx:afterSwap', function(e) {
+		if (e.detail && e.detail.target && e.detail.target.id === 'visitor-log-wrap') {
+			applyVisitorFilter(activeFilter);
+		}
 	});
 });
 </script>

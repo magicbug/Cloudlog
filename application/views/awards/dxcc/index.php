@@ -145,7 +145,7 @@
 }
 </style>
 
-<div class="container awards-page">
+<div class="container awards-page" data-applied-sat="<?php echo htmlspecialchars($selected_sat ?? 'All', ENT_QUOTES, 'UTF-8'); ?>">
     <?php $this->load->view('awards/components/topbar', array(
         'title' => $page_title,
         'subtitle' => 'ARRL DX Century Club &middot; Worked and confirmed DXCC entities across bands',
@@ -590,76 +590,81 @@ let currentSort = { column: null, direction: 'asc' };
 let currentModalType = 'qso'; // 'qso' or 'continent'
 
 // Satellite filter actually applied to the current results (used by the QSO drilldowns)
-const dxccAppliedSat = <?php echo json_encode($selected_sat ?? 'All'); ?>;
+function getDxccAppliedSat() {
+    var wrap = document.querySelector('.container.awards-page[data-applied-sat]');
+    return wrap ? (wrap.getAttribute('data-applied-sat') || 'All') : <?php echo json_encode($selected_sat ?? 'All'); ?>;
+}
 
 // Bootstrap is loaded in the footer, so initialise tooltips once the DOM is ready
-document.addEventListener('DOMContentLoaded', function() {
+function initDxccTooltips() {
     if (typeof bootstrap === 'undefined') return;
     document.querySelectorAll('[data-dxcc-band-tooltip="1"]').forEach(el => {
-        new bootstrap.Tooltip(el);
-    });
-});
-
-// Table sorting functionality
-document.querySelectorAll('.sortable').forEach(header => {
-    header.addEventListener('click', function() {
-        const column = parseInt(this.dataset.column);
-        const table = document.getElementById('dxcc_table');
-        const tbody = table.querySelector('tbody');
-        const rows = Array.from(tbody.querySelectorAll('tr'));
-
-        // Toggle sort direction
-        if (currentSort.column === column) {
-            currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
-        } else {
-            currentSort.column = column;
-            currentSort.direction = 'asc';
-        }
-
-        // Update header indicators
-        document.querySelectorAll('.sortable').forEach(h => h.classList.remove('asc', 'desc'));
-        this.classList.add(currentSort.direction);
-
-        // Sort rows
-        rows.sort((a, b) => {
-            const aValue = a.querySelectorAll('td')[column].textContent.trim();
-            const bValue = b.querySelectorAll('td')[column].textContent.trim();
-
-            let comparison = 0;
-            if (!isNaN(aValue) && !isNaN(bValue)) {
-                comparison = parseInt(aValue) - parseInt(bValue);
-            } else {
-                comparison = aValue.localeCompare(bValue);
-            }
-
-            return currentSort.direction === 'asc' ? comparison : -comparison;
-        });
-
-        // Reorder rows
-        rows.forEach(row => tbody.appendChild(row));
-    });
-});
-
-// Table search functionality
-const searchInput = document.getElementById('searchInput');
-if (searchInput) {
-    searchInput.addEventListener('keyup', function() {
-        const searchTerm = this.value.toLowerCase();
-        const table = document.getElementById('dxcc_table');
-        const rows = table.querySelectorAll('tbody tr');
-
-        rows.forEach(row => {
-            const name = row.querySelectorAll('td')[1].textContent.toLowerCase();
-            const prefix = row.querySelectorAll('td')[2].textContent.toLowerCase();
-            
-            if (name.includes(searchTerm) || prefix.includes(searchTerm)) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
-        });
+        bootstrap.Tooltip.getOrCreateInstance(el);
     });
 }
+document.addEventListener('DOMContentLoaded', initDxccTooltips);
+document.body.addEventListener('htmx:afterSwap', initDxccTooltips);
+
+// Table sorting functionality (delegated for HTMX compatibility)
+document.addEventListener('click', function(e) {
+    const header = e.target.closest('.sortable');
+    if (!header) return;
+    const column = parseInt(header.dataset.column);
+    const table = document.getElementById('dxcc_table');
+    if (!table) return;
+    const tbody = table.querySelector('tbody');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+
+    // Toggle sort direction
+    if (currentSort.column === column) {
+        currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+    } else {
+        currentSort.column = column;
+        currentSort.direction = 'asc';
+    }
+
+    // Update header indicators
+    document.querySelectorAll('.sortable').forEach(h => h.classList.remove('asc', 'desc'));
+    header.classList.add(currentSort.direction);
+
+    // Sort rows
+    rows.sort((a, b) => {
+        const aValue = a.querySelectorAll('td')[column].textContent.trim();
+        const bValue = b.querySelectorAll('td')[column].textContent.trim();
+
+        let comparison = 0;
+        if (!isNaN(aValue) && !isNaN(bValue)) {
+            comparison = parseInt(aValue) - parseInt(bValue);
+        } else {
+            comparison = aValue.localeCompare(bValue);
+        }
+
+        return currentSort.direction === 'asc' ? comparison : -comparison;
+    });
+
+    // Reorder rows
+    rows.forEach(row => tbody.appendChild(row));
+});
+
+// Table search functionality (delegated for HTMX compatibility)
+document.addEventListener('keyup', function(e) {
+    if (!e.target || e.target.id !== 'searchInput') return;
+    const searchTerm = e.target.value.toLowerCase();
+    const table = document.getElementById('dxcc_table');
+    if (!table) return;
+    const rows = table.querySelectorAll('tbody tr');
+
+    rows.forEach(row => {
+        const name = row.querySelectorAll('td')[1].textContent.toLowerCase();
+        const prefix = row.querySelectorAll('td')[2].textContent.toLowerCase();
+
+        if (name.includes(searchTerm) || prefix.includes(searchTerm)) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+});
 
 // Show the Satellite dropdown only while the SAT band is ticked
 function updateSatVisibility() {
@@ -839,7 +844,7 @@ function viewDxccQsosByStatus(dxcc, status) {
         data: {
             dxcc_id: dxcc,
             status: status,
-            sat: dxccAppliedSat,
+            sat: getDxccAppliedSat(),
             limit: 100
         },
         dataType: 'json',
@@ -1012,7 +1017,7 @@ function viewDxccQsos(dxcc) {
         type: 'post',
         data: {
             dxcc_id: dxcc,
-            sat: dxccAppliedSat,
+            sat: getDxccAppliedSat(),
             limit: 100
         },
         dataType: 'json',

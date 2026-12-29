@@ -25,7 +25,7 @@
 
 			<?php if ($logbooks->num_rows() > 0) { ?>
 				
-				<form method="post" action="<?php echo site_url('monthlyreport/generate'); ?>" class="mt-4">
+				<form method="post" action="<?php echo site_url('monthlyreport/generate'); ?>" hx-post="<?php echo site_url('monthlyreport/generate'); ?>" hx-select=".container" hx-target="#monthlyreport-result" hx-swap="innerHTML" hx-indicator="#monthlyreport-loading" class="mt-4">
 					
 					<div class="row mb-3">
 						<div class="col-md-6">
@@ -83,14 +83,16 @@
 					</div>
 
 					<div class="row">
-						<div class="col-md-12">
+						<div class="col-md-12 d-flex align-items-center gap-2">
 							<button type="submit" class="btn btn-primary">
 								<i class="fas fa-chart-line"></i> Generate Report
 							</button>
+							<span id="monthlyreport-loading" class="htmx-indicator small text-muted"><i class="fas fa-spinner fa-spin me-1"></i>Generating report&hellip;</span>
 						</div>
 					</div>
 
 				</form>
+				<div id="monthlyreport-result" class="mt-4"></div>
 
 			<?php } else { ?>
 				

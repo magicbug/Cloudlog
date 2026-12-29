@@ -194,23 +194,47 @@ if ($this->session->userdata('user_id') != null) {
 <?php if ($this->uri->segment(1) == "mostworked") { ?>
 <script>
 $(document).ready(function() {
-    $('#mostworked_table').DataTable({
-        "pageLength": 25,
-        "responsive": true,
-        "order": [[ 0, "asc" ]],
-        "columnDefs": [
-            { "orderable": false, "targets": 0 },
-            { "type": "num", "targets": 2 }
-        ],
-        "language": {
-            url: getDataTablesLanguageUrl()
+    function initMostWorkedTable() {
+        var $tbl = $('#mostworked_table');
+        if (!$tbl.length || $.fn.DataTable.isDataTable($tbl)) {
+            return;
+        }
+        $tbl.DataTable({
+            "pageLength": 25,
+            "responsive": true,
+            "order": [[ 0, "asc" ]],
+            "columnDefs": [
+                { "orderable": false, "targets": 0 },
+                { "type": "num", "targets": 2 }
+            ],
+            "language": {
+                url: getDataTablesLanguageUrl()
+            }
+        });
+    }
+
+    initMostWorkedTable();
+
+    document.body.addEventListener('htmx:afterSwap', function(e) {
+        if (e.detail && e.detail.target && e.detail.target.id === 'mostworked-results') {
+            initMostWorkedTable();
         }
     });
-    
+
     // Clear filters button
     $('#clear_filters').click(function() {
-        $('#mostworked_filter_form')[0].reset();
-        $('#mostworked_filter_form').submit();
+        var form = $('#mostworked_filter_form')[0];
+        if (!form) return;
+        form.reset();
+        $('#mostworked_filter_form select').each(function() {
+            this.selectedIndex = 0;
+        });
+        $('#mostworked_filter_form input[type="date"]').val('');
+        if (typeof htmx !== 'undefined') {
+            htmx.trigger(form, 'submit');
+        } else {
+            form.submit();
+        }
     });
 });
 </script>
@@ -2567,6 +2591,90 @@ $(document).ready(function() {
     })();
 </script>
 
+
+<?php if ($this->uri->segment(1) == "awards") { ?>
+<script>
+(function() {
+    if (window.__cloudlogAwardsHtmxInit) {
+        return;
+    }
+    window.__cloudlogAwardsHtmxInit = true;
+
+    function enhanceAwardForms() {
+        if (typeof htmx === 'undefined') {
+            return;
+        }
+        var containers = document.querySelectorAll('.container.awards-page');
+        for (var i = 0; i < containers.length; i++) {
+            var forms = containers[i].querySelectorAll('form[method="post"], form[method="POST"]');
+            for (var j = 0; j < forms.length; j++) {
+                var form = forms[j];
+                var action = (form.getAttribute('action') || '').trim();
+                if (!action || action.indexOf('/awards/') === -1) {
+                    continue;
+                }
+                if (action.indexOf('counties_fix') !== -1 || action.indexOf('export') !== -1 || form.hasAttribute('hx-post') || form.hasAttribute('onsubmit')) {
+                    continue;
+                }
+                form.setAttribute('hx-post', action);
+                form.setAttribute('hx-select', '.container.awards-page');
+                form.setAttribute('hx-target', 'closest .container.awards-page');
+                form.setAttribute('hx-swap', 'outerHTML');
+                htmx.process(form);
+            }
+        }
+    }
+
+    function reinitAwardTables() {
+        if (typeof $.fn.DataTable !== 'function') {
+            return;
+        }
+        ['.tabledxcc', '.tablewaja', '.tableiota'].forEach(function(sel) {
+            $(sel).each(function() {
+                if (!$.fn.DataTable.isDataTable(this)) {
+                    $(this).DataTable({
+                        pageLength: 25,
+                        responsive: false,
+                        ordering: false,
+                        scrollY: '400px',
+                        scrollCollapse: true,
+                        paging: false,
+                        scrollX: true,
+                        language: { url: getDataTablesLanguageUrl() },
+                        dom: 'Bfrtip',
+                        buttons: ['csv']
+                    });
+                }
+            });
+        });
+        $('.tablesummary').each(function() {
+            if (!$.fn.DataTable.isDataTable(this)) {
+                $(this).DataTable({
+                    info: false,
+                    searching: false,
+                    ordering: false,
+                    paging: false,
+                    language: { url: getDataTablesLanguageUrl() },
+                    dom: 'Bfrtip',
+                    buttons: ['csv']
+                });
+            }
+        });
+        if (typeof isDarkModeTheme === 'function' && isDarkModeTheme()) {
+            $('.buttons-csv').css('color', 'white');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', enhanceAwardForms);
+    document.body.addEventListener('htmx:afterSwap', function(e) {
+        if (e.detail && e.detail.target && e.detail.target.classList && e.detail.target.classList.contains('awards-page')) {
+            enhanceAwardForms();
+            reinitAwardTables();
+        }
+    });
+})();
+</script>
+<?php } ?>
 
 <?php if ($this->uri->segment(2) == "dxcc") { ?>
     <script>

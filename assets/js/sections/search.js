@@ -269,15 +269,15 @@ function searchButtonPress(eventObj) {
     loadSearchResult($('#callsign').val(), true);
 }
 
-$(document).ready(function() {
+function initCloudlogSearchPage() {
     if ($('#callsign').length) {
         renderRecentSearches();
 
-        $('#search_box').on('submit', function(e) {
+        $('#search_box').off('submit.clSearch').on('submit.clSearch', function(e) {
             searchButtonPress(e);
         });
 
-        $('#recent_searches').on('click', 'button[data-callsign]', function() {
+        $('#recent_searches').off('click.clSearch').on('click.clSearch', 'button[data-callsign]', function() {
             var callsign = $(this).attr('data-callsign') || '';
             var exact = $(this).attr('data-exact') === '1';
 
@@ -288,7 +288,7 @@ $(document).ready(function() {
             loadSearchResult(callsign, true);
         });
 
-        $('#exact_match').on('change', function() {
+        $('#exact_match').off('change.clSearch').on('change.clSearch', function() {
             var currentCallsign = normalizeSearchInput($('#callsign').val());
             if (currentCallsign !== '') {
                 loadSearchResult(currentCallsign, true);
@@ -300,4 +300,13 @@ $(document).ready(function() {
             loadSearchResult(initialSearch, false);
         }
     }
+}
+
+$(document).ready(function() {
+    initCloudlogSearchPage();
+    document.body.addEventListener('htmx:afterSwap', function(e) {
+        if (e.detail && e.detail.target && e.detail.target.id === 'searchPageWrap') {
+            initCloudlogSearchPage();
+        }
+    });
 });

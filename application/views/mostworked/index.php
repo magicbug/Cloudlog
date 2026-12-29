@@ -9,7 +9,7 @@
             <div class="card">
                 <div class="card-body">
                     <!-- Filter Form -->
-                    <form method="post" id="mostworked_filter_form">
+                    <form method="post" action="<?php echo site_url('mostworked'); ?>" id="mostworked_filter_form" hx-post="<?php echo site_url('mostworked'); ?>" hx-select="#mostworked-results" hx-target="#mostworked-results" hx-swap="outerHTML" hx-indicator="#mostworked-loading">
                         <div class="row mb-3">
                             <div class="col-md-2">
                                 <label for="band" class="form-label">Band:</label>
@@ -61,13 +61,15 @@
                             </div>
                         </div>
                         <div class="row mb-3">
-                            <div class="col-md-12">
+                            <div class="col-md-12 d-flex align-items-center gap-2">
                                 <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
                                 <button type="button" class="btn btn-secondary btn-sm" id="clear_filters">Clear Filters</button>
+                                <span id="mostworked-loading" class="htmx-indicator small text-muted"><i class="fas fa-spinner fa-spin me-1"></i>Updating&hellip;</span>
                             </div>
                         </div>
                     </form>
 
+                    <div id="mostworked-results">
                     <?php if (empty($mostworked_callsigns)) { ?>
                         <div class="alert alert-warning" role="alert">
                             <strong>No QSOs found!</strong> Make sure you have an active logbook selected and QSOs logged, or try adjusting your filters.
@@ -132,6 +134,7 @@
                             </table>
                         </div>
                     <?php } ?>
+                    </div>
                 </div>
             </div>
         </div>
