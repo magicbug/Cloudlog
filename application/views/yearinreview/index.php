@@ -66,7 +66,8 @@ $public_share_url = !empty($public_slug)
 	}
 	#yirMap {
 		width: 100%;
-		height: 360px;
+		height: 100%;
+		min-height: 400px;
 		border-radius: 0.75rem;
 	}
 </style>
@@ -182,15 +183,15 @@ $public_share_url = !empty($public_slug)
 		<!-- Animated QSO Map + Monthly Activity -->
 		<div class="row g-3 mb-4">
 			<div class="col-lg-8">
-				<div class="card h-100">
+				<div class="card h-100 d-flex flex-column">
 					<div class="card-header d-flex align-items-center justify-content-between">
 						<span class="fw-semibold small text-uppercase"><i class="fas fa-globe-europe text-primary me-2"></i>Animated QSO Map</span>
 						<button type="button" id="yirReplayMapBtn" class="btn btn-sm btn-outline-primary py-0 px-2">
 							<i class="fas fa-play me-1"></i>Replay Path
 						</button>
 					</div>
-					<div class="card-body p-2">
-						<div id="yirMap"></div>
+					<div class="card-body p-2 d-flex flex-column flex-grow-1">
+						<div id="yirMap" class="flex-grow-1"></div>
 					</div>
 				</div>
 			</div>

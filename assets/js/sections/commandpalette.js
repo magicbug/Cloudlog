@@ -121,42 +121,54 @@
 		var qLower = q.toLowerCase();
 		var groups = [];
 
-		// 1. Dynamic Callsign / Search Actions
+		// 1. Dynamic Callsign Actions (only prioritize at top when query looks like a callsign)
+		var fallbackSearchItem = null;
 		if (q.length >= 2) {
 			var callUpper = q.toUpperCase();
-			var dynamicItems = [];
 			if (looksLikeCallsign(q)) {
-				dynamicItems.push({
-					id: 'quicklog:' + callUpper,
-					type: 'quicklog',
-					label: 'Quick Log ' + callUpper,
-					subtitle: 'Open Live QSO pre-filled with ' + callUpper,
-					category: 'Callsign',
-					icon: 'fas fa-plus-circle text-primary',
+				groups.push({
+					title: 'Callsign & Quick Actions',
+					items: [
+						{
+							id: 'quicklog:' + callUpper,
+							type: 'quicklog',
+							label: 'Quick Log ' + callUpper,
+							subtitle: 'Open Live QSO pre-filled with ' + callUpper,
+							category: 'Callsign',
+							icon: 'fas fa-plus-circle text-primary',
+							call: callUpper
+						},
+						{
+							id: 'search:' + callUpper,
+							type: 'search',
+							label: 'Search logbook for "' + callUpper + '"',
+							subtitle: 'Find matching QSOs in your logbook',
+							category: 'Callsign',
+							icon: 'fas fa-search',
+							call: callUpper
+						},
+						{
+							id: 'qrz:' + callUpper,
+							type: 'external',
+							label: 'Look up ' + callUpper + ' on QRZ.com',
+							subtitle: 'Open QRZ callsign profile in a new tab',
+							category: 'Callsign',
+							icon: 'fas fa-external-link-alt',
+							href: 'https://www.qrz.com/db/' + encodeURIComponent(callUpper)
+						}
+					]
+				});
+			} else {
+				fallbackSearchItem = {
+					id: 'search:' + callUpper,
+					type: 'search',
+					label: 'Search logbook for "' + callUpper + '"',
+					subtitle: 'Find matching QSOs in your logbook',
+					category: 'Search',
+					icon: 'fas fa-search',
 					call: callUpper
-				});
+				};
 			}
-			dynamicItems.push({
-				id: 'search:' + callUpper,
-				type: 'search',
-				label: 'Search logbook for "' + callUpper + '"',
-				subtitle: 'Find matching QSOs in your logbook',
-				category: 'Callsign',
-				icon: 'fas fa-search',
-				call: callUpper
-			});
-			if (looksLikeCallsign(q)) {
-				dynamicItems.push({
-					id: 'qrz:' + callUpper,
-					type: 'external',
-					label: 'Look up ' + callUpper + ' on QRZ.com',
-					subtitle: 'Open QRZ callsign profile in a new tab',
-					category: 'Callsign',
-					icon: 'fas fa-external-link-alt',
-					href: 'https://www.qrz.com/db/' + encodeURIComponent(callUpper)
-				});
-			}
-			groups.push({ title: 'Callsign & Quick Actions', items: dynamicItems });
 		}
 
 		// 2. Switch Station Profile
@@ -223,6 +235,13 @@
 			groups.push({
 				title: qLower ? 'Pages & Tools' : 'Jump to Page',
 				items: matchedNav.slice(0, qLower ? 20 : 12)
+			});
+		}
+
+		if (fallbackSearchItem) {
+			groups.push({
+				title: 'Logbook Search',
+				items: [fallbackSearchItem]
 			});
 		}
 
