@@ -21,7 +21,7 @@ $format_dt = function ($val) {
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-4 border-bottom">
 		<div>
 			<div class="d-flex align-items-center gap-2 flex-wrap">
-				<h2 class="h4 mb-0 fw-bold"><i class="fas fa-heartbeat text-primary me-2"></i>Logbook Health &amp; Sync Center</h2>
+				<h2 class="h4 mb-0 fw-bold"><i class="fas fa-heartbeat text-primary me-2"></i>Logbook Health &amp; Sync Centre</h2>
 				<span class="badge <?php echo $badge['class']; ?>">
 					<i class="<?php echo $badge['icon']; ?> me-1"></i><?php echo $badge['label']; ?>
 				</span>

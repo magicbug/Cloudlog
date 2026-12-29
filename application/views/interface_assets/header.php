@@ -541,7 +541,7 @@
 
 										<div class="nav-mega-col">
 											<h6 class="dropdown-header">Sync &amp; Logbooks</h6>
-											<a class="dropdown-item" href="<?php echo site_url('synccenter'); ?>" title="Logbook Health &amp; Sync Center"><i class="fas fa-heartbeat"></i> Logbook Health &amp; Sync Center</a>
+											<a class="dropdown-item" href="<?php echo site_url('synccenter'); ?>" title="Logbook Health &amp; Sync Centre"><i class="fas fa-heartbeat"></i> Logbook Health &amp; Sync Centre</a>
 											<a class="dropdown-item" href="<?php echo site_url('adif'); ?>" title="Amateur Data Interchange Format (ADIF) import / export"><i class="fas fa-sync-alt"></i> <?php echo lang('menu_adif_import_export'); ?></a>
 											<a class="dropdown-item" href="<?php echo site_url('lotw'); ?>" title="Synchronise with Logbook of the World (LoTW)"><i class="fas fa-sync"></i> <?php echo lang('menu_logbook_of_the_world'); ?></a>
 											<a class="dropdown-item" href="<?php echo site_url('eqsl/import'); ?>" title="eQSL import / export"><i class="fas fa-sync"></i> <?php echo lang('menu_eqsl_import_export'); ?></a>

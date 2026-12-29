@@ -17,7 +17,7 @@ class Synccenter extends CI_Controller
 	public function index()
 	{
 		$data = $this->build_health_payload();
-		$data['page_title'] = 'Logbook Health & Sync Center';
+		$data['page_title'] = 'Logbook Health & Sync Centre';
 
 		$this->load->view('interface_assets/header', $data);
 		$this->load->view('synccenter/index', $data);
