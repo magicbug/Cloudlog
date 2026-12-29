@@ -14,51 +14,67 @@ $public_share_url = !empty($public_slug)
 ?>
 
 <style>
-	.yir-hero {
-		background: linear-gradient(135deg, #0d6efd 0%, #4f46e5 52%, #0f172a 100%);
-		color: #ffffff;
-		border-radius: 1rem;
-		padding: 1.75rem 2rem;
-		position: relative;
-		overflow: hidden;
+	.yir-header-card {
+		border-left: 4px solid var(--bs-primary, #0d6efd);
 	}
-	.yir-hero::after {
-		content: "";
-		position: absolute;
-		right: -60px;
-		top: -60px;
-		width: 240px;
-		height: 240px;
-		border-radius: 50%;
-		background: rgba(255, 255, 255, 0.08);
-		pointer-events: none;
+	.yir-callsign {
+		font-size: 2rem;
+		font-weight: 800;
+		letter-spacing: 0.02em;
+		line-height: 1.15;
+	}
+	.yir-total-val {
+		font-size: 2.35rem;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+		line-height: 1.05;
+	}
+	.yir-kpi-label {
+		font-size: 0.78rem;
+		font-weight: 600;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+		color: var(--bs-secondary-color, #6c757d);
 	}
 	.yir-kpi-val {
 		font-size: 1.85rem;
-		font-weight: 800;
+		font-weight: 700;
 		font-variant-numeric: tabular-nums;
-		line-height: 1.1;
+		line-height: 1.15;
+	}
+	.yir-bar-row {
+		font-size: 0.9rem;
+		font-variant-numeric: tabular-nums;
 	}
 	.yir-spark {
 		display: grid;
 		grid-template-columns: repeat(12, 1fr);
-		gap: 0.4rem;
+		gap: 0.45rem;
 		align-items: end;
-		height: 110px;
+		height: 120px;
 	}
 	.yir-spark-col {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 0.25rem;
+		gap: 0.3rem;
 		height: 100%;
 		justify-content: flex-end;
+	}
+	.yir-spark-val {
+		font-size: 0.78rem;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+	.yir-spark-lbl {
+		font-size: 0.8rem;
+		color: var(--bs-secondary-color, #6c757d);
 	}
 	.yir-spark-bar {
 		width: 100%;
 		min-height: 4px;
-		border-radius: 0.35rem 0.35rem 0.15rem 0.15rem;
-		background: linear-gradient(180deg, #0d6efd, #6366f1);
+		border-radius: 0.3rem 0.3rem 0.1rem 0.1rem;
+		background-color: var(--bs-primary, #0d6efd);
 		transition: opacity 150ms ease;
 	}
 	.yir-spark-bar:hover {
@@ -68,7 +84,7 @@ $public_share_url = !empty($public_slug)
 		width: 100%;
 		height: 100%;
 		min-height: 400px;
-		border-radius: 0.75rem;
+		border-radius: 0.5rem;
 	}
 </style>
 
@@ -101,23 +117,25 @@ $public_share_url = !empty($public_slug)
 		</div>
 	</div>
 
-	<!-- Hero Wrapped Banner -->
-	<div class="yir-hero shadow-sm mb-4">
-		<div class="row align-items-center g-3">
-			<div class="col-md-8">
-				<div class="small text-uppercase fw-semibold opacity-75 mb-1">
-					<i class="fas fa-sparkles me-1"></i>Shack Wrapped &middot; <?php echo htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8'); ?>
+	<!-- Clean Cloudlog-Native Summary Header Card -->
+	<div class="card yir-header-card mb-4">
+		<div class="card-body py-3 px-4">
+			<div class="row align-items-center g-3">
+				<div class="col-md-8">
+					<div class="yir-kpi-label mb-1">
+						Year in Review &middot; <?php echo htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8'); ?>
+					</div>
+					<h1 class="yir-callsign mb-1"><?php echo str_replace('0', '&Oslash;', htmlspecialchars($callsign, ENT_QUOTES, 'UTF-8')); ?></h1>
+					<p class="mb-0 text-muted">
+						<?php echo htmlspecialchars($logbook_name, ENT_QUOTES, 'UTF-8'); ?>
+						<?php if ($station_grid !== '') { ?> &middot; QTH <strong><?php echo htmlspecialchars($station_grid, ENT_QUOTES, 'UTF-8'); ?></strong><?php } ?>
+						&middot; <?php echo number_format($unique_callsigns); ?> unique stations across <?php echo number_format($active_days); ?> active day<?php echo $active_days === 1 ? '' : 's'; ?>
+					</p>
 				</div>
-				<h1 class="display-6 fw-bold font-monospace mb-1"><?php echo str_replace('0', '&Oslash;', htmlspecialchars($callsign, ENT_QUOTES, 'UTF-8')); ?></h1>
-				<p class="mb-0 opacity-75 small">
-					<?php echo htmlspecialchars($logbook_name, ENT_QUOTES, 'UTF-8'); ?>
-					<?php if ($station_grid !== '') { ?> &middot; QTH <?php echo htmlspecialchars($station_grid, ENT_QUOTES, 'UTF-8'); ?><?php } ?>
-					&middot; <?php echo number_format($unique_callsigns); ?> unique stations worked across <?php echo number_format($active_days); ?> active day<?php echo $active_days === 1 ? '' : 's'; ?>
-				</p>
-			</div>
-			<div class="col-md-4 text-md-end">
-				<div class="display-5 fw-bold font-monospace mb-0"><?php echo number_format($total_qsos); ?></div>
-				<div class="small text-uppercase opacity-75">Total QSOs Logged</div>
+				<div class="col-md-4 text-md-end">
+					<div class="yir-total-val text-primary mb-1"><?php echo number_format($total_qsos); ?></div>
+					<div class="yir-kpi-label">Total QSOs Logged</div>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -136,7 +154,7 @@ $public_share_url = !empty($public_slug)
 			<div class="col-6 col-lg-3">
 				<div class="card h-100">
 					<div class="card-body">
-						<div class="small text-muted text-uppercase fw-semibold">DXCC Entities</div>
+						<div class="yir-kpi-label">DXCC Entities</div>
 						<div class="yir-kpi-val mt-1"><?php echo number_format($dxcc_worked); ?></div>
 						<div class="small text-success mt-1">+<?php echo number_format($new_dxcc_count); ?> brand new</div>
 					</div>
@@ -145,7 +163,7 @@ $public_share_url = !empty($public_slug)
 			<div class="col-6 col-lg-3">
 				<div class="card h-100">
 					<div class="card-body">
-						<div class="small text-muted text-uppercase fw-semibold">Grids Worked</div>
+						<div class="yir-kpi-label">Grids Worked</div>
 						<div class="yir-kpi-val mt-1"><?php echo number_format($grids_worked); ?></div>
 						<div class="small text-muted mt-1">4-char Maidenhead</div>
 					</div>
@@ -154,7 +172,7 @@ $public_share_url = !empty($public_slug)
 			<div class="col-6 col-lg-3">
 				<div class="card h-100">
 					<div class="card-body">
-						<div class="small text-muted text-uppercase fw-semibold">Longest Streak</div>
+						<div class="yir-kpi-label">Longest Streak</div>
 						<div class="yir-kpi-val mt-1"><?php echo (int) $longest_streak; ?> <span class="fs-6 fw-normal text-muted">day<?php echo $longest_streak === 1 ? '' : 's'; ?></span></div>
 						<div class="small text-muted mt-1">
 							<?php if ($busiest_day) { ?>Peak: <?php echo (int) $busiest_day['count']; ?> QSOs on <?php echo htmlspecialchars($busiest_day['date'], ENT_QUOTES, 'UTF-8'); ?><?php } ?>
@@ -165,11 +183,11 @@ $public_share_url = !empty($public_slug)
 			<div class="col-6 col-lg-3">
 				<div class="card h-100">
 					<div class="card-body">
-						<div class="small text-muted text-uppercase fw-semibold">Furthest DX</div>
+						<div class="yir-kpi-label">Furthest DX</div>
 						<?php if ($furthest) { ?>
 							<div class="yir-kpi-val mt-1 text-primary"><?php echo number_format($furthest['distance'], 0); ?> <span class="fs-6 fw-normal"><?php echo htmlspecialchars($furthest['unit'], ENT_QUOTES, 'UTF-8'); ?></span></div>
-							<div class="small text-muted mt-1 font-monospace">
-								<?php echo str_replace('0', '&Oslash;', htmlspecialchars($furthest['call'], ENT_QUOTES, 'UTF-8')); ?> &middot; <?php echo htmlspecialchars($furthest['band'] . ' ' . $furthest['mode'], ENT_QUOTES, 'UTF-8'); ?>
+							<div class="small text-muted mt-1">
+								<strong><?php echo str_replace('0', '&Oslash;', htmlspecialchars($furthest['call'], ENT_QUOTES, 'UTF-8')); ?></strong> &middot; <?php echo htmlspecialchars($furthest['band'] . ' ' . $furthest['mode'], ENT_QUOTES, 'UTF-8'); ?>
 							</div>
 						<?php } else { ?>
 							<div class="yir-kpi-val mt-1 text-muted">—</div>
@@ -185,7 +203,7 @@ $public_share_url = !empty($public_slug)
 			<div class="col-lg-8">
 				<div class="card h-100 d-flex flex-column">
 					<div class="card-header d-flex align-items-center justify-content-between">
-						<span class="fw-semibold small text-uppercase"><i class="fas fa-globe-europe text-primary me-2"></i>Animated QSO Map</span>
+						<span class="fw-semibold"><i class="fas fa-globe-europe text-primary me-2"></i>Animated QSO Map</span>
 						<button type="button" id="yirReplayMapBtn" class="btn btn-sm btn-outline-primary py-0 px-2">
 							<i class="fas fa-play me-1"></i>Replay Path
 						</button>
@@ -199,19 +217,19 @@ $public_share_url = !empty($public_slug)
 			<div class="col-lg-4 d-flex flex-column gap-3">
 				<!-- Top Bands -->
 				<div class="card">
-					<div class="card-header fw-semibold small text-uppercase"><i class="fas fa-wave-square text-primary me-2"></i>Top Bands</div>
+					<div class="card-header fw-semibold"><i class="fas fa-wave-square text-primary me-2"></i>Top Bands</div>
 					<div class="card-body py-3">
 						<?php
 						$max_band = !empty($top_bands) ? max($top_bands) : 1;
 						foreach ($top_bands as $b_name => $b_cnt) {
 							$w = round(($b_cnt / $max_band) * 100);
 						?>
-							<div class="mb-2">
-								<div class="d-flex justify-content-between small">
-									<span class="fw-semibold font-monospace"><?php echo htmlspecialchars($b_name, ENT_QUOTES, 'UTF-8'); ?></span>
-									<span class="text-muted font-monospace"><?php echo number_format($b_cnt); ?></span>
+							<div class="mb-2 yir-bar-row">
+								<div class="d-flex justify-content-between">
+									<span class="fw-semibold"><?php echo htmlspecialchars($b_name, ENT_QUOTES, 'UTF-8'); ?></span>
+									<span class="text-muted"><?php echo number_format($b_cnt); ?></span>
 								</div>
-								<div class="progress" style="height: 6px;">
+								<div class="progress mt-1" style="height: 6px;">
 									<div class="progress-bar bg-primary" style="width: <?php echo $w; ?>%;"></div>
 								</div>
 							</div>
@@ -221,19 +239,19 @@ $public_share_url = !empty($public_slug)
 
 				<!-- Top Modes -->
 				<div class="card">
-					<div class="card-header fw-semibold small text-uppercase"><i class="fas fa-broadcast-tower text-primary me-2"></i>Top Modes</div>
+					<div class="card-header fw-semibold"><i class="fas fa-broadcast-tower text-primary me-2"></i>Top Modes</div>
 					<div class="card-body py-3">
 						<?php
 						$max_mode = !empty($top_modes) ? max($top_modes) : 1;
 						foreach ($top_modes as $m_name => $m_cnt) {
 							$w = round(($m_cnt / $max_mode) * 100);
 						?>
-							<div class="mb-2">
-								<div class="d-flex justify-content-between small">
-									<span class="fw-semibold font-monospace"><?php echo htmlspecialchars($m_name, ENT_QUOTES, 'UTF-8'); ?></span>
-									<span class="text-muted font-monospace"><?php echo number_format($m_cnt); ?></span>
+							<div class="mb-2 yir-bar-row">
+								<div class="d-flex justify-content-between">
+									<span class="fw-semibold"><?php echo htmlspecialchars($m_name, ENT_QUOTES, 'UTF-8'); ?></span>
+									<span class="text-muted"><?php echo number_format($m_cnt); ?></span>
 								</div>
-								<div class="progress" style="height: 6px;">
+								<div class="progress mt-1" style="height: 6px;">
 									<div class="progress-bar bg-success" style="width: <?php echo $w; ?>%;"></div>
 								</div>
 							</div>
@@ -246,7 +264,7 @@ $public_share_url = !empty($public_slug)
 		<!-- Monthly Cadence Sparkline -->
 		<?php if ($selected_month === 0) { ?>
 			<div class="card mb-4">
-				<div class="card-header fw-semibold small text-uppercase"><i class="fas fa-calendar-alt text-primary me-2"></i>Monthly Activity — <?php echo (int) $selected_year; ?></div>
+				<div class="card-header fw-semibold"><i class="fas fa-calendar-alt text-primary me-2"></i>Monthly Activity — <?php echo (int) $selected_year; ?></div>
 				<div class="card-body">
 					<div class="yir-spark">
 						<?php foreach ($month_names as $m_num => $m_lbl) {
@@ -254,9 +272,9 @@ $public_share_url = !empty($public_slug)
 							$h = $cnt > 0 ? max(8, round(($cnt / $max_month_qso) * 100)) : 4;
 						?>
 							<div class="yir-spark-col" title="<?php echo $m_lbl . ': ' . number_format($cnt) . ' QSOs'; ?>">
-								<span class="small text-muted font-monospace" style="font-size: 0.68rem;"><?php echo $cnt > 0 ? number_format($cnt) : ''; ?></span>
+								<span class="yir-spark-val text-muted"><?php echo $cnt > 0 ? number_format($cnt) : ''; ?></span>
 								<div class="yir-spark-bar" style="height: <?php echo $h; ?>%; opacity: <?php echo $cnt > 0 ? '1' : '0.2'; ?>;"></div>
-								<span class="small text-muted" style="font-size: 0.72rem;"><?php echo $m_lbl; ?></span>
+								<span class="yir-spark-lbl"><?php echo $m_lbl; ?></span>
 							</div>
 						<?php } ?>
 					</div>
