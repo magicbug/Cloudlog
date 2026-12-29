@@ -8,10 +8,97 @@ function oqrsPublicPayload(extra) {
     return data;
 }
 
+function oqrsNormalizeTimeField(raw_time) {
+    var raw = String(raw_time == null ? '' : raw_time).trim();
+    if (raw.match(/^[0-9]$/)) {
+        raw = '0' + raw;
+    }
+    if (raw.match(/^[0-9]{3}$/)) {
+        raw = '0' + raw;
+    }
+    if (raw.match(/^(?:[01]\d|2[0-3])[0-5]\d$/)) {
+        return raw.substring(0, 2) + ':' + raw.substring(2, 4);
+    }
+    return raw;
+}
+
+function oqrsBindQsotimeFields($root) {
+    var $scope = $root || $(document);
+    $scope.find('.qsotime').off('change.oqrs').on('change.oqrs', function() {
+        $(this).val(oqrsNormalizeTimeField($(this).val()));
+    });
+}
+
+function oqrsShowSaveAlert(level, message) {
+    $(".alertinfo").remove();
+    $(".searchinfo").prepend('<div class="alertinfo"><br /><div class="alert alert-' + level + '"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>' + $('<div>').text(message).html() + '</div></div>');
+}
+
+function oqrsParseSaveResponse(xhr) {
+    var payload = { success: false, message: 'The request could not be saved. Please try again.' };
+    if (xhr.responseJSON) {
+        return xhr.responseJSON;
+    }
+    if (xhr.responseText) {
+        try {
+            return JSON.parse(xhr.responseText);
+        } catch (e) {
+            return payload;
+        }
+    }
+    return payload;
+}
+
+function oqrsOnSaveComplete(data, successMessage) {
+    var message = successMessage;
+    if (data && data.partial && data.message) {
+        message = data.message;
+    }
+    $(".resulttable").empty();
+    $(".stationinfo .oqrs-station-status").remove();
+    $(".searchinfo").empty();
+    $(".stationinfo").prepend('<div class="oqrs-station-status"><br /><div class="alert alert-success"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>' + $('<div>').text(message).html() + '</div></div>');
+}
+
+function oqrsPostSaveRequest(url, payload, successMessage, $submitButton) {
+    var $button = $submitButton || $();
+    if ($button.length) {
+        $button.prop('disabled', true);
+    }
+    $.ajax({
+        url: url,
+        type: 'post',
+        data: oqrsPublicPayload(payload),
+        dataType: 'json',
+        success: function(data) {
+            if (data && data.success) {
+                oqrsOnSaveComplete(data, successMessage);
+            } else {
+                if ($button.length) {
+                    $button.prop('disabled', false);
+                }
+                oqrsShowSaveAlert('danger', (data && data.message) ? data.message : 'The request could not be saved.');
+            }
+        },
+        error: function(xhr) {
+            if ($button.length) {
+                $button.prop('disabled', false);
+            }
+            var data = oqrsParseSaveResponse(xhr);
+            if (xhr.status === 422 && data.success) {
+                oqrsOnSaveComplete(data, data.message || successMessage);
+                return;
+            }
+            oqrsShowSaveAlert('danger', data.message || 'The request could not be saved.');
+        }
+    });
+}
+
 function loadStationInfo() {
 	station_id = $("#station").val();
     $(".resulttable").empty();
     $(".searchinfo").empty();
+    $(".stationinfo .oqrs-station-status").remove();
     $.ajax({
         url: base_url+'index.php/oqrs/get_station_info',
         type: 'post',
@@ -34,7 +121,7 @@ function loadStationInfo() {
                 }
                 });
             } else {
-                $(".stationinfo").append("No QSOs for this callsign was found!");
+                $(".stationinfo").prepend('<div class="oqrs-station-status">No QSOs for this station were found.</div>');
             }
         }
     });
@@ -62,16 +149,7 @@ function searchOqrsGrouped() {
         }),
         success: function (data) {
             $(".searchinfo").append(data);
-            $('.qsotime').change(function() {
-                var raw_time = $(this).val();
-                if(raw_time.match(/^\d\[0-6]d$/)) {
-                    raw_time = "0"+raw_time;
-                }
-                if(raw_time.match(/^[012]\d[0-5]\d$/)) {
-                    raw_time = raw_time.substring(0,2)+":"+raw_time.substring(2,4);
-                    $(this).val(raw_time);
-                }
-            });
+            oqrsBindQsotimeFields($(".searchinfo"));
             $('.result-table').DataTable({
                 "pageLength": 25,
                 responsive: false,
@@ -89,6 +167,7 @@ function searchOqrsGrouped() {
             var input = document.getElementById("emailInput");
 
             // Execute a function when the user presses a key on the keyboard
+            if (input) {
             input.addEventListener("keypress", function(event) {
             // If the user presses the "Enter" key on the keyboard
             if (event.key === "Enter") {
@@ -98,6 +177,7 @@ function searchOqrsGrouped() {
                 document.getElementById("requestGroupedSubmit").click();
             }
             });
+            }
         }
     });
 }
@@ -109,16 +189,7 @@ function notInLog() {
         data: oqrsPublicPayload({'station_id': station_id, 'callsign': $("#oqrssearch").val().toUpperCase()}),
         success: function(html) {
             $(".searchinfo").html(html);
-            $('.qsotime').change(function() {
-                var raw_time = $(this).val();
-                if(raw_time.match(/^\d\[0-6]d$/)) {
-                    raw_time = "0"+raw_time;
-                }
-                if(raw_time.match(/^[012]\d[0-5]\d$/)) {
-                    raw_time = raw_time.substring(0,2)+":"+raw_time.substring(2,4);
-                    $(this).val(raw_time);
-                }
-            });
+            oqrsBindQsotimeFields($(".searchinfo"));
         }
     });
 }
@@ -146,21 +217,18 @@ function saveNotInLogRequest() {
         if (qsos.length === 0) {
             $(".searchinfo").prepend('<div class="alertinfo"><br /><div class="alert alert-warning"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>You need to fill the QSO information before submitting a request!</div></div>');
         } else {
-            $.ajax({
-                url: base_url+'index.php/oqrs/save_not_in_log',
-                type: 'post',
-                data: oqrsPublicPayload({ 'station_id': station_id,
-                        'callsign': $("#oqrssearch").val().toUpperCase(),
-                        'email': $("#emailInput").val(),
-                        'message': $("#messageInput").val(),
-                        'qsos': qsos
-                }),
-                success: function (data) {
-                    $(".stationinfo").empty();
-                    $(".searchinfo").empty();
-                    $(".stationinfo").append('<br /><div class="alert alert-success"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>Your not in log query has been saved!</div>');
-                }
-            });
+            oqrsPostSaveRequest(
+                base_url + 'index.php/oqrs/save_not_in_log',
+                {
+                    'station_id': station_id,
+                    'callsign': $("#oqrssearch").val().toUpperCase(),
+                    'email': $("#emailInput").val(),
+                    'message': $("#messageInput").val(),
+                    'qsos': qsos
+                },
+                'Your not in log query has been saved!',
+                $('.searchinfo button[onclick*="saveNotInLogRequest"]')
+            );
         }
     }
 }
@@ -180,16 +248,7 @@ function oqrsAddLine() {
     $row.append($iterator, $date, $time, $band, $mode);
 
     $myTable.append($row);
-    $('.qsotime').change(function() {
-        var raw_time = $(this).val();
-        if(raw_time.match(/^\d\[0-6]d$/)) {
-            raw_time = "0"+raw_time;
-        }
-        if(raw_time.match(/^[012]\d[0-5]\d$/)) {
-            raw_time = raw_time.substring(0,2)+":"+raw_time.substring(2,4);
-            $(this).val(raw_time);
-        }
-    });
+    oqrsBindQsotimeFields($row);
 }
 
 function requestOqrs() {
@@ -200,16 +259,7 @@ function requestOqrs() {
         success: function(html) {
             $(".searchinfo").html(html);
             /* time input shortcut */
-            $('.qsotime').change(function() {
-                var raw_time = $(this).val();
-                if(raw_time.match(/^\d\[0-6]d$/)) {
-                    raw_time = "0"+raw_time;
-                }
-                if(raw_time.match(/^[012]\d[0-5]\d$/)) {
-                    raw_time = raw_time.substring(0,2)+":"+raw_time.substring(2,4);
-                    $(this).val(raw_time);
-                }
-            });
+            oqrsBindQsotimeFields($(".searchinfo"));
             $('.result-table').DataTable({
                 "pageLength": 25,
                 responsive: false,
@@ -226,6 +276,7 @@ function requestOqrs() {
             var input = document.getElementById("emailInput");
 
             // Execute a function when the user presses a key on the keyboard
+            if (input) {
             input.addEventListener("keypress", function(event) {
             // If the user presses the "Enter" key on the keyboard
             if (event.key === "Enter") {
@@ -235,6 +286,7 @@ function requestOqrs() {
                 document.getElementById("requestSubmit").click();
             }
             });
+            }
         }
     });
 }
@@ -263,23 +315,19 @@ function submitOqrsRequest() {
         if (qsos.length === 0) {
             $(".searchinfo").prepend('<div class="alertinfo"><br /><div class="alert alert-warning"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>You need to fill the QSO information before submitting a request!</div></div>');
         } else {
-            $.ajax({
-                url: base_url+'index.php/oqrs/save_oqrs_request',
-                type: 'post',
-                data: oqrsPublicPayload({ 'station_id': station_id,
-                        'callsign': $("#oqrssearch").val().toUpperCase(),
-                        'email': $("#emailInput").val(),
-                        'message': $("#messageInput").val(),
-                        'qsos': qsos,
-                        'qslroute': $('input[name="qslroute"]:checked').val()
-                }),
-                success: function (data) {
-                    $(".resulttable").empty();
-                    $(".stationinfo").empty();
-                    $(".searchinfo").empty();
-                    $(".stationinfo").append('<br /><div class="alert alert-success"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>Your QSL request has been saved!</div>');
-                }
-            });
+            oqrsPostSaveRequest(
+                base_url + 'index.php/oqrs/save_oqrs_request',
+                {
+                    'station_id': station_id,
+                    'callsign': $("#oqrssearch").val().toUpperCase(),
+                    'email': $("#emailInput").val(),
+                    'message': $("#messageInput").val(),
+                    'qsos': qsos,
+                    'qslroute': $('input[name="qslroute"]:checked').val()
+                },
+                'Your QSL request has been saved!',
+                $('#requestSubmit')
+            );
         }
     }
 }
@@ -310,22 +358,18 @@ function submitOqrsRequestGrouped() {
         if (qsos.length === 0) {
             $(".searchinfo").prepend('<div class="alertinfo"><br /><div class="alert alert-warning"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>You need to fill the QSO information before submitting a request!</div></div>');
         } else {
-            $.ajax({
-                url: base_url+'index.php/oqrs/save_oqrs_request_grouped',
-                type: 'post',
-                data: oqrsPublicPayload({
-                        'callsign': $("#oqrssearch").val().toUpperCase(),
-                        'email': $("#emailInput").val(),
-                        'message': $("#messageInput").val(),
-                        'qsos': qsos,
-                        'qslroute': $('input[name="qslroute"]:checked').val()
-                }),
-                success: function (data) {
-                    $(".stationinfo").empty();
-                    $(".searchinfo").empty();
-                    $(".stationinfo").append('<br /><div class="alert alert-success"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>Your QSL request has been saved!</div>');
-                }
-            });
+            oqrsPostSaveRequest(
+                base_url + 'index.php/oqrs/save_oqrs_request_grouped',
+                {
+                    'callsign': $("#oqrssearch").val().toUpperCase(),
+                    'email': $("#emailInput").val(),
+                    'message': $("#messageInput").val(),
+                    'qsos': qsos,
+                    'qslroute': $('input[name="qslroute"]:checked').val()
+                },
+                'Your QSL request has been saved!',
+                $('#requestGroupedSubmit')
+            );
         }
     }
 }
@@ -653,3 +697,4 @@ function addQsoToPrintQueue(id) {
 		}
 	});
 }
+

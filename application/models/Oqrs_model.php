@@ -1,6 +1,11 @@
 <?php
 
 class Oqrs_model extends CI_Model {
+	const OQRS_TIME_MATCH_SECONDS = 1800;
+	const OQRS_BAND_MAX_LENGTH = 10;
+	const OQRS_MODE_MAX_LENGTH = 12;
+	const OQRS_EMAIL_MAX_LENGTH = 254;
+
 	private function normalize_location_ids($location_list) {
 		if (empty($location_list)) {
 			return array();
@@ -29,6 +34,16 @@ class Oqrs_model extends CI_Model {
 
     function get_oqrs_stations() {
         $this->db->where('oqrs', "1");
+		return $this->db->get('station_profile');
+	}
+
+	function get_oqrs_stations_for_user($user_id) {
+		$user_id = (int) $user_id;
+		if ($user_id < 1) {
+			return $this->db->get_where('station_profile', array('station_id' => 0));
+		}
+		$this->db->where('oqrs', '1');
+		$this->db->where('user_id', $user_id);
 		return $this->db->get('station_profile');
 	}
 
@@ -75,7 +90,151 @@ class Oqrs_model extends CI_Model {
 			$this->db->where('station_logbooks_relationship.station_logbook_id', (int) $identity['logbook_id']);
 		}
 
-		return $this->db->get()->num_rows() === 1;
+		return $this->db->get()->num_rows() > 0;
+	}
+
+	public function clean_oqrs_email_for_storage($email) {
+		if (is_array($email) || is_object($email)) {
+			return '';
+		}
+		$email = str_replace(array("\r", "\n", "\0"), '', trim((string) $email));
+		if (strlen($email) > self::OQRS_EMAIL_MAX_LENGTH) {
+			$email = substr($email, 0, self::OQRS_EMAIL_MAX_LENGTH);
+		}
+		return xss_clean($email);
+	}
+
+	public function sanitize_oqrs_email_for_reply($email) {
+		$email = $this->clean_oqrs_email_for_storage($email);
+		if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+			return '';
+		}
+		return $email;
+	}
+
+	private function oqrs_scalar_string($value, $max_length) {
+		if (is_array($value) || is_object($value)) {
+			return false;
+		}
+		$string = trim((string) $value);
+		if ($string === '' || strlen($string) > $max_length) {
+			return false;
+		}
+		return $string;
+	}
+
+	private function clean_oqrs_note($message) {
+		if (is_array($message) || is_object($message)) {
+			return '';
+		}
+		return xss_clean((string) $message);
+	}
+
+	private function normalize_qsl_route($route) {
+		if (is_array($route) || is_object($route)) {
+			return 'B';
+		}
+		$route = strtoupper(substr(trim((string) $route), 0, 1));
+		if (!in_array($route, array('B', 'D', 'E'), true)) {
+			$route = 'B';
+		}
+		return $route;
+	}
+
+	public function normalize_oqrs_time_value($time) {
+		if (is_array($time) || is_object($time)) {
+			return false;
+		}
+		$raw = trim((string) $time);
+		if ($raw === '') {
+			return false;
+		}
+		if (preg_match('/^(\d):([0-5]\d)$/', $raw, $matches)) {
+			$raw = '0' . $matches[1] . ':' . $matches[2];
+		}
+		if (preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $raw, $matches)) {
+			return sprintf('%02d:%02d:00', (int) $matches[1], (int) $matches[2]);
+		}
+		if (preg_match('/^([01]\d|2[0-3])([0-5]\d)$/', $raw, $matches)) {
+			return sprintf('%02d:%02d:00', (int) $matches[1], (int) $matches[2]);
+		}
+		if (preg_match('/^([01]?\d)([0-5]\d)$/', $raw, $matches)) {
+			return sprintf('%02d:%02d:00', (int) $matches[1], (int) $matches[2]);
+		}
+		if (preg_match('/^([01]?\d|2[0-3]):([0-5]\d):([0-5]\d)$/', $raw, $matches)) {
+			return sprintf('%02d:%02d:%02d', (int) $matches[1], (int) $matches[2], (int) $matches[3]);
+		}
+		return false;
+	}
+
+	public function oqrs_time_match_sql($time_expression, $time_value) {
+		$normalized = $this->normalize_oqrs_time_value($time_value);
+		if ($normalized === false) {
+			return '1 = 0';
+		}
+		$escaped_time = $this->db->escape($normalized);
+		return 'ABS(TIME_TO_SEC(TIMEDIFF(' . $time_expression . ', ' . $escaped_time . '))) <= ' . (int) self::OQRS_TIME_MATCH_SECONDS;
+	}
+
+	private function empty_save_result() {
+		return array(
+			'saved' => 0,
+			'rejected' => 0,
+			'station_ids' => array(),
+		);
+	}
+
+	private function record_oqrs_request_row(array $data, array &$result) {
+		$station_id = (int) $data['station_id'];
+		$match_ids = $this->find_oqrs_match_ids($data);
+		$qsoid = empty($match_ids) ? 0 : (int) end($match_ids);
+		if ($qsoid > 0) {
+			$data['status'] = '2';
+		}
+		$data['qsoid'] = $qsoid;
+
+		if (!$this->db->insert('oqrs', $data) || $this->db->affected_rows() < 1) {
+			$result['rejected']++;
+			return false;
+		}
+
+		$result['saved']++;
+		if (!in_array($station_id, $result['station_ids'], true)) {
+			$result['station_ids'][] = $station_id;
+		}
+		foreach ($match_ids as $matched_qso_id) {
+			$this->paperqsl_requested($matched_qso_id, $data['qslroute'], $station_id);
+		}
+		return true;
+	}
+
+	public function parse_qso_row($qso) {
+		if (!is_array($qso) || !array_key_exists(0, $qso) || !array_key_exists(1, $qso) || !array_key_exists(2, $qso) || !array_key_exists(3, $qso)) {
+			return false;
+		}
+		$date = $this->oqrs_scalar_string($qso[0], 10);
+		if ($date === false) {
+			return false;
+		}
+		$date_obj = DateTime::createFromFormat('Y-m-d', $date);
+		if ($date_obj === false || $date_obj->format('Y-m-d') !== $date) {
+			return false;
+		}
+		$time = $this->normalize_oqrs_time_value($qso[1]);
+		if ($time === false) {
+			return false;
+		}
+		$band = $this->oqrs_scalar_string($qso[2], self::OQRS_BAND_MAX_LENGTH);
+		$mode = $this->oqrs_scalar_string($qso[3], self::OQRS_MODE_MAX_LENGTH);
+		if ($band === false || $mode === false) {
+			return false;
+		}
+		return array(
+			'date' => $date,
+			'time' => $time,
+			'band' => xss_clean($band),
+			'mode' => xss_clean($mode),
+		);
 	}
 
     function get_station_info($station_id) {
@@ -97,6 +256,15 @@ class Oqrs_model extends CI_Model {
     function get_qsos($station_id, $callsign, $bands){
 		$modes = $this->get_worked_modes($station_id);
 
+		if (empty($modes)) {
+			return array(
+				'qsocount' => 0,
+				'qsoarray' => array(),
+			);
+		}
+
+		$resultArray = array();
+
 		// Creating an empty array with all the bands and modes from the database
 		foreach ($modes as $mode) {
 			foreach ($bands as $band) {
@@ -116,18 +284,6 @@ class Oqrs_model extends CI_Model {
 		return $result;
 	}
 
-	
-    function get_qsos_grouped($callsign){
-
-		// Populating array with worked band/mode combinations
-		$worked = $this->getQueryData($station_id, $callsign);
-
-		$result['qsocount'] = count($worked);
-		$result['qsoarray'] = $resultArray;
-
-		return $result;
-	}
-
 	/*
 	 * Builds query depending on what we are searching for
 	 */
@@ -139,7 +295,7 @@ class Oqrs_model extends CI_Model {
 
         $sql = 'select lower(q.col_mode) col_mode, coalesce(q.col_submode, "") col_submode, q.col_band from ' . $this->config->item('table_name') . ' q'
 			. ' join station_profile sp on sp.station_id = q.station_id'
-			. ' where q.station_id = ? and sp.oqrs = 1 and q.col_call = ? and q.col_prop_mode != "SAT"';
+			. ' where q.station_id = ? and sp.oqrs = 1 and q.col_call = ? and coalesce(q.col_prop_mode, \'\') != "SAT"';
         $sql .= ' union all select lower(q.col_mode) col_mode, coalesce(q.col_submode, "") col_submode, "SAT" col_band from ' . $this->config->item('table_name') . ' q'
 			. ' join station_profile sp on sp.station_id = q.station_id'
 			. ' where q.station_id = ? and sp.oqrs = 1 and q.col_call = ? and q.col_prop_mode = "SAT"';
@@ -153,9 +309,6 @@ class Oqrs_model extends CI_Model {
 	 * Builds query depending on what we are searching for
 	 */
 	function getQueryDataGrouped($callsign, $station_ids = null) {
-        // Properly escape the callsign to prevent SQL injection
-        $callsign = $this->db->escape_str($callsign);
-
 		$station_filter = '';
 		if (is_array($station_ids)) {
 			$ids = array_values(array_filter(array_map('intval', $station_ids)));
@@ -166,7 +319,7 @@ class Oqrs_model extends CI_Model {
 		}
 
         // Use parameterized query to prevent SQL injection
-        $sql = 'select lower(col_mode) col_mode, coalesce(col_submode, "") col_submode, col_band, station_callsign, station_profile_name, l.station_id from ' . $this->config->item('table_name') . ' as l join station_profile on l.station_id = station_profile.station_id where station_profile.oqrs = "1" and l.col_call = ? and l.col_prop_mode != "SAT"' . $station_filter;
+        $sql = 'select lower(col_mode) col_mode, coalesce(col_submode, "") col_submode, col_band, station_callsign, station_profile_name, l.station_id from ' . $this->config->item('table_name') . ' as l join station_profile on l.station_id = station_profile.station_id where station_profile.oqrs = "1" and l.col_call = ? and coalesce(l.col_prop_mode, \'\') != "SAT"' . $station_filter;
 
 		$sql .= ' union all select lower(col_mode) col_mode, coalesce(col_submode, "") col_submode, "SAT" col_band, station_callsign, station_profile_name, l.station_id from ' .
 			$this->config->item('table_name') . ' l' .
@@ -178,7 +331,7 @@ class Oqrs_model extends CI_Model {
 			return $query->result();
 		}
 
-		return;
+		return array();
 	}
 
 	/*
@@ -254,81 +407,85 @@ class Oqrs_model extends CI_Model {
 		$station_id = isset($postdata['station_id']) ? (int) $postdata['station_id'] : 0;
 		$slug = isset($postdata['slug']) ? $postdata['slug'] : null;
 		if (!$this->is_public_oqrs_station($station_id, $slug)) {
-			return array();
+			return $this->empty_save_result();
 		}
 
-		$station_ids = array();
-		$qsos = $postdata['qsos'];
-		foreach($qsos as $qso) {
+		$result = $this->empty_save_result();
+		$qsos = isset($postdata['qsos']) && is_array($postdata['qsos']) ? $postdata['qsos'] : array();
+		$request_email = $this->clean_oqrs_email_for_storage(isset($postdata['email']) ? $postdata['email'] : '');
+		$qslroute = $this->normalize_qsl_route(isset($postdata['qslroute']) ? $postdata['qslroute'] : '');
+		$callsign = isset($postdata['callsign']) && !is_array($postdata['callsign']) ? xss_clean((string) $postdata['callsign']) : '';
+		$note = $this->clean_oqrs_note(isset($postdata['message']) ? $postdata['message'] : '');
+
+		foreach ($qsos as $qso) {
+			$row = $this->parse_qso_row($qso);
+			if ($row === false) {
+				$result['rejected']++;
+				continue;
+			}
 			$data = array(
-				'date' 				=> xss_clean($qso[0]),
-				'time'	 			=> xss_clean($qso[1]),
-				'band' 				=> xss_clean($qso[2]),
-				'mode' 				=> xss_clean($qso[3]),
-				'requestcallsign' 	=> xss_clean($postdata['callsign']),
-				'station_id' 		=> xss_clean($postdata['station_id']),
-				'note' 				=> xss_clean($postdata['message']),
-				'email' 			=> xss_clean($postdata['email']),
-				'qslroute' 			=> xss_clean($postdata['qslroute']),
+				'date' 				=> $row['date'],
+				'time'	 			=> $row['time'],
+				'band' 				=> $row['band'],
+				'mode' 				=> $row['mode'],
+				'requestcallsign' 	=> $callsign,
+				'station_id' 		=> $station_id,
+				'note' 				=> $note,
+				'email' 			=> $request_email,
+				'qslroute' 			=> $qslroute,
 				'status' 			=> '0',
 			);
 
-			$qsoid = $this->check_oqrs($data);
-
-			if ($qsoid > 0) {
-				$data['status'] = '2';
-			}
-			$data['qsoid'] = $qsoid;
-	
-			$this->db->insert('oqrs', $data);
-			if(!in_array(xss_clean($postdata['station_id']), $station_ids)){
-				array_push($station_ids, xss_clean($postdata['station_id']));
-			}
+			$this->record_oqrs_request_row($data, $result);
 		}
 
-		$this->invalidate_oqrs_count_cache();
-		return $station_ids;
+		if ($result['saved'] > 0) {
+			$this->invalidate_oqrs_count_cache();
+		}
+		return $result;
 	}
 
 	function save_oqrs_request_grouped($postdata) {
-		$station_ids = array();
+		$result = $this->empty_save_result();
 		$qsos = isset($postdata['qsos']) && is_array($postdata['qsos']) ? $postdata['qsos'] : array();
 		$slug = isset($postdata['slug']) ? $postdata['slug'] : null;
 
-		foreach($qsos as $qso) {
-			$station_id = isset($qso[4]) ? (int) $qso[4] : 0;
+		$request_email = $this->clean_oqrs_email_for_storage(isset($postdata['email']) ? $postdata['email'] : '');
+		$qslroute = $this->normalize_qsl_route(isset($postdata['qslroute']) ? $postdata['qslroute'] : '');
+		$callsign = isset($postdata['callsign']) && !is_array($postdata['callsign']) ? xss_clean((string) $postdata['callsign']) : '';
+		$note = $this->clean_oqrs_note(isset($postdata['message']) ? $postdata['message'] : '');
+
+		foreach ($qsos as $qso) {
+			$station_id = (is_array($qso) && isset($qso[4]) && !is_array($qso[4])) ? (int) $qso[4] : 0;
 			if (!$this->is_public_oqrs_station($station_id, $slug)) {
+				$result['rejected']++;
+				continue;
+			}
+			$row = $this->parse_qso_row($qso);
+			if ($row === false) {
+				$result['rejected']++;
 				continue;
 			}
 
 			$data = array(
-				'date' 				=> xss_clean($qso[0]),
-				'time'	 			=> xss_clean($qso[1]),
-				'band' 				=> xss_clean($qso[2]),
-				'mode' 				=> xss_clean($qso[3]),
-				'requestcallsign' 	=> xss_clean($postdata['callsign']),
+				'date' 				=> $row['date'],
+				'time'	 			=> $row['time'],
+				'band' 				=> $row['band'],
+				'mode' 				=> $row['mode'],
+				'requestcallsign' 	=> $callsign,
 				'station_id' 		=> $station_id,
-				'note' 				=> xss_clean($postdata['message']),
-				'email' 			=> xss_clean($postdata['email']),
-				'qslroute' 			=> xss_clean($postdata['qslroute']),
+				'note' 				=> $note,
+				'email' 			=> $request_email,
+				'qslroute' 			=> $qslroute,
 				'status' 			=> '0',
 			);
 
-			$qsoid = $this->check_oqrs($data);
-
-			if ($qsoid > 0) {
-				$data['status'] = '2';
-			}
-			$data['qsoid'] = $qsoid;
-	
-			$this->db->insert('oqrs', $data);
-			
-			if (!in_array($station_id, $station_ids, true)) {
-				array_push($station_ids, $station_id);
-			}
+			$this->record_oqrs_request_row($data, $result);
 		}
-		$this->invalidate_oqrs_count_cache();
-		return $station_ids;
+		if ($result['saved'] > 0) {
+			$this->invalidate_oqrs_count_cache();
+		}
+		return $result;
 	}
 
 	function delete_oqrs_line($id) {
@@ -352,31 +509,44 @@ class Oqrs_model extends CI_Model {
 		$station_id = isset($postdata['station_id']) ? (int) $postdata['station_id'] : 0;
 		$slug = isset($postdata['slug']) ? $postdata['slug'] : null;
 		if (!$this->is_public_oqrs_station($station_id, $slug)) {
-			return;
+			return $this->empty_save_result();
 		}
 
-		$qsos = $postdata['qsos'];
-		foreach($qsos as $qso) {
+		$result = $this->empty_save_result();
+		$qsos = isset($postdata['qsos']) && is_array($postdata['qsos']) ? $postdata['qsos'] : array();
+		$request_email = $this->clean_oqrs_email_for_storage(isset($postdata['email']) ? $postdata['email'] : '');
+		$callsign = isset($postdata['callsign']) && !is_array($postdata['callsign']) ? xss_clean((string) $postdata['callsign']) : '';
+		$note = $this->clean_oqrs_note(isset($postdata['message']) ? $postdata['message'] : '');
+
+		foreach ($qsos as $qso) {
+			$row = $this->parse_qso_row($qso);
+			if ($row === false) {
+				$result['rejected']++;
+				continue;
+			}
 			$data = array(
-				'date' 				=> xss_clean($qso[0]),
-				'time'	 			=> xss_clean($qso[1]),
-				'band' 				=> xss_clean($qso[2]),
-				'mode' 				=> xss_clean($qso[3]),
-				'requestcallsign' 	=> xss_clean($postdata['callsign']),
-				'station_id' 		=> xss_clean($postdata['station_id']),
-				'note' 				=> xss_clean($postdata['message']),
-				'email' 			=> xss_clean($postdata['email']),
+				'date' 				=> $row['date'],
+				'time'	 			=> $row['time'],
+				'band' 				=> $row['band'],
+				'mode' 				=> $row['mode'],
+				'requestcallsign' 	=> $callsign,
+				'station_id' 		=> $station_id,
+				'note' 				=> $note,
+				'email' 			=> $request_email,
 				'qslroute' 			=> '',
 				'status' 			=> '1',
 				'qsoid' 			=> '0',
 			);
 
-			$this->db->insert('oqrs', $data);
+			$this->record_oqrs_request_row($data, $result);
 		}
-		$this->invalidate_oqrs_count_cache();
+		if ($result['saved'] > 0) {
+			$this->invalidate_oqrs_count_cache();
+		}
+		return $result;
 	}
 
-	function check_oqrs($qsodata) {
+	private function build_oqrs_match_query($qsodata) {
 		$this->db->select('COL_PRIMARY_KEY');
 		$this->db->from($this->config->item('table_name'));
 		$this->db->group_start();
@@ -389,31 +559,43 @@ class Oqrs_model extends CI_Model {
 		$this->db->where('col_mode', $qsodata['mode']);
 		$this->db->or_where('col_submode', $qsodata['mode']);
 		$this->db->group_end();
-		$this->db->where('timediff(time(col_time_on), ' . $this->db->escape($qsodata['time']) . ') <= 3000', NULL, false);
+		$this->db->where($this->oqrs_time_match_sql('TIME(col_time_on)', $qsodata['time']), NULL, false);
 		$this->db->where('station_id', (int) $qsodata['station_id']);
+	}
+
+	function find_oqrs_match_ids($qsodata) {
+		$this->build_oqrs_match_query($qsodata);
 		$query = $this->db->get();
-
+		$ids = array();
 		if ($result = $query->result()) {
-			$id = 0;
 			foreach ($result as $qso) {
-				$this->paperqsl_requested($qso->COL_PRIMARY_KEY, $qsodata['qslroute']);
-				$id = $qso->COL_PRIMARY_KEY;
+				$ids[] = (int) $qso->COL_PRIMARY_KEY;
 			}
-			return $id;
 		}
+		return $ids;
+	}
 
-		return 0;
+	function find_oqrs_match($qsodata) {
+		$ids = $this->find_oqrs_match_ids($qsodata);
+		return empty($ids) ? 0 : (int) end($ids);
 	}
 
 	// Set Paper to requested
-	function paperqsl_requested($qso_id, $method) {
+	function paperqsl_requested($qso_id, $method, $station_id) {
+		$qso_id = (int) $qso_id;
+		$station_id = (int) $station_id;
+		if ($qso_id < 1 || $station_id < 1) {
+			return;
+		}
+		$method = $this->normalize_qsl_route($method);
 		$data = array(
-				'COL_QSLSDATE' => date('Y-m-d H:i:s'),
-				'COL_QSL_SENT' => 'R',
-				'COL_QSL_SENT_VIA ' => $method
+			'COL_QSLSDATE' => date('Y-m-d H:i:s'),
+			'COL_QSL_SENT' => 'R',
+			'COL_QSL_SENT_VIA' => $method,
 		);
 
 		$this->db->where('COL_PRIMARY_KEY', $qso_id);
+		$this->db->where('station_id', $station_id);
 
 		$this->db->update($this->config->item('table_name'), $data);
 	}
@@ -430,6 +612,13 @@ class Oqrs_model extends CI_Model {
 	}
 
 	function search_log_time_date($time, $date, $band, $mode) {
+		$time = $this->normalize_oqrs_time_value($time);
+		if ($time === false) {
+			$this->db->select('thcv.COL_PRIMARY_KEY', false);
+			$this->db->from($this->config->item('table_name') . ' thcv');
+			$this->db->where('thcv.COL_PRIMARY_KEY', 0);
+			return $this->db->get();
+		}
 		$this->db->select('thcv.COL_PRIMARY_KEY, thcv.COL_CALL, thcv.COL_BAND, thcv.COL_MODE, thcv.COL_TIME_ON, station_profile.station_callsign');
 		$this->db->from($this->config->item('table_name') . ' thcv');
 		$this->db->join('station_profile', 'thcv.station_id = station_profile.station_id');
@@ -442,7 +631,7 @@ class Oqrs_model extends CI_Model {
 		$this->db->where('thcv.col_mode', $mode);
 		$this->db->or_where('thcv.col_submode', $mode);
 		$this->db->group_end();
-		$this->db->where('timediff(time(thcv.col_time_on), ' . $this->db->escape($time) . ') <= 3000', NULL, false);
+		$this->db->where($this->oqrs_time_match_sql('TIME(thcv.col_time_on)', $time), NULL, false);
 		$this->db->where('station_profile.user_id', (int) $this->session->userdata('user_id'));
 
 		return $this->db->get();
@@ -529,7 +718,13 @@ class Oqrs_model extends CI_Model {
 			$limit = 50;
 		}
 
-		$limitClause = ($limit === 'All') ? '' : "LIMIT $limit";
+		if ($limit !== 'All') {
+			$limit = (int) $limit;
+			if ($limit < 1) {
+				$limit = 50;
+			}
+		}
+		$limitClause = ($limit === 'All') ? '' : 'LIMIT ' . (int) $limit;
 		
 		$sql = "
 			SELECT *, DATE_FORMAT(requesttime, \"%Y-%m-%d %H:%i\") as requesttime, DATE_FORMAT(time, \"%H:%i\") as time

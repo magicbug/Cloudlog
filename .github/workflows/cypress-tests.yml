@@ -80,8 +80,16 @@ jobs:
             fi
           done
 
-      - name: Run Cypress tests
-        run: npx cypress run
+      - name: Run Cypress baseline specs
+        run: >
+          npx cypress run
+          --spec "cypress/e2e/1-login.cy.js,cypress/e2e/2-version-info.cy.js,cypress/e2e/3-new-account-alerts.cy.js,cypress/e2e/4-station-locations.cy.js,cypress/e2e/5-station-logbook.cy.js,cypress/e2e/6-eqsl-mappings.cy.js,cypress/e2e/7-signup.cy.js"
+
+      - name: Load OQRS Cypress fixture
+        run: docker compose exec -T db sh -c 'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < cypress/fixtures/oqrs_public_e2e.sql
+
+      - name: Run OQRS Cypress spec
+        run: npx cypress run --spec cypress/e2e/8-oqrs-public.cy.js
 
       - name: Dump application logs after failure
         if: failure()

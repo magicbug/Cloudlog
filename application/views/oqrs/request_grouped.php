@@ -21,16 +21,19 @@ The following QSO(s) were found. Please fill out the date and time and submit yo
         <?php
         $i = 1;
             foreach ($result as $qso) {
-                echo '<tr stationid="'. $qso->station_id.'">';
+                echo '<tr stationid="'. (int) $qso->station_id .'">';
                     echo '<td>'. $i++ .'</td>';
                     echo '<td><input class="form-control" type="date" name="date" value="" id="date"></td>';
                     echo '<td><input class="form-control qsotime" type="text" name="time" value="" id="time" maxlength="5" placeholder="hh:mm"></td>';
-                    echo '<td id="band">'. $qso->col_band .'</td>';
-                    echo '<td id="mode">'; echo $qso->col_submode == null ? strtoupper($qso->col_mode) : strtoupper($qso->col_submode);  echo '</td>';      
-                    echo '<td>'. $qso->station_callsign .'</td>';
+                    echo '<td id="band">'. htmlspecialchars((string) $qso->col_band, ENT_QUOTES, 'UTF-8') .'</td>';
+                    echo '<td id="mode">';
+					$mode_label = $qso->col_submode == null ? strtoupper((string) $qso->col_mode) : strtoupper((string) $qso->col_submode);
+					echo htmlspecialchars($mode_label, ENT_QUOTES, 'UTF-8');
+					echo '</td>';
+                    echo '<td>'. htmlspecialchars((string) $qso->station_callsign, ENT_QUOTES, 'UTF-8') .'</td>';
                     $showStationName = $this->optionslib->get_option('groupedSearchShowStationName');
                     if ($showStationName == 'on'):
-                        echo '<td>'. $qso->station_profile_name .'</td>';
+                        echo '<td>'. htmlspecialchars((string) $qso->station_profile_name, ENT_QUOTES, 'UTF-8') .'</td>';
                     endif;
                 echo '</tr>';
             }

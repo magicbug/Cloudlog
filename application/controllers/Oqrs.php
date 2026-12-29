@@ -48,12 +48,46 @@ class Oqrs extends CI_Controller {
 	 * Returns the uppercased callsign, or FALSE after sending a 400.
 	 */
 	private function require_public_callsign($callsign) {
+		if (is_array($callsign) || is_object($callsign)) {
+			show_error('Invalid callsign format provided.', 400);
+			return FALSE;
+		}
 		$callsign = strtoupper(trim((string) $callsign));
 		if ($callsign === '' || !preg_match('/^[A-Z0-9\/]{1,32}$/', $callsign)) {
 			show_error('Invalid callsign format provided.', 400);
 			return FALSE;
 		}
 		return $callsign;
+	}
+
+	private function respond_oqrs_save(array $result) {
+		$this->output->set_content_type('application/json');
+		if ($result['saved'] < 1) {
+			$this->output->set_status_header(400);
+			$this->output->set_output(json_encode(array(
+				'success' => false,
+				'message' => 'No QSO lines could be saved. Check the date, time, band and mode values.',
+				'saved' => 0,
+				'rejected' => (int) $result['rejected'],
+			)));
+			return;
+		}
+		if ($result['rejected'] > 0) {
+			$this->output->set_status_header(422);
+			$this->output->set_output(json_encode(array(
+				'success' => true,
+				'partial' => true,
+				'message' => 'Some QSO lines were saved, but others were skipped because they were invalid.',
+				'saved' => (int) $result['saved'],
+				'rejected' => (int) $result['rejected'],
+			)));
+			return;
+		}
+		$this->output->set_output(json_encode(array(
+			'success' => true,
+			'saved' => (int) $result['saved'],
+			'rejected' => 0,
+		)));
 	}
 
 	function _remap($method, $params = array()) {
@@ -70,7 +104,6 @@ class Oqrs extends CI_Controller {
 			'delete_oqrs_line',
 			'search_log',
 			'search_log_time_date',
-			'alert_oqrs_request',
 			'mark_oqrs_line_as_done',
 			'search'
 		);
@@ -209,8 +242,11 @@ class Oqrs extends CI_Controller {
 		$postdata = $this->input->post();
 		$postdata['callsign'] = $callsign;
 		$this->load->model('oqrs_model');
-		$this->oqrs_model->save_not_in_log($postdata);
-		$this->alert_oqrs_request($postdata, array($station_id));
+		$result = $this->oqrs_model->save_not_in_log($postdata);
+		if ($result['saved'] > 0) {
+			$this->alert_oqrs_request($postdata, $result['station_ids']);
+		}
+		$this->respond_oqrs_save($result);
 	}
 
 	/*
@@ -261,7 +297,7 @@ class Oqrs extends CI_Controller {
 
 		$this->load->model('oqrs_model');
 		$data['result'] = $this->oqrs_model->getOqrsRequests($location_list);
-		$data['stations'] = $this->oqrs_model->get_oqrs_stations();
+		$data['stations'] = $this->oqrs_model->get_oqrs_stations_for_user((int) $this->session->userdata('user_id'));
 
 		$this->load->view('interface_assets/header', $data);
 		$this->load->view('oqrs/showrequests');
@@ -283,8 +319,11 @@ class Oqrs extends CI_Controller {
 		$postdata = $this->input->post();
 		$postdata['callsign'] = $callsign;
 		$this->load->model('oqrs_model');
-		$station_ids = $this->oqrs_model->save_oqrs_request($postdata);
-		$this->alert_oqrs_request($postdata, $station_ids);
+		$result = $this->oqrs_model->save_oqrs_request($postdata);
+		if ($result['saved'] > 0) {
+			$this->alert_oqrs_request($postdata, $result['station_ids']);
+		}
+		$this->respond_oqrs_save($result);
 	}
 
 	public function save_oqrs_request_grouped() {
@@ -307,13 +346,16 @@ class Oqrs extends CI_Controller {
 			}
 		}
 
-		$station_ids = $this->oqrs_model->save_oqrs_request_grouped($postdata);
-		$this->alert_oqrs_request($postdata, $station_ids);
+		$result = $this->oqrs_model->save_oqrs_request_grouped($postdata);
+		if ($result['saved'] > 0) {
+			$this->alert_oqrs_request($postdata, $result['station_ids']);
+		}
+		$this->respond_oqrs_save($result);
 	}
 
 	public function delete_oqrs_line() {
 		$this->require_operator();
-		$id = $this->input->post('id');
+		$id = (int) $this->input->post('id');
 		$this->load->model('oqrs_model');
 		$this->oqrs_model->delete_oqrs_line($id);
 	}
@@ -341,20 +383,30 @@ class Oqrs extends CI_Controller {
 		$this->load->view('oqrs/qsolist', $data);
 	}
 
-	public function alert_oqrs_request($postdata, $station_ids) {
+	private function alert_oqrs_request($postdata, $station_ids) {
+		$this->load->model('oqrs_model');
+		$reply_to = isset($postdata['email']) ? $this->oqrs_model->sanitize_oqrs_email_for_reply($postdata['email']) : '';
+		if (!is_array($station_ids)) {
+			return;
+		}
 		foreach ($station_ids as $id) {
+			$id = (int) $id;
+			if ($id < 1) {
+				continue;
+			}
 			$this->load->model('user_model');
 
 			$email = $this->user_model->get_email_address($id);
-
-			$this->load->model('oqrs_model');
+			if (!is_string($email) || $email === '') {
+				continue;
+			}
 
 			$sendEmail = $this->oqrs_model->getOqrsEmailSetting($id);
 
-			if($email != "" && $sendEmail == "1") {
+			if ($sendEmail == "1") {
 
-				$data['callsign'] = $this->security->xss_clean($postdata['callsign']);
-				$data['usermessage'] = $this->security->xss_clean($postdata['message']);
+				$data['callsign'] = is_array($postdata['callsign'] ?? null) ? '' : $this->security->xss_clean((string) $postdata['callsign']);
+				$data['usermessage'] = is_array($postdata['message'] ?? null) ? '' : $this->security->xss_clean((string) $postdata['message']);
 
 				$message = $this->load->view('email/oqrs_request', $data,  TRUE);
 
@@ -363,7 +415,7 @@ class Oqrs extends CI_Controller {
 					$email,
 					'Cloudlog OQRS from ' . strtoupper($data['callsign']),
 					$message,
-					$this->security->xss_clean($postdata['email']),
+					$reply_to,
 					strtoupper($data['callsign'])
 				);
 
@@ -379,7 +431,7 @@ class Oqrs extends CI_Controller {
 	public function mark_oqrs_line_as_done() {
 		$this->require_operator();
 		$this->load->model('oqrs_model');
-		$id = $this->security->xss_clean($this->input->post('id'));
+		$id = (int) $this->input->post('id');
 
         $this->oqrs_model->mark_oqrs_line_as_done($id);
 	}
