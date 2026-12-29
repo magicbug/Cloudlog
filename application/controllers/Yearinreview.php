@@ -180,6 +180,7 @@ class Yearinreview extends CI_Controller
 		$sat_new_grids = 0;
 		$sat_name_counts = array();
 		$sat_mode_counts = array();
+		$sat_qso_mode_counts = array();
 		$sat_furthest = null;
 
 		$eme_qsos = 0;
@@ -382,6 +383,9 @@ class Yearinreview extends CI_Controller
 						$sat_mode_fmt = strlen($sat_mode) === 2 ? ($sat_mode[0] . '/' . $sat_mode[1]) : $sat_mode;
 						$sat_mode_counts[$sat_mode_fmt] = ($sat_mode_counts[$sat_mode_fmt] ?? 0) + 1;
 					}
+					if ($mode !== '') {
+						$sat_qso_mode_counts[$mode] = ($sat_qso_mode_counts[$mode] ?? 0) + 1;
+					}
 					if ($dist_val !== null && ($sat_furthest === null || $dist_val > $sat_furthest['distance'])) {
 						$sat_furthest = array(
 							'call' => $call,
@@ -462,6 +466,7 @@ class Yearinreview extends CI_Controller
 		arsort($mode_counts);
 		arsort($sat_name_counts);
 		arsort($sat_mode_counts);
+		arsort($sat_qso_mode_counts);
 		arsort($eme_band_counts);
 		arsort($eme_mode_counts);
 		$top_bands = array_slice($band_counts, 0, 6, true);
@@ -542,6 +547,7 @@ class Yearinreview extends CI_Controller
 				'vucc_multi_qsos' => $sat_vucc_multi_qsos,
 				'top_sats' => array_slice($sat_name_counts, 0, 8, true),
 				'sat_modes' => array_slice($sat_mode_counts, 0, 6, true),
+				'qso_modes' => array_slice($sat_qso_mode_counts, 0, 8, true),
 				'grids_sample' => array_slice($sat_grids_list, 0, 24),
 				'furthest' => $sat_furthest,
 			),

@@ -380,11 +380,22 @@ $public_share_url = !empty($public_slug)
 									<?php } ?>
 								<?php } ?>
 
+								<?php if (!empty($sat_stats['qso_modes'])) { ?>
+									<div class="mt-3">
+										<div class="yir-kpi-label mb-1">Modes on Satellite (FM, SSB, CW, FT4&hellip;)</div>
+										<div class="d-flex flex-wrap gap-1">
+											<?php foreach ($sat_stats['qso_modes'] as $sqm => $sqm_cnt) { ?>
+												<span class="badge text-bg-light border text-body yir-chip"><?php echo htmlspecialchars($sqm, ENT_QUOTES, 'UTF-8'); ?> &middot; <?php echo number_format($sqm_cnt); ?></span>
+											<?php } ?>
+										</div>
+									</div>
+								<?php } ?>
+
 								<?php if (!empty($sat_stats['sat_modes'])) { ?>
 									<div class="mt-3 d-flex flex-wrap align-items-center gap-1">
-										<span class="small text-muted me-1">Sat Modes:</span>
+										<span class="yir-kpi-label me-1">Transponder Bands:</span>
 										<?php foreach ($sat_stats['sat_modes'] as $sm => $sm_cnt) { ?>
-											<span class="badge text-bg-light border text-body"><?php echo htmlspecialchars($sm, ENT_QUOTES, 'UTF-8'); ?> &middot; <?php echo number_format($sm_cnt); ?></span>
+											<span class="badge text-bg-light border text-body yir-chip"><?php echo htmlspecialchars($sm, ENT_QUOTES, 'UTF-8'); ?> &middot; <?php echo number_format($sm_cnt); ?></span>
 										<?php } ?>
 									</div>
 								<?php } ?>
