@@ -255,25 +255,13 @@ $public_share_url = !empty($public_slug)
 					</div>
 				</div>
 
-				<!-- Top Modes -->
+				<!-- Top Modes (Pie / Doughnut Chart) -->
 				<div class="card">
 					<div class="card-header fw-semibold"><i class="fas fa-broadcast-tower text-primary me-2"></i>Top Modes</div>
 					<div class="card-body py-3">
-						<?php
-						$max_mode = !empty($top_modes) ? max($top_modes) : 1;
-						foreach ($top_modes as $m_name => $m_cnt) {
-							$w = round(($m_cnt / $max_mode) * 100);
-						?>
-							<div class="mb-2 yir-bar-row">
-								<div class="d-flex justify-content-between">
-									<span class="fw-semibold"><?php echo htmlspecialchars($m_name, ENT_QUOTES, 'UTF-8'); ?></span>
-									<span class="text-muted"><?php echo number_format($m_cnt); ?></span>
-								</div>
-								<div class="progress mt-1" style="height: 6px;">
-									<div class="progress-bar bg-success" style="width: <?php echo $w; ?>%;"></div>
-								</div>
-							</div>
-						<?php } ?>
+						<div style="position: relative; height: 220px;">
+							<canvas id="yirModesChart" aria-label="Top Modes Pie Chart"></canvas>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -382,12 +370,18 @@ $public_share_url = !empty($public_slug)
 
 								<?php if (!empty($sat_stats['qso_modes'])) { ?>
 									<div class="mt-3">
-										<div class="yir-kpi-label mb-1">Modes on Satellite (FM, SSB, CW, FT4&hellip;)</div>
-										<div class="d-flex flex-wrap gap-1">
-											<?php foreach ($sat_stats['qso_modes'] as $sqm => $sqm_cnt) { ?>
-												<span class="badge text-bg-light border text-body yir-chip"><?php echo htmlspecialchars($sqm, ENT_QUOTES, 'UTF-8'); ?> &middot; <?php echo number_format($sqm_cnt); ?></span>
-											<?php } ?>
-										</div>
+										<div class="yir-kpi-label mb-2">Modes on Satellite</div>
+										<?php if (count($sat_stats['qso_modes']) >= 2) { ?>
+											<div style="position: relative; height: 190px; max-width: 420px;">
+												<canvas id="yirSatModesChart" aria-label="Satellite Modes Pie Chart"></canvas>
+											</div>
+										<?php } else { ?>
+											<div class="d-flex flex-wrap gap-1">
+												<?php foreach ($sat_stats['qso_modes'] as $sqm => $sqm_cnt) { ?>
+													<span class="badge text-bg-light border text-body yir-chip"><?php echo htmlspecialchars($sqm, ENT_QUOTES, 'UTF-8'); ?> &middot; <?php echo number_format($sqm_cnt); ?></span>
+												<?php } ?>
+											</div>
+										<?php } ?>
 									</div>
 								<?php } ?>
 
@@ -522,6 +516,7 @@ $public_share_url = !empty($public_slug)
 	<?php } ?>
 </div>
 
+<script src="<?php echo base_url(); ?>assets/js/chart.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
 	var yirData = <?php echo json_encode(array(
@@ -536,11 +531,77 @@ document.addEventListener('DOMContentLoaded', function() {
 		'streak' => $longest_streak,
 		'topBand' => $top_band_name,
 		'topMode' => $top_mode_name,
+		'topModesMap' => $top_modes,
+		'satModesMap' => !empty($sat_stats['qso_modes']) ? $sat_stats['qso_modes'] : array(),
 		'furthest' => $furthest,
 		'homeLat' => $home_lat,
 		'homeLng' => $home_lng,
 		'points' => $map_points,
 	)); ?>;
+
+	// 0. Modes Pie Charts (Chart.js v3)
+	function buildModePie(canvasId, modesMap) {
+		var canvas = document.getElementById(canvasId);
+		if (!canvas || typeof Chart === 'undefined' || !modesMap) {
+			return;
+		}
+		var labels = Object.keys(modesMap);
+		var values = labels.map(function(k) { return Number(modesMap[k]) || 0; });
+		if (labels.length === 0) {
+			return;
+		}
+		var total = values.reduce(function(a, b) { return a + b; }, 0) || 1;
+		var palette = ['#0d6efd', '#198754', '#f59e0b', '#0dcaf0', '#6f42c1', '#dc3545', '#6c757d', '#20c997'];
+		var textColor = getComputedStyle(document.body).color || '#212529';
+		var borderColor = getComputedStyle(canvas.closest('.card') || document.body).backgroundColor || '#ffffff';
+
+		new Chart(canvas.getContext('2d'), {
+			type: 'doughnut',
+			data: {
+				labels: labels.map(function(lbl, idx) {
+					var pct = Math.round((values[idx] / total) * 100);
+					return lbl + ' (' + values[idx].toLocaleString() + ' · ' + pct + '%)';
+				}),
+				datasets: [{
+					data: values,
+					backgroundColor: labels.map(function(_, idx) { return palette[idx % palette.length]; }),
+					borderColor: borderColor,
+					borderWidth: 2,
+					hoverOffset: 6
+				}]
+			},
+			options: {
+				responsive: true,
+				maintainAspectRatio: false,
+				cutout: '48%',
+				plugins: {
+					legend: {
+						position: 'right',
+						labels: {
+							color: textColor,
+							usePointStyle: true,
+							pointStyle: 'circle',
+							padding: 12,
+							font: { size: 13, weight: '500' }
+						}
+					},
+					tooltip: {
+						callbacks: {
+							label: function(ctx) {
+								var val = Number(ctx.raw) || 0;
+								var pct = ((val / total) * 100).toFixed(1);
+								var rawName = labels[ctx.dataIndex] || '';
+								return ' ' + rawName + ': ' + val.toLocaleString() + ' QSOs (' + pct + '%)';
+							}
+						}
+					}
+				}
+			}
+		});
+	}
+
+	buildModePie('yirModesChart', yirData.topModesMap);
+	buildModePie('yirSatModesChart', yirData.satModesMap);
 
 	// 1. Copy Public Share Link
 	var copyBtn = document.getElementById('yirCopyLinkBtn');
