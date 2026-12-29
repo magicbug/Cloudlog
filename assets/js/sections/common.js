@@ -13,6 +13,9 @@ function qsl_rcvd(id, method) {
             if (data.message == 'OK') {
                 $("#qsl_" + id).find("span:eq(1)").attr('class', 'qsl-green'); // Paints arrow green
                 $(".qsl_rcvd_" + id).remove(); // removes choice from menu
+                if (typeof window.cloudlogToast === 'function') {
+                    window.cloudlogToast('Paper QSL marked received', 'success');
+                }
             }
             else {
                 $(".bootstrap-dialog-message").append('<div class="alert alert-danger"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>You are not allowed to update QSL status!</div>');
@@ -56,6 +59,9 @@ function qsl_requested(id, method) {
             $(".ld-ext-right-t-"+method).prop('disabled', false);
             if (data.message == 'OK') {
                 $("#qsl_" + id).find("span:eq(0)").attr('class', 'qsl-yellow'); // Paints arrow yellow
+                if (typeof window.cloudlogToast === 'function') {
+                    window.cloudlogToast('Paper QSL marked requested', 'info');
+                }
             }
             else {
                 $(".bootstrap-dialog-message").append('<div class="alert alert-danger"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>You are not allowed to update QSL status!</div>');
@@ -80,6 +86,9 @@ function qsl_ignore(id, method) {
             $(".ld-ext-right-ignore").prop('disabled', false);
             if (data.message == 'OK') {
                 $("#qsl_" + id).find("span:eq(0)").attr('class', 'qsl-grey'); // Paints arrow grey
+                if (typeof window.cloudlogToast === 'function') {
+                    window.cloudlogToast('Paper QSL marked not required', 'info');
+                }
             }
             else {
                 $(".bootstrap-dialog-message").append('<div class="alert alert-danger"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>You are not allowed to update QSL status!</div>');
@@ -112,6 +121,9 @@ function qso_delete(id, call) {
                         $(".alert").remove();
                         $(".bootstrap-dialog-message").prepend('<div class="alert alert-danger"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>The contact with ' + call + ' has been deleted!</div>');
                         $("#qso_" + id).remove(); // removes qso from table in dialog
+                        if (typeof window.cloudlogToast === 'function') {
+                            window.cloudlogToast('Deleted QSO with ' + call, 'warning');
+                        }
                     }
                 });
             }

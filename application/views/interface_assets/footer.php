@@ -1989,6 +1989,61 @@ $(document).ready(function() {
     <script src="<?php echo base_url(); ?>assets/js/sections/webadif.js"></script>
 <?php } ?>
 
+<div id="cloudlogToastContainer" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+    window.cloudlogToast = function(message, variant) {
+        var container = document.getElementById('cloudlogToastContainer');
+        if (!container || typeof bootstrap === 'undefined' || !bootstrap.Toast) {
+            return;
+        }
+        var tone = variant || 'primary';
+        var iconMap = {
+            success: 'fas fa-check-circle text-success',
+            danger: 'fas fa-exclamation-circle text-danger',
+            warning: 'fas fa-exclamation-triangle text-warning',
+            info: 'fas fa-info-circle text-info',
+            primary: 'fas fa-bell text-primary'
+        };
+        var iconClass = iconMap[tone] || iconMap.primary;
+
+        var toastEl = document.createElement('div');
+        toastEl.className = 'toast cloudlog-toast border-0 shadow-lg';
+        toastEl.setAttribute('role', 'status');
+        toastEl.setAttribute('aria-live', 'polite');
+        toastEl.setAttribute('aria-atomic', 'true');
+
+        var bodyWrap = document.createElement('div');
+        bodyWrap.className = 'd-flex align-items-center';
+
+        var body = document.createElement('div');
+        body.className = 'toast-body d-flex align-items-center gap-2 small fw-medium';
+        var icon = document.createElement('i');
+        icon.className = iconClass;
+        var textSpan = document.createElement('span');
+        textSpan.textContent = String(message || '');
+        body.appendChild(icon);
+        body.appendChild(textSpan);
+
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close me-2 m-auto';
+        closeBtn.setAttribute('data-bs-dismiss', 'toast');
+        closeBtn.setAttribute('aria-label', 'Close');
+
+        bodyWrap.appendChild(body);
+        bodyWrap.appendChild(closeBtn);
+        toastEl.appendChild(bodyWrap);
+        container.appendChild(toastEl);
+
+        toastEl.addEventListener('hidden.bs.toast', function() {
+            toastEl.remove();
+        });
+
+        bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 3200 }).show();
+    };
+</script>
+
 <div class="offcanvas offcanvas-end qso-drawer" tabindex="-1" id="qsoSlideoverDrawer" data-bs-scroll="true" data-bs-backdrop="false" aria-labelledby="qsoDrawerTitle">
     <div class="offcanvas-header qso-drawer-header">
         <div class="d-flex align-items-center gap-2 min-w-0">
@@ -2714,12 +2769,18 @@ $(document).ready(function() {
                     if (editedId && typeof isQsoDrawerOpen === 'function' && isQsoDrawerOpen()) {
                         displayQso(editedId);
                     }
+                    if (typeof window.cloudlogToast === 'function') {
+                        window.cloudlogToast('QSO changes saved', 'success');
+                    }
                 } else {
                 <?php if ($this->uri->segment(1) != "search" && $this->uri->segment(2) != "filter" && $this->uri->segment(1) != "qso" && $this->uri->segment(1) != "logbookadvanced") { ?>
                     location.reload();
                 <?php } else { ?>
                     if (editedId && typeof isQsoDrawerOpen === 'function' && isQsoDrawerOpen()) {
                         displayQso(editedId);
+                    }
+                    if (typeof window.cloudlogToast === 'function') {
+                        window.cloudlogToast('QSO changes saved', 'success');
                     }
                 <?php } ?>
                 }
