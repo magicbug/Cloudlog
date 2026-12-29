@@ -490,11 +490,13 @@ $public_share_url = !empty($public_slug)
 								<?php } ?>
 
 								<?php if (!empty($eme_stats['top_modes'])) { ?>
-									<div class="mt-3 d-flex flex-wrap align-items-center gap-1">
-										<span class="small text-muted me-1">EME Modes:</span>
-										<?php foreach ($eme_stats['top_modes'] as $em => $em_cnt) { ?>
-											<span class="badge text-bg-light border text-body"><?php echo htmlspecialchars($em, ENT_QUOTES, 'UTF-8'); ?> &middot; <?php echo number_format($em_cnt); ?></span>
-										<?php } ?>
+									<div class="mt-3">
+										<div class="yir-kpi-label mb-1">EME Modes</div>
+										<div class="d-flex flex-wrap gap-1">
+											<?php foreach ($eme_stats['top_modes'] as $em => $em_cnt) { ?>
+												<span class="badge text-bg-light border text-body yir-chip"><?php echo htmlspecialchars($em, ENT_QUOTES, 'UTF-8'); ?> &middot; <?php echo number_format($em_cnt); ?></span>
+											<?php } ?>
+										</div>
 									</div>
 								<?php } ?>
 
