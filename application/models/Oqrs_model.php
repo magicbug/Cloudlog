@@ -596,6 +596,7 @@ class Oqrs_model extends CI_Model {
 
 		$this->db->where('COL_PRIMARY_KEY', $qso_id);
 		$this->db->where('station_id', $station_id);
+		$this->db->where('(COL_QSL_SENT IS NULL OR COL_QSL_SENT != \'Y\')', null, false);
 
 		$this->db->update($this->config->item('table_name'), $data);
 	}
