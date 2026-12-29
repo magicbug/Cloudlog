@@ -180,14 +180,6 @@
 		</div>
 
 		<div class="qso-modal-hero-right d-flex flex-column align-items-md-end gap-1">
-			<div class="d-flex flex-wrap gap-1 justify-content-md-end">
-				<span class="qso-sig-pill is-primary"><?php echo htmlspecialchars($row->COL_SAT_NAME != null ? $row->COL_SAT_NAME : $row->COL_BAND, ENT_QUOTES, 'UTF-8'); ?></span>
-				<span class="qso-sig-pill is-primary"><?php echo htmlspecialchars($mode_display, ENT_QUOTES, 'UTF-8'); ?></span>
-				<?php if ($this->config->item('display_freq') == true && !empty($row->COL_FREQ)) { ?>
-					<span class="qso-sig-pill"><?php echo $this->frequency->hz_to_mhz($row->COL_FREQ); ?></span>
-				<?php } ?>
-				<span class="qso-sig-pill">RST <?php echo htmlspecialchars($row->COL_RST_SENT, ENT_QUOTES, 'UTF-8'); ?> / <?php echo htmlspecialchars($row->COL_RST_RCVD, ENT_QUOTES, 'UTF-8'); ?></span>
-			</div>
 			<div class="small text-muted qso-modal-datetime">
 				<i class="far fa-calendar-alt me-1"></i><?php echo $date_str; ?><?php if ($time_range !== '') { ?> &middot; <?php echo $time_range; ?><?php } ?>
 			</div>
@@ -250,49 +242,41 @@
 		<!-- Tab 1: QSO Details -->
 		<div class="tab-pane fade show active" id="qsodetails" role="tabpanel" aria-labelledby="table-tab">
 			<div class="row g-3 align-items-start">
-				<!-- Left Column: Confirmation Strip + Metadata -->
+				<!-- Left Column: Core QSO Data + Metadata -->
 				<div class="col-12 col-lg-6">
-					<!-- 4-Tile Confirmation Strip -->
-					<div class="qso-qsl-strip mb-3">
-						<div class="qso-qsl-tile <?php echo $lotw_confirmed ? 'is-confirmed' : ''; ?>">
-							<div class="qso-qsl-tile-name"><?php echo lang('lotw_short'); ?></div>
-							<div class="qso-qsl-tile-status">
-								<?php echo $lotw_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?>
-							</div>
-							<div class="qso-qsl-tile-date">
-								<?php echo ($lotw_confirmed && $row->COL_LOTW_QSLRDATE != null) ? date($custom_date_format, strtotime($row->COL_LOTW_QSLRDATE)) : ($lotw_confirmed ? 'Confirmed' : 'Not matched'); ?>
-							</div>
+					<!-- Core QSO Data Grid (Front & Center) -->
+					<div class="qso-core-grid mb-3">
+						<div class="qso-core-cell">
+							<div class="qso-core-label"><?php echo $row->COL_SAT_NAME != null ? 'Satellite' : lang('gen_hamradio_band'); ?></div>
+							<div class="qso-core-value text-primary"><?php echo htmlspecialchars($row->COL_SAT_NAME != null ? $row->COL_SAT_NAME : $row->COL_BAND, ENT_QUOTES, 'UTF-8'); ?></div>
 						</div>
-
-						<div class="qso-qsl-tile <?php echo $qsl_tile_class; ?>">
-							<div class="qso-qsl-tile-name">Paper QSL</div>
-							<div class="qso-qsl-tile-status"><?php echo $qsl_status_text; ?></div>
-							<div class="qso-qsl-tile-date"><?php echo htmlspecialchars($qsl_sub_text, ENT_QUOTES, 'UTF-8'); ?></div>
+						<div class="qso-core-cell">
+							<div class="qso-core-label"><?php echo lang('gen_hamradio_mode'); ?></div>
+							<div class="qso-core-value"><?php echo htmlspecialchars($mode_display, ENT_QUOTES, 'UTF-8'); ?></div>
 						</div>
-
-						<div class="qso-qsl-tile <?php echo $eqsl_confirmed ? 'is-confirmed' : ''; ?>">
-							<div class="qso-qsl-tile-name">eQSL</div>
-							<div class="qso-qsl-tile-status">
-								<?php echo $eqsl_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?>
-							</div>
-							<div class="qso-qsl-tile-date">
-								<?php echo ($eqsl_confirmed && $row->COL_EQSL_QSLRDATE != null) ? date($custom_date_format, strtotime($row->COL_EQSL_QSLRDATE)) : ($eqsl_confirmed ? 'Confirmed' : 'Not matched'); ?>
-							</div>
+						<div class="qso-core-cell">
+							<div class="qso-core-label">RST S / R</div>
+							<div class="qso-core-value"><?php echo htmlspecialchars($row->COL_RST_SENT, ENT_QUOTES, 'UTF-8'); ?> <span class="text-muted fw-normal">/</span> <?php echo htmlspecialchars($row->COL_RST_RCVD, ENT_QUOTES, 'UTF-8'); ?></div>
 						</div>
-
-						<div class="qso-qsl-tile <?php echo $clublog_confirmed ? 'is-confirmed' : ''; ?>">
-							<div class="qso-qsl-tile-name">Club Log</div>
-							<div class="qso-qsl-tile-status">
-								<?php echo $clublog_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?>
-							</div>
-							<div class="qso-qsl-tile-date">
-								<?php echo ($clublog_confirmed && $row->COL_CLUBLOG_QSO_DOWNLOAD_DATE != null) ? date($custom_date_format, strtotime($row->COL_CLUBLOG_QSO_DOWNLOAD_DATE)) : ($clublog_confirmed ? 'Confirmed' : 'Not matched'); ?>
-							</div>
+						<?php if ($this->config->item('display_freq') == true && !empty($row->COL_FREQ)) { ?>
+						<div class="qso-core-cell">
+							<div class="qso-core-label"><?php echo lang('gen_hamradio_frequency'); ?></div>
+							<div class="qso-core-value"><?php echo $this->frequency->hz_to_mhz($row->COL_FREQ); ?></div>
 						</div>
+						<?php } else { ?>
+						<div class="qso-core-cell">
+							<div class="qso-core-label"><?php echo lang('gen_hamradio_band'); ?></div>
+							<div class="qso-core-value"><?php echo htmlspecialchars((string) $row->COL_BAND, ENT_QUOTES, 'UTF-8'); ?></div>
+						</div>
+						<?php } ?>
 					</div>
 
 					<!-- Structured Metadata Card -->
 					<div class="qso-meta-box">
+						<div class="qso-meta-row">
+							<span class="qso-meta-key">Date / Time</span>
+							<span class="qso-meta-val"><?php echo $date_str; ?><?php if ($time_range !== '') { ?> &middot; <?php echo $time_range; ?><?php } ?></span>
+						</div>
 						<?php if ($this->config->item('display_freq') == true && $row->COL_FREQ_RX != 0) { ?>
 						<div class="qso-meta-row">
 							<span class="qso-meta-key"><?php echo lang('gen_hamradio_frequency_rx'); ?></span>
@@ -445,13 +429,39 @@
 
 				<!-- Right Column: Framed Map + Action Bar -->
 				<div class="col-12 col-lg-6">
-					<div class="qso-map-frame mb-3">
+						<div class="qso-map-frame mb-3">
 						<div id="mapqso" class="map-leaflet" style="width: 100%; height: 270px;"></div>
 						<?php if ($grid_for_dist !== null) { ?>
 						<div class="qso-map-pill">
 							<i class="fas fa-location-dot text-danger me-1"></i><?php echo htmlspecialchars(strtoupper($grid_for_dist), ENT_QUOTES, 'UTF-8'); ?><?php if ($distance !== null) { ?> &middot; <?php echo htmlspecialchars($distance, ENT_QUOTES, 'UTF-8'); ?><?php } ?><?php if ($bearing_deg !== null) { ?> &middot; <i class="fas fa-compass text-primary me-1"></i><?php echo (int) $bearing_deg; ?>&deg;<?php } ?>
 						</div>
 						<?php } ?>
+					</div>
+
+					<!-- Compact QSL Confirmations Strip (Secondary to QSO Data) -->
+					<div class="qso-qsl-section mb-3">
+						<div class="qso-core-label mb-1">Confirmations</div>
+						<div class="qso-qsl-strip qso-qsl-strip-compact">
+							<div class="qso-qsl-tile <?php echo $lotw_confirmed ? 'is-confirmed' : ''; ?>" title="<?php echo ($lotw_confirmed && $row->COL_LOTW_QSLRDATE != null) ? date($custom_date_format, strtotime($row->COL_LOTW_QSLRDATE)) : 'Not matched'; ?>">
+								<div class="qso-qsl-tile-name"><?php echo lang('lotw_short'); ?></div>
+								<div class="qso-qsl-tile-status"><?php echo $lotw_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?></div>
+							</div>
+
+							<div class="qso-qsl-tile <?php echo $qsl_tile_class; ?>" title="<?php echo htmlspecialchars($qsl_sub_text, ENT_QUOTES, 'UTF-8'); ?>">
+								<div class="qso-qsl-tile-name">Paper</div>
+								<div class="qso-qsl-tile-status"><?php echo $qsl_status_text; ?></div>
+							</div>
+
+							<div class="qso-qsl-tile <?php echo $eqsl_confirmed ? 'is-confirmed' : ''; ?>" title="<?php echo ($eqsl_confirmed && $row->COL_EQSL_QSLRDATE != null) ? date($custom_date_format, strtotime($row->COL_EQSL_QSLRDATE)) : 'Not matched'; ?>">
+								<div class="qso-qsl-tile-name">eQSL</div>
+								<div class="qso-qsl-tile-status"><?php echo $eqsl_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?></div>
+							</div>
+
+							<div class="qso-qsl-tile <?php echo $clublog_confirmed ? 'is-confirmed' : ''; ?>" title="<?php echo ($clublog_confirmed && $row->COL_CLUBLOG_QSO_DOWNLOAD_DATE != null) ? date($custom_date_format, strtotime($row->COL_CLUBLOG_QSO_DOWNLOAD_DATE)) : 'Not matched'; ?>">
+								<div class="qso-qsl-tile-name">Club Log</div>
+								<div class="qso-qsl-tile-status"><?php echo $clublog_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?></div>
+							</div>
+						</div>
 					</div>
 
 					<div class="qso-view-actions d-flex flex-wrap align-items-center justify-content-between gap-2">
