@@ -2663,6 +2663,156 @@ tr.htmx-swapping td {
 	padding: 0;
 }
 
+/* Inline QSO Slide-Over Drawer (Bootstrap 5 Offcanvas) */
+.qso-drawer.offcanvas-end {
+	width: min(580px, 100vw);
+	border-left: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.14));
+	box-shadow: -8px 0 32px rgba(15, 23, 42, 0.16);
+}
+
+.qso-drawer-header {
+	padding: 0.65rem 1.25rem;
+	border-bottom: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.12));
+	background-color: var(--bs-tertiary-bg, rgba(127, 127, 127, 0.05));
+}
+
+.qso-drawer-title {
+	font-size: 0.85rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--bs-secondary-color, #64748b);
+}
+
+.qso-drawer-index {
+	font-size: 0.7rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+.qso-drawer-nav-btn {
+	width: 1.85rem;
+	height: 1.85rem;
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.qso-drawer-nav-btn:focus:not(:focus-visible),
+.qso-drawer-back-btn:focus:not(:focus-visible) {
+	box-shadow: none;
+	background-color: transparent;
+	color: var(--bs-secondary-color, #6c757d);
+}
+
+.qso-drawer-nav-btn:disabled {
+	opacity: 0.35;
+	pointer-events: none;
+}
+
+.qso-drawer-back-btn {
+	padding: 0.15rem 0.55rem;
+	font-size: 0.76rem;
+	font-weight: 600;
+}
+
+.qso-drawer-body {
+	overflow-y: auto;
+	flex: 1 1 auto;
+}
+
+.qso-drawer-footer {
+	flex: 0 0 auto;
+	padding: 0.7rem 1.25rem;
+	border-top: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.12));
+	background-color: var(--bs-tertiary-bg, rgba(127, 127, 127, 0.05));
+}
+
+.qso-drawer .qso-edit-wrap {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 100%;
+}
+
+.qso-drawer .qso-edit-wrap > form {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 100%;
+}
+
+.qso-drawer .qso-edit-pills {
+	gap: 0.15rem;
+}
+
+.qso-drawer .qso-edit-pills .nav-link {
+	padding: 0.32rem 0.52rem;
+	font-size: 0.76rem;
+}
+
+.qso-drawer .qso-edit-body {
+	max-height: none;
+	flex: 1 1 auto;
+}
+
+.qso-drawer .qso-edit-footer {
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+}
+
+.qso-drawer .qso-edit-wrap .col-md-4 {
+	flex: 0 0 100%;
+	max-width: 100%;
+}
+
+#qsoDrawerBody {
+	transition: opacity 120ms ease;
+	min-height: 100%;
+	display: flex;
+	flex-direction: column;
+}
+
+#qsoDrawerBody.is-loading {
+	opacity: 0.55;
+	pointer-events: none;
+}
+
+.qso-drawer .qso-modal-hero {
+	padding: 1rem 1.25rem 0.85rem;
+}
+
+.qso-drawer .qso-modal-hero-right {
+	align-items: flex-start !important;
+}
+
+.qso-drawer .qso-modal-tabs {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	overflow-y: hidden;
+	white-space: nowrap;
+}
+
+.qso-drawer .qso-modal-body .col-lg-6,
+.qso-drawer .qso-modal-body .col-md-6 {
+	flex: 0 0 100%;
+	max-width: 100%;
+}
+
+.qso-drawer .qso-map-frame #mapqso {
+	height: 230px !important;
+}
+
+.qso-drawer-active-row > td {
+	background-color: rgba(var(--bs-primary-rgb, 13, 110, 253), 0.1) !important;
+}
+
+.qso-drawer-active-row > td:first-child {
+	box-shadow: inset 3px 0 0 var(--bs-primary, #0d6efd);
+}
+
 .qso-modal-hero {
 	padding: 1rem 3rem 0.85rem 1.25rem;
 	border-bottom: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.12));

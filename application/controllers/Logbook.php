@@ -661,9 +661,13 @@ class Logbook extends CI_Controller
 		$data['primary_subdivision'] = $this->subdivisions->get_primary_subdivision_name($data['query']->result()[0]->COL_DXCC);
 		$data['secondary_subdivision'] = $this->subdivisions->get_secondary_subdivision_name($data['query']->result()[0]->COL_DXCC);
 		$data['max_upload'] = ini_get('upload_max_filesize');
-		$this->load->view('interface_assets/mini_header', $data);
-		$this->load->view('view_log/qso');
-		$this->load->view('interface_assets/footer');
+		if ($this->input->is_ajax_request()) {
+			$this->load->view('view_log/qso', $data);
+		} else {
+			$this->load->view('interface_assets/mini_header', $data);
+			$this->load->view('view_log/qso');
+			$this->load->view('interface_assets/footer');
+		}
 	}
 
 	function partial($id)

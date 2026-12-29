@@ -658,6 +658,45 @@ kbd {
 	text-shadow: none;
 }
 
+/* Inline QSO Slide-Over Drawer Dark Mode */
+.qso-drawer.offcanvas-end {
+	background-color: #252525;
+	color: #f1f3f5;
+	border-left-color: rgba(255, 255, 255, 0.15);
+	box-shadow: -12px 0 42px rgba(0, 0, 0, 0.55);
+}
+
+.qso-drawer-header {
+	background-color: #1e1e1e;
+	border-bottom-color: rgba(255, 255, 255, 0.13);
+}
+
+.qso-drawer-footer {
+	background-color: #1e1e1e;
+	border-top-color: rgba(255, 255, 255, 0.13);
+}
+
+.qso-drawer-nav-btn:focus:not(:focus-visible),
+.qso-drawer-back-btn:focus:not(:focus-visible) {
+	color: #adb5bd;
+}
+
+.qso-drawer-title {
+	color: #adb5bd;
+}
+
+.qso-drawer-header .btn-close {
+	filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.qso-drawer-active-row > td {
+	background-color: rgba(122, 179, 239, 0.14) !important;
+}
+
+.qso-drawer-active-row > td:first-child {
+	box-shadow: inset 3px 0 0 #7ab3ef;
+}
+
 .qso-modal-callsign {
 	color: #ffffff;
 }

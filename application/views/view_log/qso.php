@@ -38,13 +38,23 @@
 	);
 	$continent_label = ($row->COL_CONT != null && isset($continent_map[$row->COL_CONT])) ? $continent_map[$row->COL_CONT] : '';
 
-	// Distance calculation
+	// Distance & bearing calculation
 	$distance = null;
+	$bearing_deg = null;
 	$grid_for_dist = null;
 	if ($row->COL_GRIDSQUARE != null && strlen($row->COL_GRIDSQUARE) >= 4) {
 		$grid_for_dist = $row->COL_GRIDSQUARE;
 	} elseif ($row->COL_VUCC_GRIDS != null) {
 		$grid_for_dist = $row->COL_VUCC_GRIDS;
+	}
+	$station_lat = null;
+	$station_lng = null;
+	if (!empty($row->station_gridsquare) && strlen(trim($row->station_gridsquare)) >= 4) {
+		$my_loc = $this->qra->qra2latlong(trim($row->station_gridsquare));
+		if (is_array($my_loc) && count($my_loc) >= 2 && ($my_loc[0] != 0 || $my_loc[1] != 0)) {
+			$station_lat = (float) $my_loc[0];
+			$station_lng = (float) $my_loc[1];
+		}
 	}
 	if ($grid_for_dist !== null && !empty($row->station_gridsquare)) {
 		$dist_val = $this->qra->distance($row->station_gridsquare, $grid_for_dist, $measurement_base);
@@ -53,6 +63,15 @@
 			case 'K': $distance = $dist_val . ' km'; break;
 			case 'N': $distance = $dist_val . ' nmi'; break;
 			default:  $distance = $dist_val; break;
+		}
+		if ($station_lat !== null && $station_lng !== null && function_exists('get_bearing')) {
+			$target_grid = strpos($grid_for_dist, ',') !== false ? trim(explode(',', $grid_for_dist)[0]) : trim($grid_for_dist);
+			$target_loc = $this->qra->qra2latlong($target_grid);
+			if (is_array($target_loc) && count($target_loc) >= 2 && ($target_loc[0] != 0 || $target_loc[1] != 0)) {
+				if (abs($station_lat - (float) $target_loc[0]) > 0.001 || abs($station_lng - (float) $target_loc[1]) > 0.001) {
+					$bearing_deg = get_bearing($station_lat, $station_lng, (float) $target_loc[0], (float) $target_loc[1]);
+				}
+			}
 		}
 	}
 
@@ -286,7 +305,7 @@
 							<span class="qso-meta-key">Gridsquare</span>
 							<span class="qso-meta-val d-flex flex-wrap align-items-center gap-2">
 								<span class="qso-grid-chip"><?php echo htmlspecialchars(strtoupper($row->COL_GRIDSQUARE), ENT_QUOTES, 'UTF-8'); ?></span>
-								<?php if ($distance !== null) { ?><span class="text-muted small"><?php echo htmlspecialchars($distance, ENT_QUOTES, 'UTF-8'); ?></span><?php } ?>
+								<?php if ($distance !== null) { ?><span class="text-muted small"><?php echo htmlspecialchars($distance, ENT_QUOTES, 'UTF-8'); ?><?php if ($bearing_deg !== null) { ?> &middot; <?php echo (int) $bearing_deg; ?>&deg;<?php } ?></span><?php } ?>
 								<a href="javascript:spawnQrbCalculator('<?php echo htmlspecialchars($row->station_gridsquare, ENT_QUOTES, 'UTF-8') . '\',\'' . htmlspecialchars($row->COL_GRIDSQUARE, ENT_QUOTES, 'UTF-8'); ?>')" class="text-primary" title="QRB Calculator"><i class="fas fa-globe"></i></a>
 							</span>
 						</div>
@@ -430,12 +449,12 @@
 						<div id="mapqso" class="map-leaflet" style="width: 100%; height: 270px;"></div>
 						<?php if ($grid_for_dist !== null) { ?>
 						<div class="qso-map-pill">
-							<i class="fas fa-location-dot text-danger me-1"></i><?php echo htmlspecialchars(strtoupper($grid_for_dist), ENT_QUOTES, 'UTF-8'); ?><?php if ($distance !== null) { ?> &middot; <?php echo htmlspecialchars($distance, ENT_QUOTES, 'UTF-8'); ?><?php } ?>
+							<i class="fas fa-location-dot text-danger me-1"></i><?php echo htmlspecialchars(strtoupper($grid_for_dist), ENT_QUOTES, 'UTF-8'); ?><?php if ($distance !== null) { ?> &middot; <?php echo htmlspecialchars($distance, ENT_QUOTES, 'UTF-8'); ?><?php } ?><?php if ($bearing_deg !== null) { ?> &middot; <i class="fas fa-compass text-primary me-1"></i><?php echo (int) $bearing_deg; ?>&deg;<?php } ?>
 						</div>
 						<?php } ?>
 					</div>
 
-					<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+					<div class="qso-view-actions d-flex flex-wrap align-items-center justify-content-between gap-2">
 						<?php if ($can_edit) { ?>
 						<div class="d-flex flex-wrap align-items-center gap-2">
 							<span class="editButton"><a class="btn btn-sm btn-primary" href="<?php echo site_url('qso/edit'); ?>/<?php echo $row->COL_PRIMARY_KEY; ?>"><i class="fas fa-edit me-1"></i><?php echo lang('qso_btn_edit_qso'); ?></a></span>
@@ -733,5 +752,8 @@ var callsign = "<?php echo $row->COL_CALL; ?>";
 	<div hidden id='callsign'><?php echo $row->COL_CALL; ?></div>
 	<div hidden id='qsoid'><?php echo $row->COL_PRIMARY_KEY; ?></div>
 	<div hidden id='qso_map_grids'><?php echo !empty($row->COL_GRIDSQUARE) ? $row->COL_GRIDSQUARE : ($row->COL_VUCC_GRIDS ?? ''); ?></div>
+	<div hidden id='station_lat'><?php echo $station_lat !== null ? $station_lat : ''; ?></div>
+	<div hidden id='station_long'><?php echo $station_lng !== null ? $station_lng : ''; ?></div>
+	<div hidden id='station_call'><?php echo htmlspecialchars((string) ($row->station_callsign ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
 
 <?php } } ?>

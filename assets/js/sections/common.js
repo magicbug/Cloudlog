@@ -100,6 +100,9 @@ function qso_delete(id, call) {
             if(result) {
                 $(".edit-dialog").modal('hide');
                 $(".qso-dialog").modal('hide');
+                if (typeof closeQsoDrawer === 'function') {
+                    closeQsoDrawer();
+                }
                 $.ajax({
                     url: base_url + 'index.php/qso/delete_ajax',
                     type: 'post',
@@ -131,99 +134,88 @@ function qso_edit(id) {
             data: {'id': id
             },
         success: function(html) {
-            // Hide cloned action menus so they do not sit above the dialog
+            // Hide cloned action menus so they do not sit above the dialog/drawer
             $('.menuOnBody').remove();
-            var $parsed = $('<div>').html(html);
-            var editCall = $.trim($parsed.find('.qso-edit-wrap').attr('data-qso-callsign') || $parsed.find('#callsign').val() || '');
-            var dialogTitle = editCall ? ('Editing QSO - ' + editCall) : lang_general_word_qso_data;
-            BootstrapDialog.show({
-                title: dialogTitle,
-                cssClass: 'edit-dialog',
-                size: BootstrapDialog.SIZE_WIDE,
-                nl2br: false,
-                message: html,
-                onhidden: function() {
-                    restoreQsoActionsMenus();
-                },
-                onshown: function(dialog) {
-                    var state = $("#input_usa_state_edit option:selected").text();
+
+            var initEditForm = function(scope) {
+                    var $scope = $(scope);
+                    var state = $scope.find("#input_usa_state_edit option:selected").text();
                     if (state != "") {
-                        $("#stationCntyInputEdit").prop('disabled', false);
+                        $scope.find("#stationCntyInputEdit").prop('disabled', false);
                         selectize_usa_county();
                     }
 
-                    $('#input_usa_state_edit').change(function(){
-                        var state = $("#input_usa_state_edit option:selected").text();
+                    $scope.find('#input_usa_state_edit').change(function(){
+                        var state = $scope.find("#input_usa_state_edit option:selected").text();
                         if (state != "") {
-                            $("#stationCntyInputEdit").prop('disabled', false);
+                            $scope.find("#stationCntyInputEdit").prop('disabled', false);
 
                             selectize_usa_county();
 
                         } else {
-                            $("#stationCntyInputEdit").prop('disabled', true);
-                            //$('#stationCntyInput')[0].selectize.destroy();
-                            $("#stationCntyInputEdit").val("");
+                            $scope.find("#stationCntyInputEdit").prop('disabled', true);
+                            $scope.find("#stationCntyInputEdit").val("");
                         }
                     });
 
                     // Add callsign change handler to update DXCC/location info
-                    $('.modal-content #callsign').on('change blur', function() {
+                    $scope.find('#callsign').on('change blur', function() {
                         var callsignValue = $(this).val();
                         if (callsignValue.length >= 3) {
                             var find_callsign = callsignValue.toUpperCase();
                             find_callsign = find_callsign.replace(/\//g, "-");
                             find_callsign = find_callsign.replace('Ø', '0');
 
-                            var qsoDate = $('.modal-content #time_on').val() || '';
+                            var qsoDate = $scope.find('#time_on').val() || '';
                             var dateQuery = qsoDate ? ('?qso_date=' + encodeURIComponent(qsoDate)) : '';
-                            $.getJSON(base_url + 'index.php/logbook/json/' + find_callsign + '/0/0/0/' + $('.modal-content #stationProfile').val() + dateQuery, function(result) {
+                            $.getJSON(base_url + 'index.php/logbook/json/' + find_callsign + '/0/0/0/' + $scope.find('#stationProfile').val() + dateQuery, function(result) {
                                 if (result.dxcc && result.dxcc.entity !== undefined && result.dxcc.entity !== 'Not Found') {
                                     // Update country field
-                                    $('.modal-content #country').val(result.dxcc.entity);
+                                    $scope.find('#country').val(result.dxcc.entity);
                                     
                                     // Update DXCC ID
                                     if (result.dxcc.adif !== undefined) {
-                                        $('.modal-content #dxcc_id').val(result.dxcc.adif);
+                                        $scope.find('#dxcc_id').val(result.dxcc.adif);
                                     }
                                     
                                     // Update CQ Zone
                                     if (result.dxcc.cqz !== undefined) {
-                                        $('.modal-content #cqz').val(result.dxcc.cqz);
+                                        $scope.find('#cqz').val(result.dxcc.cqz);
                                     }
                                     
                                     // Update ITU Zone
                                     if (result.dxcc.ituz !== undefined) {
-                                        $('.modal-content #ituz').val(result.dxcc.ituz);
+                                        $scope.find('#ituz').val(result.dxcc.ituz);
                                     }
                                     
                                     // Update continent
                                     if (result.dxcc.cont !== undefined) {
-                                        $('.modal-content #continent').val(result.dxcc.cont);
+                                        $scope.find('#continent').val(result.dxcc.cont);
                                     }
                                     
                                     // Update state if available
-                                    if (result.callsign_state && $('.modal-content #input_usa_state_edit').val() == "") {
-                                        $('.modal-content #input_usa_state_edit').val(result.callsign_state).trigger('change');
+                                    if (result.callsign_state && $scope.find('#input_usa_state_edit').val() == "") {
+                                        $scope.find('#input_usa_state_edit').val(result.callsign_state).trigger('change');
                                     }
                                 }
                             });
                         }
                     });
 
-                    $('#locator').change(function(){
+                    $scope.find('#locator').change(function(){
                         if ($(this).val().length >= 4) {
                             $.ajax({
                                url: base_url + 'index.php/logbook/searchbearing',
                                type: 'post',
                                data: {
                                   grid: $(this).val(),
-                                  stationProfile: $('#stationProfile').val()
+                                  stationProfile: $scope.find('#stationProfile').val()
                                },
                                success: function(data) {
-                                  $('#locator_info').html(data).fadeIn("slow");
+                                  $scope.find('#locator_info').html(data).fadeIn("slow");
                                },
                                error: function() {
-                                  $('#locator_info').text("Error loading bearing!").fadeIn("slow");
+                                  $scope.find('#locator_info').text("Error loading bearing!").fadeIn("slow");
                                },
                             });
                             $.ajax({
@@ -231,19 +223,21 @@ function qso_edit(id) {
                                type: 'post',
                                data: {
                                   grid: $(this).val(),
-                                  stationProfile: $('#stationProfile').val()
+                                  stationProfile: $scope.find('#stationProfile').val()
                                },
                                success: function(data) {
-                                  document.getElementById("distance").value = data;
+                                  var distEl = $scope.find('#distance')[0];
+                                  if (distEl) distEl.value = data;
                                },
                                error: function() {
-                                  document.getElementById("distance").value = null;
+                                  var distEl = $scope.find('#distance')[0];
+                                  if (distEl) distEl.value = null;
                                },
                             });
                         }
                     });
 
-                    $('#sota_ref_edit').selectize({
+                    $scope.find('#sota_ref_edit').selectize({
                         maxItems: 1,
                         closeAfterSelect: true,
                         createOnBlur: true,
@@ -441,16 +435,36 @@ function qso_edit(id) {
                     });
 
                     // [eQSL default msg] change value (for qso edit page) //
-                    $('.modal-content #stationProfile').change(function() {
-                        qso_set_eqsl_qslmsg($('.modal-content #stationProfile').val(),false,'.modal-content');
+                    $scope.find('#stationProfile').change(function() {
+                        qso_set_eqsl_qslmsg($scope.find('#stationProfile').val(), false, scope);
                     });
-                    $('.modal-content .qso_eqsl_qslmsg_update').off('click').on('click',function() {
-                        qso_set_eqsl_qslmsg($('.modal-content #stationProfile').val(),true,'.modal-content');
-                        $('.modal-content #charsLeft').text(" ");
+                    $scope.find('.qso_eqsl_qslmsg_update').off('click').on('click', function() {
+                        qso_set_eqsl_qslmsg($scope.find('#stationProfile').val(), true, scope);
+                        $scope.find('#charsLeft').text(" ");
                     });
-                    $('.modal-content #qslmsg').keyup(function(event) {
-                        calcRemainingChars(event, '.modal-content');
+                    $scope.find('#qslmsg').keyup(function(event) {
+                        calcRemainingChars(event, scope);
                     });
+            };
+
+            if (typeof window.openQsoDrawerEdit === 'function' && window.openQsoDrawerEdit(id, html, initEditForm)) {
+                return;
+            }
+
+            var $parsed = $('<div>').html(html);
+            var editCall = $.trim($parsed.find('.qso-edit-wrap').attr('data-qso-callsign') || $parsed.find('#callsign').val() || '');
+            var dialogTitle = editCall ? ('Editing QSO - ' + editCall) : lang_general_word_qso_data;
+            BootstrapDialog.show({
+                title: dialogTitle,
+                cssClass: 'edit-dialog',
+                size: BootstrapDialog.SIZE_WIDE,
+                nl2br: false,
+                message: html,
+                onhidden: function() {
+                    restoreQsoActionsMenus();
+                },
+                onshown: function(dialog) {
+                    initEditForm('.modal-content');
                 },
             });
         }
