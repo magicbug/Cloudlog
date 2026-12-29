@@ -27,14 +27,14 @@ AND NOT EXISTS (
 	WHERE r.station_logbook_id = lb.logbook_id AND r.station_location_id = sp.station_id
 );
 
-INSERT INTO TABLE_HRD_CONTACTS_V01 (station_id, COL_CALL, COL_TIME_ON, COL_BAND, COL_MODE, COL_QSL_SENT)
-SELECT sp.station_id, 'G3CYP', '2024-06-01 10:00:00', '14MHz', 'SSB', 'N'
+INSERT INTO TABLE_HRD_CONTACTS_V01 (station_id, COL_CALL, COL_TIME_ON, COL_BAND, COL_MODE, COL_SUBMODE, COL_QSL_SENT)
+SELECT sp.station_id, 'G3OUR/B', '2024-06-01 10:00:00', '14MHz', 'SSB', '', 'N'
 FROM station_profile sp
 JOIN users u ON u.user_id = sp.user_id AND u.user_name = 'm0abc'
 WHERE sp.station_profile_name = 'Cypress OQRS';
 
-INSERT INTO TABLE_HRD_CONTACTS_V01 (station_id, COL_CALL, COL_TIME_ON, COL_BAND, COL_MODE, COL_QSL_SENT)
-SELECT sp.station_id, 'G3CYP', '2024-06-01 10:00:00', '14MHz', 'SSB', 'N'
+INSERT INTO TABLE_HRD_CONTACTS_V01 (station_id, COL_CALL, COL_TIME_ON, COL_BAND, COL_MODE, COL_SUBMODE, COL_QSL_SENT)
+SELECT sp.station_id, 'G3OUR/B', '2024-06-01 14:15:00', '7MHz', 'FT8', 'FT8', 'N'
 FROM station_profile sp
 JOIN users u ON u.user_id = sp.user_id AND u.user_name = 'm0abc'
 WHERE sp.station_profile_name = 'Cypress OQRS';
