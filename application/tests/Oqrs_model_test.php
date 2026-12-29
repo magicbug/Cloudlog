@@ -17,7 +17,10 @@ ini_set('assert.exception', 1);
 
 if (!function_exists('xss_clean')) {
 	function xss_clean($str) {
-		return is_string($str) ? trim($str) : '';
+		if (!is_string($str)) {
+			return '';
+		}
+		return preg_replace('/<[^>]*>/', '', $str);
 	}
 }
 
@@ -127,6 +130,8 @@ oqrs_assert_same(false, $model->normalize_oqrs_time_value('2530'), '2530 rejecte
 
 $stored = $model->clean_oqrs_email_for_storage('visitor@example.com');
 oqrs_assert_same('visitor@example.com', $stored, 'storage email kept');
+$stored_xss = $model->clean_oqrs_email_for_storage('<script>x</script>visitor@example.com');
+oqrs_assert_same('visitor@example.com', $stored_xss, 'storage email passes xss_clean');
 $stored_invalid = $model->clean_oqrs_email_for_storage('not an email');
 oqrs_assert_same('not an email', $stored_invalid, 'storage email kept when invalid');
 oqrs_assert_same('', $model->sanitize_oqrs_email_for_reply('not an email'), 'reply email rejected when invalid');
