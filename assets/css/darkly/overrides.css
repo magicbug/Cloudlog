@@ -697,6 +697,45 @@ kbd {
 	box-shadow: inset 3px 0 0 #7ab3ef;
 }
 
+/* Global Command Palette Dark Mode */
+.cmdp-content {
+	background-color: #252525;
+	color: #f1f3f5;
+	border-color: rgba(255, 255, 255, 0.15);
+	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.cmdp-input-wrap,
+.cmdp-footer {
+	border-color: rgba(255, 255, 255, 0.12);
+}
+
+.cmdp-footer {
+	background-color: #1e1e1e;
+}
+
+.cmdp-input {
+	color: #f1f3f5;
+}
+
+.cmdp-item.is-selected {
+	background-color: rgba(122, 179, 239, 0.16);
+}
+
+.cmdp-item.is-selected .cmdp-item-icon {
+	background-color: rgba(122, 179, 239, 0.22);
+	color: #7ab3ef;
+}
+
+.cmdp-item-icon,
+.cmdp-cat,
+.nav-cmdp-kbd,
+.cmdp-esc-kbd {
+	background-color: #1e1e1e;
+	border-color: rgba(255, 255, 255, 0.14);
+	color: #adb5bd;
+}
+
 .qso-modal-callsign {
 	color: #ffffff;
 }

@@ -2813,6 +2813,160 @@ tr.htmx-swapping td {
 	box-shadow: inset 3px 0 0 var(--bs-primary, #0d6efd);
 }
 
+/* Global Command Palette (Ctrl+K / Cmd+K) */
+.nav-cmdp-trigger {
+	font-size: 0.8rem;
+	padding: 0.22rem 0.55rem;
+	border-color: var(--bs-border-color, rgba(0, 0, 0, 0.16));
+	color: var(--bs-secondary-color, #64748b);
+	white-space: nowrap;
+}
+
+.nav-cmdp-kbd,
+.cmdp-esc-kbd {
+	font-size: 0.68rem;
+	font-family: var(--bs-font-monospace, monospace);
+	padding: 0.1rem 0.35rem;
+	border-radius: 0.28rem;
+	border: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.18));
+	background-color: var(--bs-tertiary-bg, rgba(127, 127, 127, 0.08));
+	color: var(--bs-secondary-color, #64748b);
+}
+
+.cmdp-dialog {
+	max-width: 620px;
+	margin-top: 9vh;
+}
+
+.cmdp-content {
+	border-radius: 0.85rem;
+	border: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.14));
+	box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+	overflow: hidden;
+}
+
+.cmdp-input-wrap {
+	display: flex;
+	align-items: center;
+	gap: 0.65rem;
+	padding: 0.8rem 1rem;
+	border-bottom: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.12));
+}
+
+.cmdp-search-icon {
+	color: var(--bs-secondary-color, #64748b);
+	font-size: 0.92rem;
+}
+
+.cmdp-input {
+	flex: 1 1 auto;
+	border: 0;
+	outline: none;
+	background: transparent;
+	font-size: 0.95rem;
+	color: var(--bs-body-color, inherit);
+}
+
+.cmdp-results {
+	max-height: 410px;
+	overflow-y: auto;
+	padding: 0.4rem 0.5rem 0.6rem;
+}
+
+.cmdp-group-title {
+	font-size: 0.68rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--bs-secondary-color, #64748b);
+	padding: 0.5rem 0.6rem 0.25rem;
+}
+
+.cmdp-item {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	gap: 0.7rem;
+	padding: 0.5rem 0.65rem;
+	border: 0;
+	border-radius: 0.5rem;
+	background: transparent;
+	color: var(--bs-body-color, inherit);
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 80ms ease;
+}
+
+.cmdp-item.is-selected {
+	background-color: rgba(var(--bs-primary-rgb, 13, 110, 253), 0.12);
+}
+
+.cmdp-item-icon {
+	width: 1.75rem;
+	height: 1.75rem;
+	border-radius: 0.4rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background-color: var(--bs-tertiary-bg, rgba(127, 127, 127, 0.1));
+	color: var(--bs-secondary-color, #64748b);
+	font-size: 0.8rem;
+	flex: 0 0 auto;
+}
+
+.cmdp-item.is-selected .cmdp-item-icon {
+	background-color: rgba(var(--bs-primary-rgb, 13, 110, 253), 0.16);
+	color: var(--bs-primary, #0d6efd);
+}
+
+.cmdp-item-main {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.cmdp-item-label {
+	font-size: 0.86rem;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.cmdp-item-sub {
+	font-size: 0.74rem;
+	color: var(--bs-secondary-color, #64748b);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.cmdp-item-right {
+	flex: 0 0 auto;
+}
+
+.cmdp-cat {
+	font-size: 0.7rem;
+	color: var(--bs-secondary-color, #64748b);
+	padding: 0.12rem 0.45rem;
+	border-radius: 0.35rem;
+	background-color: var(--bs-tertiary-bg, rgba(127, 127, 127, 0.08));
+}
+
+.cmdp-badge {
+	font-size: 0.68rem;
+}
+
+.cmdp-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0.45rem 0.9rem;
+	border-top: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.1));
+	background-color: var(--bs-tertiary-bg, rgba(127, 127, 127, 0.05));
+}
+
 .qso-modal-hero {
 	padding: 1rem 3rem 0.85rem 1.25rem;
 	border-bottom: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.12));

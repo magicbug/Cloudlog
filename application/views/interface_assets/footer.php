@@ -2014,6 +2014,26 @@ $(document).ready(function() {
     <div id="qsoDrawerFooter" class="qso-drawer-footer d-none"></div>
 </div>
 
+<?php if ($this->config->item('use_auth') && ($this->session->userdata('user_type') >= 2)) { ?>
+<div class="modal fade cmdp-modal" id="cloudlogCommandPalette" tabindex="-1" aria-labelledby="cmdpInput" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable cmdp-dialog">
+        <div class="modal-content cmdp-content">
+            <div class="cmdp-input-wrap">
+                <i class="fas fa-search cmdp-search-icon"></i>
+                <input type="text" id="cmdpInput" class="cmdp-input" placeholder="Jump to page, switch station/logbook, or enter a callsign&hellip;" autocomplete="off" spellcheck="false" />
+                <kbd class="cmdp-esc-kbd">ESC</kbd>
+            </div>
+            <div id="cmdpResults" class="cmdp-results" role="listbox"></div>
+            <div class="cmdp-footer">
+                <span id="cmdpStatus" class="small text-muted">&uarr;&darr; Navigate &middot; Enter Open &middot; Esc Close</span>
+                <span class="small text-muted font-monospace">Cloudlog</span>
+            </div>
+        </div>
+    </div>
+</div>
+<script defer src="<?php echo base_url(); ?>assets/js/sections/commandpalette.js?v=<?php echo @filemtime(FCPATH . 'assets/js/sections/commandpalette.js'); ?>"></script>
+<?php } ?>
+
 <script>
     (function() {
         if (window.__cloudlogQsoDrawerInit) {
