@@ -211,30 +211,10 @@
                 ?>
                     <div>
                         <?php
-                        $url = 'https://api.github.com/repos/magicbug/Cloudlog/releases';
-                        $options = [
-                            'http' => [
-                                'header' => 'User-Agent: Cloudlog - Amateur Radio Logbook'
-                            ]
-                        ];
-                        $context = stream_context_create($options);
-                        $response = file_get_contents($url, false, $context);
+                        $current_version = isset($current_version) ? $current_version : $this->optionslib->get_option('version');
+                        $firstRelease = (isset($github_release) && is_array($github_release)) ? $github_release : null;
 
-                        if ($response !== false) {
-                            $data = json_decode($response, true);
-
-                            $current_version = $this->optionslib->get_option('version');
-                            
-                            if ($data !== null && !empty($data)) {
-                                $firstRelease = null;
-                                foreach ($data as $singledata) {
-                                    if ($singledata['tag_name'] == $current_version) {
-                                        $firstRelease = $singledata;
-                                        break;
-                                    }
-                                }
-
-                                if ($firstRelease !== null) {
+                        if ($firstRelease !== null) {
                                     $releaseBody = isset($firstRelease['body']) ? $firstRelease['body'] : 'No release information available';
 
                                     $releaseName = isset($firstRelease['name']) ? $firstRelease['name'] : 'No version name information available';
@@ -367,15 +347,14 @@
                                     $htmlContent = preg_replace('/(<li>[^<]*)<br\s*\/?>(\s*<\/li>)/i', '$1$2', $htmlContent);
                                     
                                     echo "<div class='release-notes mt-3'>" . $htmlContent . "</div>";
-                                } else {
-                                    echo '<h4>v' . $current_version . '</h4>';
-                                    echo '<p>No release information found for this version on GitHub.</p>';
-                                }
-                            } else {
-                                echo 'Error decoding JSON data or received empty response.';
-                            }
+                        } elseif (!empty($github_release_missing)) {
+                            echo '<h4>v' . htmlspecialchars((string) $current_version, ENT_QUOTES, 'UTF-8') . '</h4>';
+                            echo '<p>No release information found for this version on GitHub.</p>';
                         } else {
-                            echo 'Error retrieving data from the GitHub API.';
+                            $safe_version = htmlspecialchars((string) $current_version, ENT_QUOTES, 'UTF-8');
+                            $release_url = 'https://github.com/magicbug/Cloudlog/releases/tag/' . rawurlencode((string) $current_version);
+                            echo '<h4>v' . $safe_version . '</h4>';
+                            echo '<p>Release notes could not be loaded just now. You can read them on <a href="' . htmlspecialchars($release_url, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>';
                         }
                         ?>
                     </div>
