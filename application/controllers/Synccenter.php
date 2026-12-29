@@ -19,6 +19,15 @@ class Synccenter extends CI_Controller
 		$data = $this->build_health_payload();
 		$data['page_title'] = 'Logbook Health & Sync Centre';
 
+		$is_htmx = (strtolower((string) $this->input->get_request_header('HX-Request')) === 'true')
+			&& ($this->input->get_request_header('HX-Target') === 'syncCenterWrap');
+		$data['is_htmx_partial'] = $is_htmx;
+
+		if ($is_htmx) {
+			$this->load->view('synccenter/index', $data);
+			return;
+		}
+
 		$this->load->view('interface_assets/header', $data);
 		$this->load->view('synccenter/index', $data);
 		$this->load->view('interface_assets/footer');

@@ -16,7 +16,7 @@ $format_dt = function ($val) {
 };
 ?>
 
-<div class="container py-4">
+<div class="container py-4" id="syncCenterWrap">
 	<!-- Header -->
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-4 border-bottom">
 		<div>
@@ -33,7 +33,8 @@ $format_dt = function ($val) {
 			</p>
 		</div>
 		<div class="d-flex align-items-center gap-2 flex-wrap">
-			<button type="button" id="syncCenterRefreshBtn" class="btn btn-sm btn-outline-secondary">
+			<span id="syncCenterLoading" class="htmx-indicator small text-muted"><i class="fas fa-spinner fa-spin me-1"></i>Refreshing&hellip;</span>
+			<button type="button" id="syncCenterRefreshBtn" class="btn btn-sm btn-outline-secondary" hx-get="<?php echo site_url('synccenter'); ?>" hx-target="#syncCenterWrap" hx-swap="outerHTML" hx-indicator="#syncCenterLoading">
 				<i class="fas fa-sync-alt me-1"></i>Refresh Status
 			</button>
 			<button type="button" id="syncAllPendingBtn" class="btn btn-sm btn-primary" <?php echo $summary['total_pending_configured'] <= 0 ? 'disabled' : ''; ?>>
@@ -221,32 +222,34 @@ $format_dt = function ($val) {
 	</div>
 </div>
 
+<?php if (empty($is_htmx_partial)) { ?>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-	var refreshBtn = document.getElementById('syncCenterRefreshBtn');
-	if (refreshBtn) {
-		refreshBtn.addEventListener('click', function() {
-			window.location.reload();
-		});
+document.addEventListener('click', function(e) {
+	var syncAllBtn = e.target.closest('#syncAllPendingBtn');
+	if (!syncAllBtn) {
+		return;
 	}
+	var cards = document.querySelectorAll('.sync-service-card[data-sync-configured="1"]');
+	var opened = 0;
+	for (var i = 0; i < cards.length; i++) {
+		var pending = parseInt(cards[i].getAttribute('data-sync-pending'), 10) || 0;
+		var url = cards[i].getAttribute('data-sync-url');
+		if (pending > 0 && url) {
+			window.open(url, '_blank', 'noopener');
+			opened++;
+		}
+	}
+	if (opened > 0 && typeof window.cloudlogToast === 'function') {
+		window.cloudlogToast('Opened ' + opened + ' pending sync service tab(s)', 'info');
+	}
+});
 
-	var syncAllBtn = document.getElementById('syncAllPendingBtn');
-	if (syncAllBtn) {
-		syncAllBtn.addEventListener('click', function() {
-			var cards = document.querySelectorAll('.sync-service-card[data-sync-configured="1"]');
-			var opened = 0;
-			for (var i = 0; i < cards.length; i++) {
-				var pending = parseInt(cards[i].getAttribute('data-sync-pending'), 10) || 0;
-				var url = cards[i].getAttribute('data-sync-url');
-				if (pending > 0 && url) {
-					window.open(url, '_blank', 'noopener');
-					opened++;
-				}
-			}
-			if (opened > 0 && typeof window.cloudlogToast === 'function') {
-				window.cloudlogToast('Opened ' + opened + ' pending sync service tab(s)', 'info');
-			}
-		});
+document.body.addEventListener('htmx:afterSwap', function(e) {
+	if (e.detail && e.detail.target && e.detail.target.id === 'syncCenterWrap') {
+		if (typeof window.cloudlogToast === 'function') {
+			window.cloudlogToast('Sync status refreshed', 'success');
+		}
 	}
 });
 </script>
+<?php } ?>

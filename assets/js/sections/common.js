@@ -1,3 +1,13 @@
+function refreshQsoDrawerAndDashboard(id) {
+    if (typeof isQsoDrawerOpen === 'function' && isQsoDrawerOpen() && typeof getActiveQsoDrawerId === 'function' && getActiveQsoDrawerId() === parseInt(id, 10)) {
+        displayQso(id);
+    }
+    var dashboardLogbookEl = document.getElementById('logbook_display_component');
+    if (typeof htmx !== 'undefined' && dashboardLogbookEl && dashboardLogbookEl.getAttribute('hx-get')) {
+        htmx.ajax('GET', dashboardLogbookEl.getAttribute('hx-get'), { target: '#logbook_display_component' });
+    }
+}
+
 function qsl_rcvd(id, method) {
     $(".ld-ext-right-r-"+method).addClass('running');
     $(".ld-ext-right-r-"+method).prop('disabled', true);
@@ -16,6 +26,7 @@ function qsl_rcvd(id, method) {
                 if (typeof window.cloudlogToast === 'function') {
                     window.cloudlogToast('Paper QSL marked received', 'success');
                 }
+                refreshQsoDrawerAndDashboard(id);
             }
             else {
                 $(".bootstrap-dialog-message").append('<div class="alert alert-danger"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>You are not allowed to update QSL status!</div>');
@@ -62,6 +73,7 @@ function qsl_requested(id, method) {
                 if (typeof window.cloudlogToast === 'function') {
                     window.cloudlogToast('Paper QSL marked requested', 'info');
                 }
+                refreshQsoDrawerAndDashboard(id);
             }
             else {
                 $(".bootstrap-dialog-message").append('<div class="alert alert-danger"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>You are not allowed to update QSL status!</div>');
@@ -89,6 +101,7 @@ function qsl_ignore(id, method) {
                 if (typeof window.cloudlogToast === 'function') {
                     window.cloudlogToast('Paper QSL marked not required', 'info');
                 }
+                refreshQsoDrawerAndDashboard(id);
             }
             else {
                 $(".bootstrap-dialog-message").append('<div class="alert alert-danger"><a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>You are not allowed to update QSL status!</div>');

@@ -247,7 +247,7 @@ a.logbook-meta-pill:hover {
 					<i class="fas fa-globe-europe"></i>
 					<span>QSO Map</span>
 					<?php if ($page_rows > 0) { ?>
-						<span class="badge text-bg-secondary fw-normal">Page: <?php echo number_format($range_start); ?>&ndash;<?php echo number_format($range_end); ?></span>
+						<span id="logbook-map-range" class="badge text-bg-secondary fw-normal">Page: <?php echo number_format($range_start); ?>&ndash;<?php echo number_format($range_end); ?></span>
 					<?php } ?>
 				</span>
 				<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" id="toggleLogbookMapBtn" aria-expanded="true" aria-controls="logbookMapBody">
@@ -267,8 +267,9 @@ a.logbook-meta-pill:hover {
 				<i class="fas fa-list"></i>
 				<span>Contacts</span>
 				<?php if ($total_qso_count > 0 && $page_rows > 0) { ?>
-					<span class="small fw-normal text-muted">Showing <?php echo number_format($range_start); ?>&ndash;<?php echo number_format($range_end); ?> of <?php echo number_format($total_qso_count); ?></span>
+					<span id="logbook-header-range" class="small fw-normal text-muted">Showing <?php echo number_format($range_start); ?>&ndash;<?php echo number_format($range_end); ?> of <?php echo number_format($total_qso_count); ?></span>
 				<?php } ?>
+				<span id="logbook-page-loading" class="htmx-indicator small fw-normal text-muted ms-1"><i class="fas fa-spinner fa-spin me-1"></i>Loading&hellip;</span>
 			</span>
 			<?php if ($can_log) { ?>
 				<span class="d-none d-md-inline-flex align-items-center gap-2 small fw-normal text-muted" style="font-size: 0.78rem;">
@@ -278,7 +279,7 @@ a.logbook-meta-pill:hover {
 				</span>
 			<?php } ?>
 		</div>
-		<div class="card-body p-0">
+		<div class="card-body p-0" id="logbook-table-wrap">
 			<?php $this->load->view('view_log/partial/log_ajax'); ?>
 		</div>
 	</div>

@@ -545,7 +545,7 @@ $col5 = $this->session->userdata('user_column5');
 		<?php } else { ?>
 			<span></span>
 		<?php } ?>
-		<nav aria-label="Logbook pagination">
+		<nav aria-label="Logbook pagination" hx-boost="true" hx-target="#logbook-table-wrap" hx-swap="innerHTML" hx-push-url="true" hx-indicator="#logbook-page-loading">
 			<?php echo $pagination_links; ?>
 		</nav>
 	</div>

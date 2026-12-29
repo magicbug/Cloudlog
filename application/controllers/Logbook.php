@@ -74,6 +74,21 @@ class Logbook extends CI_Controller
 		// load the view
 		$data['page_title'] = "Logbook";
 
+		$is_htmx_table = (strtolower((string) $this->input->get_request_header('HX-Request')) === 'true')
+			&& ($this->input->get_request_header('HX-Target') === 'logbook-table-wrap');
+
+		if ($is_htmx_table) {
+			$page_rows = ($data['results'] && is_object($data['results'])) ? (int) $data['results']->num_rows() : 0;
+			$range_start = $page_rows > 0 ? ($data['offset'] + 1) : 0;
+			$range_end = $data['offset'] + $page_rows;
+			$this->load->view('view_log/partial/log_ajax', $data);
+			if ($data['total_qsos'] > 0 && $page_rows > 0) {
+				echo '<span id="logbook-header-range" hx-swap-oob="true" class="small fw-normal text-muted">Showing ' . number_format($range_start) . '&ndash;' . number_format($range_end) . ' of ' . number_format($data['total_qsos']) . '</span>';
+				echo '<span id="logbook-map-range" hx-swap-oob="true" class="badge text-bg-secondary fw-normal">Page: ' . number_format($range_start) . '&ndash;' . number_format($range_end) . '</span>';
+			}
+			return;
+		}
+
 		$this->load->view('interface_assets/header', $data);
 		$this->load->view('view_log/index');
 		$this->load->view('interface_assets/footer');

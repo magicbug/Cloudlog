@@ -93,21 +93,22 @@ $public_share_url = !empty($public_slug)
 	}
 </style>
 
-<div class="container py-4">
+<div class="container py-4" id="yirPageWrap">
 	<!-- Filter & Action Bar -->
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-		<form method="get" action="<?php echo $base_action; ?>" class="d-flex flex-wrap align-items-center gap-2">
-			<select name="year" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+		<form method="get" action="<?php echo $base_action; ?>" hx-get="<?php echo $base_action; ?>" hx-target="#yirPageWrap" hx-swap="outerHTML" hx-push-url="true" hx-trigger="change" hx-indicator="#yirLoading" class="d-flex flex-wrap align-items-center gap-2">
+			<select name="year" class="form-select form-select-sm" style="width: auto;">
 				<?php foreach ($available_years as $yr) { ?>
 					<option value="<?php echo (int) $yr; ?>" <?php echo ((int) $yr === (int) $selected_year) ? 'selected' : ''; ?>><?php echo (int) $yr; ?></option>
 				<?php } ?>
 			</select>
-			<select name="month" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+			<select name="month" class="form-select form-select-sm" style="width: auto;">
 				<option value="0" <?php echo $selected_month === 0 ? 'selected' : ''; ?>>Full Year</option>
 				<?php foreach ($month_names as $m_num => $m_lbl) { ?>
 					<option value="<?php echo $m_num; ?>" <?php echo $selected_month === $m_num ? 'selected' : ''; ?>><?php echo $m_lbl; ?></option>
 				<?php } ?>
 			</select>
+			<span id="yirLoading" class="htmx-indicator small text-muted"><i class="fas fa-spinner fa-spin me-1"></i>Loading&hellip;</span>
 		</form>
 
 		<div class="d-flex flex-wrap align-items-center gap-2">
@@ -516,9 +517,25 @@ $public_share_url = !empty($public_slug)
 	<?php } ?>
 </div>
 
+<?php if (empty($is_htmx_partial)) { ?>
 <script src="<?php echo base_url(); ?>assets/js/chart.js"></script>
+<?php } ?>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
+(function() {
+	function initYearInReview() {
+	if (window._yirAnimTimer) {
+		clearInterval(window._yirAnimTimer);
+		window._yirAnimTimer = null;
+	}
+	if (window._yirMap) {
+		try { window._yirMap.remove(); } catch (e) {}
+		window._yirMap = null;
+	}
+	if (Array.isArray(window._yirCharts)) {
+		window._yirCharts.forEach(function(c) { try { c.destroy(); } catch (e) {} });
+	}
+	window._yirCharts = [];
+
 	var yirData = <?php echo json_encode(array(
 		'callsign' => $callsign,
 		'period' => $period_label,
@@ -555,7 +572,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		var textColor = getComputedStyle(document.body).color || '#212529';
 		var borderColor = getComputedStyle(canvas.closest('.card') || document.body).backgroundColor || '#ffffff';
 
-		new Chart(canvas.getContext('2d'), {
+		var chartInst = new Chart(canvas.getContext('2d'), {
 			type: 'doughnut',
 			data: {
 				labels: labels.map(function(lbl, idx) {
@@ -598,6 +615,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				}
 			}
 		});
+		window._yirCharts.push(chartInst);
 	}
 
 	buildModePie('yirModesChart', yirData.topModesMap);
@@ -620,9 +638,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 	// 2. Animated Leaflet QSO Map
 	var mapEl = document.getElementById('yirMap');
-	var animTimer = null;
 	if (mapEl && typeof L !== 'undefined') {
 		var map = L.map('yirMap').setView([yirData.homeLat || 25, yirData.homeLng || 0], 2);
+		window._yirMap = map;
 		L.tileLayer(<?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>, {
 			maxZoom: 12,
 			attribution: <?php echo json_encode($this->optionslib->get_option('option_map_tile_server_copyright')); ?>,
@@ -631,9 +649,9 @@ document.addEventListener('DOMContentLoaded', function() {
 		var layerGroup = L.layerGroup().addTo(map);
 
 		function playMapAnimation() {
-			if (animTimer) {
-				clearInterval(animTimer);
-				animTimer = null;
+			if (window._yirAnimTimer) {
+				clearInterval(window._yirAnimTimer);
+				window._yirAnimTimer = null;
 			}
 			layerGroup.clearLayers();
 
@@ -658,10 +676,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
 			var i = 0;
 			var intervalMs = Math.max(25, Math.min(140, Math.floor(3200 / Math.max(1, pts.length))));
-			animTimer = setInterval(function() {
+			window._yirAnimTimer = setInterval(function() {
 				if (i >= pts.length) {
-					clearInterval(animTimer);
-					animTimer = null;
+					clearInterval(window._yirAnimTimer);
+					window._yirAnimTimer = null;
 					return;
 				}
 				var p = pts[i++];
@@ -766,5 +784,12 @@ document.addEventListener('DOMContentLoaded', function() {
 			}
 		});
 	}
-});
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', initYearInReview);
+	} else {
+		initYearInReview();
+	}
+})();
 </script>

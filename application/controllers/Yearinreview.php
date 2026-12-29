@@ -48,6 +48,15 @@ class Yearinreview extends CI_Controller
 		$data = $this->build_review_data($locations, $callsign, $station_grid, $logbook_name, $measurement_base, $public_slug, false);
 		$data['page_title'] = 'Year in Review — ' . $data['selected_year'];
 
+		$is_htmx = (strtolower((string) $this->input->get_request_header('HX-Request')) === 'true')
+			&& ($this->input->get_request_header('HX-Target') === 'yirPageWrap');
+		$data['is_htmx_partial'] = $is_htmx;
+
+		if ($is_htmx) {
+			$this->load->view('yearinreview/index', $data);
+			return;
+		}
+
 		$this->load->view('interface_assets/header', $data);
 		$this->load->view('yearinreview/index', $data);
 		$this->load->view('interface_assets/footer');
@@ -93,6 +102,15 @@ class Yearinreview extends CI_Controller
 		$measurement_base = $this->config->item('measurement_base') ?: 'K';
 		$data = $this->build_review_data($locations, $callsign, $station_grid, $logbook_name, $measurement_base, $slug, true);
 		$data['page_title'] = $callsign . ' — Year in Review ' . $data['selected_year'];
+
+		$is_htmx = (strtolower((string) $this->input->get_request_header('HX-Request')) === 'true')
+			&& ($this->input->get_request_header('HX-Target') === 'yirPageWrap');
+		$data['is_htmx_partial'] = $is_htmx;
+
+		if ($is_htmx) {
+			$this->load->view('yearinreview/index', $data);
+			return;
+		}
 
 		$this->load->view('interface_assets/header', $data);
 		$this->load->view('yearinreview/index', $data);
