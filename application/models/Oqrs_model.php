@@ -51,11 +51,7 @@ class Oqrs_model extends CI_Model {
 			return false;
 		}
 
-		$this->db->select('station_profile.station_id');
-		$this->db->from('station_profile');
-		$this->db->where('station_profile.station_id', $station_id);
-		$this->db->where('station_profile.oqrs', 1);
-
+		// Resolve the slug before building the station query on the shared Query Builder.
 		$slug = trim((string) $slug);
 		if ($slug !== '') {
 			$CI =& get_instance();
@@ -64,6 +60,14 @@ class Oqrs_model extends CI_Model {
 			if ($identity === false) {
 				return false;
 			}
+		}
+
+		$this->db->select('station_profile.station_id');
+		$this->db->from('station_profile');
+		$this->db->where('station_profile.station_id', $station_id);
+		$this->db->where('station_profile.oqrs', 1);
+
+		if ($slug !== '') {
 			$this->db->join(
 				'station_logbooks_relationship',
 				'station_logbooks_relationship.station_location_id = station_profile.station_id'
