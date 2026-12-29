@@ -178,12 +178,6 @@
 				<?php } ?>
 			</div>
 		</div>
-
-		<div class="qso-modal-hero-right d-flex flex-column align-items-md-end gap-1">
-			<div class="small text-muted qso-modal-datetime">
-				<i class="far fa-calendar-alt me-1"></i><?php echo $date_str; ?><?php if ($time_range !== '') { ?> &middot; <?php echo $time_range; ?><?php } ?>
-			</div>
-		</div>
 	</div>
 
 	<!-- 2. Modern Underline Tabs -->
@@ -242,9 +236,15 @@
 		<!-- Tab 1: QSO Details -->
 		<div class="tab-pane fade show active" id="qsodetails" role="tabpanel" aria-labelledby="table-tab">
 			<div class="row g-3 align-items-start">
-				<!-- Left Column: Core QSO Data + Metadata -->
+				<!-- Left Column: Date/Time → Core QSO Data → Metadata -->
 				<div class="col-12 col-lg-6">
-					<!-- Core QSO Data Grid (Front & Center) -->
+					<!-- Date & Time Bar (First, before Band & Mode) -->
+					<div class="qso-core-cell mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+						<span class="qso-core-label mb-0"><i class="far fa-calendar-alt me-1"></i>Date / Time</span>
+						<span class="qso-core-value mt-0" style="font-size: 0.98rem;"><?php echo $date_str; ?><?php if ($time_range !== '') { ?> &middot; <?php echo $time_range; ?><?php } ?></span>
+					</div>
+
+					<!-- Core QSO Data Grid (Band, Mode, Frequency, RST) -->
 					<div class="qso-core-grid mb-3">
 						<div class="qso-core-cell">
 							<div class="qso-core-label"><?php echo $row->COL_SAT_NAME != null ? 'Satellite' : lang('gen_hamradio_band'); ?></div>
@@ -253,10 +253,6 @@
 						<div class="qso-core-cell">
 							<div class="qso-core-label"><?php echo lang('gen_hamradio_mode'); ?></div>
 							<div class="qso-core-value"><?php echo htmlspecialchars($mode_display, ENT_QUOTES, 'UTF-8'); ?></div>
-						</div>
-						<div class="qso-core-cell">
-							<div class="qso-core-label">RST S / R</div>
-							<div class="qso-core-value"><?php echo htmlspecialchars($row->COL_RST_SENT, ENT_QUOTES, 'UTF-8'); ?> <span class="text-muted fw-normal">/</span> <?php echo htmlspecialchars($row->COL_RST_RCVD, ENT_QUOTES, 'UTF-8'); ?></div>
 						</div>
 						<?php if ($this->config->item('display_freq') == true && !empty($row->COL_FREQ)) { ?>
 						<div class="qso-core-cell">
@@ -269,14 +265,14 @@
 							<div class="qso-core-value"><?php echo htmlspecialchars((string) $row->COL_BAND, ENT_QUOTES, 'UTF-8'); ?></div>
 						</div>
 						<?php } ?>
+						<div class="qso-core-cell">
+							<div class="qso-core-label">RST Sent / Rcvd</div>
+							<div class="qso-core-value"><?php echo htmlspecialchars($row->COL_RST_SENT, ENT_QUOTES, 'UTF-8'); ?> <span class="text-muted fw-normal">/</span> <?php echo htmlspecialchars($row->COL_RST_RCVD, ENT_QUOTES, 'UTF-8'); ?></div>
+						</div>
 					</div>
 
 					<!-- Structured Metadata Card -->
 					<div class="qso-meta-box">
-						<div class="qso-meta-row">
-							<span class="qso-meta-key">Date / Time</span>
-							<span class="qso-meta-val"><?php echo $date_str; ?><?php if ($time_range !== '') { ?> &middot; <?php echo $time_range; ?><?php } ?></span>
-						</div>
 						<?php if ($this->config->item('display_freq') == true && $row->COL_FREQ_RX != 0) { ?>
 						<div class="qso-meta-row">
 							<span class="qso-meta-key"><?php echo lang('gen_hamradio_frequency_rx'); ?></span>
