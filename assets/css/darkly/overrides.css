@@ -686,7 +686,12 @@ kbd {
 }
 
 .qso-drawer-header .btn-close {
-	filter: invert(1) grayscale(100%) brightness(200%);
+	filter: none;
+	opacity: 0.8;
+}
+
+.qso-drawer-header .btn-close:hover {
+	opacity: 1;
 }
 
 .qso-drawer-active-row > td {
@@ -744,7 +749,12 @@ kbd {
 }
 
 .cloudlog-toast .btn-close {
-	filter: invert(1) grayscale(100%) brightness(200%);
+	filter: none;
+	opacity: 0.8;
+}
+
+.cloudlog-toast .btn-close:hover {
+	opacity: 1;
 }
 
 .bootstrap-dialog .modal-content {
