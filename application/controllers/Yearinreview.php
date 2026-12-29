@@ -296,7 +296,10 @@ class Yearinreview extends CI_Controller
 					$band_counts[$band] = ($band_counts[$band] ?? 0) + 1;
 				}
 
-				$mode = trim((string) (!empty($r->COL_SUBMODE) ? $r->COL_SUBMODE : $r->COL_MODE));
+				$mode = strtoupper(trim((string) (!empty($r->COL_SUBMODE) ? $r->COL_SUBMODE : $r->COL_MODE)));
+				if ($mode === 'LSB' || $mode === 'USB') {
+					$mode = 'SSB';
+				}
 				if ($mode !== '') {
 					$mode_counts[$mode] = ($mode_counts[$mode] ?? 0) + 1;
 				}
