@@ -167,6 +167,7 @@ class Yearinreview extends CI_Controller
 		$furthest = null;
 		$map_points = array();
 		$new_dxcc_count = 0;
+		$new_dxcc_names = array();
 
 		// Satellite & EME breakdown accumulators
 		$sat_qsos = 0;
@@ -174,6 +175,7 @@ class Yearinreview extends CI_Controller
 		$sat_calls = array();
 		$sat_dxcc_set = array();
 		$sat_new_dxcc = 0;
+		$sat_new_dxcc_names = array();
 		$sat_grid_set = array();
 		$sat_new_grids = 0;
 		$sat_name_counts = array();
@@ -185,6 +187,7 @@ class Yearinreview extends CI_Controller
 		$eme_new_initials = 0;
 		$eme_dxcc_set = array();
 		$eme_new_dxcc = 0;
+		$eme_new_dxcc_names = array();
 		$eme_grid_set = array();
 		$eme_new_grids = 0;
 		$eme_band_counts = array();
@@ -276,9 +279,13 @@ class Yearinreview extends CI_Controller
 				}
 
 				$dxcc_id = (int) $r->COL_DXCC;
+				$country_label = ucwords(strtolower(trim((string) ($r->COL_COUNTRY ?? ''))), "- (/");
 				if ($dxcc_id > 0) {
 					if (!isset($dxcc_set[$dxcc_id]) && !isset($prior_dxcc[$dxcc_id])) {
 						$new_dxcc_count++;
+						if ($country_label !== '') {
+							$new_dxcc_names[$dxcc_id] = $country_label;
+						}
 					}
 					$dxcc_set[$dxcc_id] = true;
 				}
@@ -357,6 +364,9 @@ class Yearinreview extends CI_Controller
 					if ($dxcc_id > 0) {
 						if (!isset($sat_dxcc_set[$dxcc_id]) && !isset($prior_sat_dxcc[$dxcc_id])) {
 							$sat_new_dxcc++;
+							if ($country_label !== '') {
+								$sat_new_dxcc_names[$dxcc_id] = $country_label;
+							}
 						}
 						$sat_dxcc_set[$dxcc_id] = true;
 					}
@@ -395,6 +405,9 @@ class Yearinreview extends CI_Controller
 					if ($dxcc_id > 0) {
 						if (!isset($eme_dxcc_set[$dxcc_id]) && !isset($prior_eme_dxcc[$dxcc_id])) {
 							$eme_new_dxcc++;
+							if ($country_label !== '') {
+								$eme_new_dxcc_names[$dxcc_id] = $country_label;
+							}
 						}
 						$eme_dxcc_set[$dxcc_id] = true;
 					}
@@ -458,6 +471,13 @@ class Yearinreview extends CI_Controller
 		$eme_grids_list = array_keys($eme_grid_set);
 		sort($eme_grids_list);
 
+		$new_dxcc_list = array_values($new_dxcc_names);
+		sort($new_dxcc_list);
+		$sat_new_dxcc_list = array_values($sat_new_dxcc_names);
+		sort($sat_new_dxcc_list);
+		$eme_new_dxcc_list = array_values($eme_new_dxcc_names);
+		sort($eme_new_dxcc_list);
+
 		// Longest operating streak (consecutive days) & busiest day
 		$longest_streak = 0;
 		$busiest_day = null;
@@ -500,6 +520,7 @@ class Yearinreview extends CI_Controller
 			'active_days' => count($day_counts),
 			'dxcc_worked' => count($dxcc_set),
 			'new_dxcc_count' => $new_dxcc_count,
+			'new_dxcc_names' => $new_dxcc_list,
 			'grids_worked' => count($grid_set),
 			'longest_streak' => $longest_streak,
 			'busiest_day' => $busiest_day,
@@ -515,6 +536,7 @@ class Yearinreview extends CI_Controller
 				'unique_calls' => count($sat_calls),
 				'dxcc_worked' => count($sat_dxcc_set),
 				'new_dxcc' => $sat_new_dxcc,
+				'new_dxcc_names' => $sat_new_dxcc_list,
 				'grids_worked' => count($sat_grid_set),
 				'new_grids' => $sat_new_grids,
 				'vucc_multi_qsos' => $sat_vucc_multi_qsos,
@@ -529,6 +551,7 @@ class Yearinreview extends CI_Controller
 				'new_initials' => $eme_new_initials,
 				'dxcc_worked' => count($eme_dxcc_set),
 				'new_dxcc' => $eme_new_dxcc,
+				'new_dxcc_names' => $eme_new_dxcc_list,
 				'grids_worked' => count($eme_grid_set),
 				'new_grids' => $eme_new_grids,
 				'top_bands' => array_slice($eme_band_counts, 0, 6, true),

@@ -203,6 +203,19 @@ $public_share_url = !empty($public_slug)
 			</div>
 		</div>
 
+		<?php if (!empty($new_dxcc_names)) { ?>
+			<div class="card mb-4">
+				<div class="card-body py-3">
+					<div class="yir-kpi-label mb-2"><i class="fas fa-flag text-success me-1"></i>New Countries Worked in <?php echo htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8'); ?> (<?php echo count($new_dxcc_names); ?>)</div>
+					<div class="d-flex flex-wrap gap-1">
+						<?php foreach ($new_dxcc_names as $c_name) { ?>
+							<span class="badge text-bg-light border text-body yir-chip"><?php echo htmlspecialchars($c_name, ENT_QUOTES, 'UTF-8'); ?></span>
+						<?php } ?>
+					</div>
+				</div>
+			</div>
+		<?php } ?>
+
 		<!-- Animated QSO Map + Monthly Activity -->
 		<div class="row g-3 mb-4">
 			<div class="col-lg-8">
@@ -337,6 +350,17 @@ $public_share_url = !empty($public_slug)
 									</div>
 								<?php } ?>
 
+								<?php if (!empty($sat_stats['new_dxcc_names'])) { ?>
+									<div class="mb-3">
+										<div class="yir-kpi-label mb-1"><i class="fas fa-flag text-success me-1"></i>New Satellite Countries (<?php echo count($sat_stats['new_dxcc_names']); ?>)</div>
+										<div class="d-flex flex-wrap gap-1">
+											<?php foreach ($sat_stats['new_dxcc_names'] as $sc_name) { ?>
+												<span class="badge text-bg-success bg-opacity-10 text-success border border-success-subtle yir-chip"><?php echo htmlspecialchars($sc_name, ENT_QUOTES, 'UTF-8'); ?></span>
+											<?php } ?>
+										</div>
+									</div>
+								<?php } ?>
+
 								<?php if (!empty($sat_stats['top_sats'])) { ?>
 									<div class="yir-kpi-label mb-2">Satellite Usage Breakdown</div>
 									<?php
@@ -421,6 +445,17 @@ $public_share_url = !empty($public_slug)
 										<strong><?php echo str_replace('0', '&Oslash;', htmlspecialchars($eme_stats['furthest']['call'], ENT_QUOTES, 'UTF-8')); ?></strong>
 										on <strong><?php echo htmlspecialchars($eme_stats['furthest']['band'] . ' ' . $eme_stats['furthest']['mode'], ENT_QUOTES, 'UTF-8'); ?></strong>
 										(<?php echo number_format($eme_stats['furthest']['distance'], 0) . ' ' . htmlspecialchars($eme_stats['furthest']['unit'], ENT_QUOTES, 'UTF-8'); ?><?php echo $eme_stats['furthest']['grid'] !== '' ? ' · ' . htmlspecialchars($eme_stats['furthest']['grid'], ENT_QUOTES, 'UTF-8') : ''; ?>)
+									</div>
+								<?php } ?>
+
+								<?php if (!empty($eme_stats['new_dxcc_names'])) { ?>
+									<div class="mb-3">
+										<div class="yir-kpi-label mb-1"><i class="fas fa-flag text-success me-1"></i>New EME Countries (<?php echo count($eme_stats['new_dxcc_names']); ?>)</div>
+										<div class="d-flex flex-wrap gap-1">
+											<?php foreach ($eme_stats['new_dxcc_names'] as $ec_name) { ?>
+												<span class="badge text-bg-success bg-opacity-10 text-success border border-success-subtle yir-chip"><?php echo htmlspecialchars($ec_name, ENT_QUOTES, 'UTF-8'); ?></span>
+											<?php } ?>
+										</div>
 									</div>
 								<?php } ?>
 
