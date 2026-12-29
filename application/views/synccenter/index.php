@@ -178,23 +178,23 @@ $format_dt = function ($val) {
 							</div>
 						</div>
 
-						<div class="row g-2 text-center mb-3 small">
+						<div class="row g-2 text-center mb-3">
 							<div class="col-4">
 								<div class="p-2 rounded border bg-body-tertiary">
-									<div class="text-muted" style="font-size: 0.7rem;">UPLOADED</div>
-									<div class="fw-bold font-monospace"><?php echo number_format($svc['sent']); ?></div>
+									<div class="text-muted fw-semibold" style="font-size: 0.78rem;">UPLOADED</div>
+									<div class="fw-bold"><?php echo number_format($svc['sent']); ?></div>
 								</div>
 							</div>
 							<div class="col-4">
 								<div class="p-2 rounded border bg-body-tertiary">
-									<div class="text-muted" style="font-size: 0.7rem;">PENDING</div>
-									<div class="fw-bold font-monospace <?php echo ($svc['configured'] && $svc['pending'] > 0) ? 'text-warning' : ''; ?>"><?php echo number_format($svc['pending']); ?></div>
+									<div class="text-muted fw-semibold" style="font-size: 0.78rem;">PENDING</div>
+									<div class="fw-bold <?php echo ($svc['configured'] && $svc['pending'] > 0) ? 'text-warning' : ''; ?>"><?php echo number_format($svc['pending']); ?></div>
 								</div>
 							</div>
 							<div class="col-4">
 								<div class="p-2 rounded border bg-body-tertiary">
-									<div class="text-muted" style="font-size: 0.7rem;">CONFIRMED</div>
-									<div class="fw-bold font-monospace"><?php echo $svc['confirmed'] !== null ? number_format($svc['confirmed']) : '—'; ?></div>
+									<div class="text-muted fw-semibold" style="font-size: 0.78rem;">CONFIRMED</div>
+									<div class="fw-bold"><?php echo $svc['confirmed'] !== null ? number_format($svc['confirmed']) : '—'; ?></div>
 								</div>
 							</div>
 						</div>

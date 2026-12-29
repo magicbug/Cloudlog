@@ -30,20 +30,20 @@ $public_share_url = !empty($public_slug)
 		line-height: 1.05;
 	}
 	.yir-kpi-label {
-		font-size: 0.78rem;
+		font-size: 0.84rem;
 		font-weight: 600;
-		letter-spacing: 0.03em;
+		letter-spacing: 0.02em;
 		text-transform: uppercase;
 		color: var(--bs-secondary-color, #6c757d);
 	}
 	.yir-kpi-val {
-		font-size: 1.85rem;
+		font-size: 1.9rem;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
 		line-height: 1.15;
 	}
 	.yir-bar-row {
-		font-size: 0.9rem;
+		font-size: 0.95rem;
 		font-variant-numeric: tabular-nums;
 	}
 	.yir-spark {
@@ -51,7 +51,7 @@ $public_share_url = !empty($public_slug)
 		grid-template-columns: repeat(12, 1fr);
 		gap: 0.45rem;
 		align-items: end;
-		height: 120px;
+		height: 130px;
 	}
 	.yir-spark-col {
 		display: flex;
@@ -62,13 +62,18 @@ $public_share_url = !empty($public_slug)
 		justify-content: flex-end;
 	}
 	.yir-spark-val {
-		font-size: 0.78rem;
+		font-size: 0.85rem;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
 	.yir-spark-lbl {
-		font-size: 0.8rem;
+		font-size: 0.85rem;
 		color: var(--bs-secondary-color, #6c757d);
+	}
+	.yir-chip {
+		font-size: 0.85rem;
+		font-weight: 600;
+		padding: 0.3em 0.6em;
 	}
 	.yir-spark-bar {
 		width: 100%;
@@ -365,10 +370,10 @@ $public_share_url = !empty($public_slug)
 										<div class="yir-kpi-label mb-1">Gridsquares Worked (incl. VUCC)</div>
 										<div class="d-flex flex-wrap gap-1">
 											<?php foreach ($sat_stats['grids_sample'] as $g_chip) { ?>
-												<span class="badge text-bg-light border text-body fw-semibold"><?php echo htmlspecialchars($g_chip, ENT_QUOTES, 'UTF-8'); ?></span>
+												<span class="badge text-bg-light border text-body yir-chip"><?php echo htmlspecialchars($g_chip, ENT_QUOTES, 'UTF-8'); ?></span>
 											<?php } ?>
 											<?php if ($sat_stats['grids_worked'] > count($sat_stats['grids_sample'])) { ?>
-												<span class="badge text-bg-secondary">+<?php echo number_format($sat_stats['grids_worked'] - count($sat_stats['grids_sample'])); ?> more</span>
+												<span class="badge text-bg-secondary yir-chip">+<?php echo number_format($sat_stats['grids_worked'] - count($sat_stats['grids_sample'])); ?> more</span>
 											<?php } ?>
 										</div>
 									</div>
@@ -452,10 +457,10 @@ $public_share_url = !empty($public_slug)
 										<div class="yir-kpi-label mb-1">EME Gridsquares Worked (incl. VUCC)</div>
 										<div class="d-flex flex-wrap gap-1">
 											<?php foreach ($eme_stats['grids_sample'] as $eg_chip) { ?>
-												<span class="badge text-bg-light border text-body fw-semibold"><?php echo htmlspecialchars($eg_chip, ENT_QUOTES, 'UTF-8'); ?></span>
+												<span class="badge text-bg-light border text-body yir-chip"><?php echo htmlspecialchars($eg_chip, ENT_QUOTES, 'UTF-8'); ?></span>
 											<?php } ?>
 											<?php if ($eme_stats['grids_worked'] > count($eme_stats['grids_sample'])) { ?>
-												<span class="badge text-bg-secondary">+<?php echo number_format($eme_stats['grids_worked'] - count($eme_stats['grids_sample'])); ?> more</span>
+												<span class="badge text-bg-secondary yir-chip">+<?php echo number_format($eme_stats['grids_worked'] - count($eme_stats['grids_sample'])); ?> more</span>
 											<?php } ?>
 										</div>
 									</div>

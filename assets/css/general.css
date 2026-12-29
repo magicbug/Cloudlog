@@ -2685,7 +2685,7 @@ tr.htmx-swapping td {
 }
 
 .qso-drawer-index {
-	font-size: 0.7rem;
+	font-size: 0.8rem;
 	font-variant-numeric: tabular-nums;
 	font-weight: 600;
 }
@@ -2712,8 +2712,8 @@ tr.htmx-swapping td {
 }
 
 .qso-drawer-back-btn {
-	padding: 0.15rem 0.55rem;
-	font-size: 0.76rem;
+	padding: 0.2rem 0.6rem;
+	font-size: 0.85rem;
 	font-weight: 600;
 }
 
@@ -2748,8 +2748,8 @@ tr.htmx-swapping td {
 }
 
 .qso-drawer .qso-edit-pills .nav-link {
-	padding: 0.32rem 0.52rem;
-	font-size: 0.76rem;
+	padding: 0.34rem 0.52rem;
+	font-size: 0.82rem;
 }
 
 .qso-drawer .qso-edit-body {
@@ -2824,9 +2824,9 @@ tr.htmx-swapping td {
 
 .nav-cmdp-kbd,
 .cmdp-esc-kbd {
-	font-size: 0.68rem;
+	font-size: 0.78rem;
 	font-family: var(--bs-font-monospace, monospace);
-	padding: 0.1rem 0.35rem;
+	padding: 0.12rem 0.4rem;
 	border-radius: 0.28rem;
 	border: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.18));
 	background-color: var(--bs-tertiary-bg, rgba(127, 127, 127, 0.08));
@@ -2874,12 +2874,12 @@ tr.htmx-swapping td {
 }
 
 .cmdp-group-title {
-	font-size: 0.68rem;
+	font-size: 0.78rem;
 	font-weight: 700;
 	text-transform: uppercase;
-	letter-spacing: 0.06em;
+	letter-spacing: 0.05em;
 	color: var(--bs-secondary-color, #64748b);
-	padding: 0.5rem 0.6rem 0.25rem;
+	padding: 0.55rem 0.6rem 0.25rem;
 }
 
 .cmdp-item {
@@ -2927,7 +2927,7 @@ tr.htmx-swapping td {
 }
 
 .cmdp-item-label {
-	font-size: 0.86rem;
+	font-size: 0.94rem;
 	font-weight: 600;
 	white-space: nowrap;
 	overflow: hidden;
@@ -2935,7 +2935,7 @@ tr.htmx-swapping td {
 }
 
 .cmdp-item-sub {
-	font-size: 0.74rem;
+	font-size: 0.82rem;
 	color: var(--bs-secondary-color, #64748b);
 	white-space: nowrap;
 	overflow: hidden;
@@ -2947,15 +2947,15 @@ tr.htmx-swapping td {
 }
 
 .cmdp-cat {
-	font-size: 0.7rem;
+	font-size: 0.78rem;
 	color: var(--bs-secondary-color, #64748b);
-	padding: 0.12rem 0.45rem;
+	padding: 0.15rem 0.5rem;
 	border-radius: 0.35rem;
 	background-color: var(--bs-tertiary-bg, rgba(127, 127, 127, 0.08));
 }
 
 .cmdp-badge {
-	font-size: 0.68rem;
+	font-size: 0.78rem;
 }
 
 .cmdp-footer {
