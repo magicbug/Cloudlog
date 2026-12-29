@@ -12,7 +12,7 @@
 
 	<?php
 	$uri_seg1 = $this->uri->segment(1);
-	$load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'map', 'search', 'activators', 'activatorsmap', 'emeinitials'], true)
+	$load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'map', 'search', 'activators', 'activatorsmap', 'emeinitials', 'yearinreview'], true)
 		|| ($uri_seg1 == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
 	$load_datatables = in_array($uri_seg1, ['accumulated', 'activated_gridmap', 'activated_grids', 'activators', 'awards', 'band', 'callhistory', 'contesting', 'distances', 'eqsl', 'gridmap', 'gridsquares', 'logbookadvanced', 'logbooks', 'mode', 'mostworked', 'oqrs', 'plugin_awards', 'qsl', 'qslprint', 'qso', 'search', 'station', 'statistics', 'timeline'], true);
 	$load_selectize = in_array($uri_seg1, ['qso', 'station'], true);
@@ -113,7 +113,7 @@
 	$nav_is_logbook = in_array($nav_seg1, ['logbook', 'logbookadvanced', 'qsl', 'eqsl', 'sstv'], true);
 	$nav_is_qso = in_array($nav_seg1, ['qso', 'simplefle'], true) || ($nav_seg1 === 'contesting' && $nav_seg2 !== 'add');
 	$nav_is_notes = ($nav_seg1 === 'notes');
-	$nav_is_analytics = in_array($nav_seg1, ['statistics', 'monthlyreport', 'gridmap', 'activated_gridmap', 'activators', 'activatorsmap', 'distances', 'dayswithqso', 'timeline', 'accumulated', 'timeplotter', 'mostworked', 'map', 'continents', 'emeinitials'], true);
+	$nav_is_analytics = in_array($nav_seg1, ['statistics', 'monthlyreport', 'yearinreview', 'gridmap', 'activated_gridmap', 'activators', 'activatorsmap', 'distances', 'dayswithqso', 'timeline', 'accumulated', 'timeplotter', 'mostworked', 'map', 'continents', 'emeinitials'], true);
 	$nav_is_awards = in_array($nav_seg1, ['awards', 'award'], true);
 	$nav_is_tools = in_array($nav_seg1, ['propagationadvisor', 'dxcluster', 'workabledxcc', 'hamsat', 'synccenter'], true);
 	$nav_is_admin = in_array($nav_seg1, ['user', 'options', 'mode', 'themes', 'update', 'maintenance', 'cronmanager', 'plugins', 'debug'], true)
@@ -220,6 +220,7 @@
 										<h6 class="dropdown-header">Reports &amp; Trends</h6>
 										<a class="dropdown-item" href="<?php echo site_url('statistics'); ?>" title="Statistics"><i class="fas fa-chart-pie"></i> <?php echo lang('menu_statistics'); ?></a>
 										<a class="dropdown-item" href="<?php echo site_url('monthlyreport'); ?>" title="Monthly Report"><i class="fas fa-calendar-alt"></i> Monthly Report</a>
+										<a class="dropdown-item" href="<?php echo site_url('yearinreview'); ?>" title="Year in Review / Shack Wrapped"><i class="fas fa-award"></i> Year in Review</a>
 										<a class="dropdown-item" href="<?php echo site_url('timeline'); ?>" title="Timeline"><i class="fas fa-stream"></i> <?php echo lang('menu_timeline'); ?></a>
 										<a class="dropdown-item" href="<?php echo site_url('accumulated'); ?>" title="Accumulated Statistics"><i class="fas fa-chart-line"></i> <?php echo lang('menu_accumulated_statistics'); ?></a>
 										<a class="dropdown-item" href="<?php echo site_url('dayswithqso'); ?>" title="Days with QSOs"><i class="fas fa-chart-area"></i> <?php echo lang('menu_days_with_qsos'); ?></a>
