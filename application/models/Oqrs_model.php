@@ -186,7 +186,8 @@ class Oqrs_model extends CI_Model {
 
 	private function record_oqrs_request_row(array $data, array &$result) {
 		$station_id = (int) $data['station_id'];
-		$qsoid = $this->find_oqrs_match($data);
+		$match_ids = $this->find_oqrs_match_ids($data);
+		$qsoid = empty($match_ids) ? 0 : (int) end($match_ids);
 		if ($qsoid > 0) {
 			$data['status'] = '2';
 		}
@@ -201,8 +202,8 @@ class Oqrs_model extends CI_Model {
 		if (!in_array($station_id, $result['station_ids'], true)) {
 			$result['station_ids'][] = $station_id;
 		}
-		if ($qsoid > 0) {
-			$this->paperqsl_requested($qsoid, $data['qslroute'], $station_id);
+		foreach ($match_ids as $matched_qso_id) {
+			$this->paperqsl_requested($matched_qso_id, $data['qslroute'], $station_id);
 		}
 		return true;
 	}
@@ -545,7 +546,7 @@ class Oqrs_model extends CI_Model {
 		return $result;
 	}
 
-	function find_oqrs_match($qsodata) {
+	private function build_oqrs_match_query($qsodata) {
 		$this->db->select('COL_PRIMARY_KEY');
 		$this->db->from($this->config->item('table_name'));
 		$this->db->group_start();
@@ -560,25 +561,23 @@ class Oqrs_model extends CI_Model {
 		$this->db->group_end();
 		$this->db->where($this->oqrs_time_match_sql('TIME(col_time_on)', $qsodata['time']), NULL, false);
 		$this->db->where('station_id', (int) $qsodata['station_id']);
-		$query = $this->db->get();
-
-		if ($result = $query->result()) {
-			$id = 0;
-			foreach ($result as $qso) {
-				$id = $qso->COL_PRIMARY_KEY;
-			}
-			return $id;
-		}
-
-		return 0;
 	}
 
-	function check_oqrs($qsodata) {
-		$qsoid = $this->find_oqrs_match($qsodata);
-		if ($qsoid > 0) {
-			$this->paperqsl_requested($qsoid, $qsodata['qslroute'], (int) $qsodata['station_id']);
+	function find_oqrs_match_ids($qsodata) {
+		$this->build_oqrs_match_query($qsodata);
+		$query = $this->db->get();
+		$ids = array();
+		if ($result = $query->result()) {
+			foreach ($result as $qso) {
+				$ids[] = (int) $qso->COL_PRIMARY_KEY;
+			}
 		}
-		return $qsoid;
+		return $ids;
+	}
+
+	function find_oqrs_match($qsodata) {
+		$ids = $this->find_oqrs_match_ids($qsodata);
+		return empty($ids) ? 0 : (int) end($ids);
 	}
 
 	// Set Paper to requested

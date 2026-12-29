@@ -80,6 +80,9 @@ jobs:
             fi
           done
 
+      - name: Load OQRS Cypress fixture
+        run: docker compose exec -T db sh -c 'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < cypress/fixtures/oqrs_public_e2e.sql
+
       - name: Run Cypress tests
         run: npx cypress run
 
