@@ -115,7 +115,7 @@
 	$nav_is_notes = ($nav_seg1 === 'notes');
 	$nav_is_analytics = in_array($nav_seg1, ['statistics', 'monthlyreport', 'gridmap', 'activated_gridmap', 'activators', 'activatorsmap', 'distances', 'dayswithqso', 'timeline', 'accumulated', 'timeplotter', 'mostworked', 'map', 'continents', 'emeinitials'], true);
 	$nav_is_awards = in_array($nav_seg1, ['awards', 'award'], true);
-	$nav_is_tools = in_array($nav_seg1, ['propagationadvisor', 'dxcluster', 'workabledxcc', 'hamsat'], true);
+	$nav_is_tools = in_array($nav_seg1, ['propagationadvisor', 'dxcluster', 'workabledxcc', 'hamsat', 'synccenter'], true);
 	$nav_is_admin = in_array($nav_seg1, ['user', 'options', 'mode', 'themes', 'update', 'maintenance', 'cronmanager', 'plugins', 'debug'], true)
 		|| ($nav_seg1 === 'contesting' && $nav_seg2 === 'add');
 
@@ -395,6 +395,8 @@
 								<a class="dropdown-item" href="<?php echo site_url('dxcluster'); ?>" title="DX Cluster"><i class="fas fa-broadcast-tower"></i> DX Cluster</a>
 								<a class="dropdown-item" href="<?php echo site_url('workabledxcc'); ?>" title="Upcoming DXPeditions"><i class="fas fa-globe"></i> Upcoming DXPeditions</a>
 								<a class="dropdown-item" href="<?php echo site_url('hamsat'); ?>" title="Hams.at"><i class="fas fa-list"></i> Hams.at</a>
+								<div class="dropdown-divider"></div>
+								<a class="dropdown-item" href="<?php echo site_url('synccenter'); ?>" title="Logbook Health &amp; Sync Center"><i class="fas fa-heartbeat"></i> Sync Center</a>
 							</div>
 						</li>
 					<?php } ?>
