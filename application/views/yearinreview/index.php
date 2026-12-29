@@ -281,6 +281,191 @@ $public_share_url = !empty($public_slug)
 				</div>
 			</div>
 		<?php } ?>
+
+		<!-- Satellite & EME Highlights (shown when relevant QSOs exist in this period) -->
+		<?php
+		$has_sat_section = !empty($sat_stats) && (int) $sat_stats['total_qsos'] > 0;
+		$has_eme_section = !empty($eme_stats) && (int) $eme_stats['total_qsos'] > 0;
+		?>
+		<?php if ($has_sat_section || $has_eme_section) { ?>
+			<div class="row g-3 mb-4">
+				<?php if ($has_sat_section) { ?>
+					<div class="<?php echo $has_eme_section ? 'col-lg-6' : 'col-12'; ?>">
+						<div class="card h-100">
+							<div class="card-header d-flex align-items-center justify-content-between">
+								<span class="fw-semibold"><i class="fas fa-satellite text-primary me-2"></i>Satellite Highlights</span>
+								<span class="badge text-bg-primary"><?php echo number_format($sat_stats['total_qsos']); ?> QSOs</span>
+							</div>
+							<div class="card-body">
+								<div class="row g-2 mb-3 text-center">
+									<div class="col-4">
+										<div class="p-2 rounded border bg-body-tertiary h-100">
+											<div class="yir-kpi-label">Sat Grids</div>
+											<div class="fs-4 fw-bold mt-1"><?php echo number_format($sat_stats['grids_worked']); ?></div>
+											<div class="small text-success">+<?php echo number_format($sat_stats['new_grids']); ?> new</div>
+										</div>
+									</div>
+									<div class="col-4">
+										<div class="p-2 rounded border bg-body-tertiary h-100">
+											<div class="yir-kpi-label">Countries</div>
+											<div class="fs-4 fw-bold mt-1"><?php echo number_format($sat_stats['dxcc_worked']); ?></div>
+											<div class="small text-success">+<?php echo number_format($sat_stats['new_dxcc']); ?> new</div>
+										</div>
+									</div>
+									<div class="col-4">
+										<div class="p-2 rounded border bg-body-tertiary h-100">
+											<div class="yir-kpi-label">Satellites</div>
+											<div class="fs-4 fw-bold mt-1"><?php echo count($sat_stats['top_sats']); ?></div>
+											<div class="small text-muted">
+												<?php echo $sat_stats['vucc_multi_qsos'] > 0 ? (number_format($sat_stats['vucc_multi_qsos']) . ' gridline') : (number_format($sat_stats['unique_calls']) . ' calls'); ?>
+											</div>
+										</div>
+									</div>
+								</div>
+
+								<?php if (!empty($sat_stats['furthest'])) { ?>
+									<div class="small text-muted mb-3">
+										<i class="fas fa-trophy text-warning me-1"></i>Furthest Sat DX:
+										<strong><?php echo str_replace('0', '&Oslash;', htmlspecialchars($sat_stats['furthest']['call'], ENT_QUOTES, 'UTF-8')); ?></strong>
+										via <strong><?php echo htmlspecialchars($sat_stats['furthest']['sat'], ENT_QUOTES, 'UTF-8'); ?></strong>
+										(<?php echo number_format($sat_stats['furthest']['distance'], 0) . ' ' . htmlspecialchars($sat_stats['furthest']['unit'], ENT_QUOTES, 'UTF-8'); ?><?php echo $sat_stats['furthest']['grid'] !== '' ? ' · ' . htmlspecialchars($sat_stats['furthest']['grid'], ENT_QUOTES, 'UTF-8') : ''; ?>)
+									</div>
+								<?php } ?>
+
+								<?php if (!empty($sat_stats['top_sats'])) { ?>
+									<div class="yir-kpi-label mb-2">Satellite Usage Breakdown</div>
+									<?php
+									$max_sat = max($sat_stats['top_sats']);
+									foreach ($sat_stats['top_sats'] as $s_name => $s_cnt) {
+										$sw = round(($s_cnt / $max_sat) * 100);
+									?>
+										<div class="mb-2 yir-bar-row">
+											<div class="d-flex justify-content-between">
+												<span class="fw-semibold"><?php echo htmlspecialchars($s_name, ENT_QUOTES, 'UTF-8'); ?></span>
+												<span class="text-muted"><?php echo number_format($s_cnt); ?></span>
+											</div>
+											<div class="progress mt-1" style="height: 6px;">
+												<div class="progress-bar bg-primary" style="width: <?php echo $sw; ?>%;"></div>
+											</div>
+										</div>
+									<?php } ?>
+								<?php } ?>
+
+								<?php if (!empty($sat_stats['sat_modes'])) { ?>
+									<div class="mt-3 d-flex flex-wrap align-items-center gap-1">
+										<span class="small text-muted me-1">Sat Modes:</span>
+										<?php foreach ($sat_stats['sat_modes'] as $sm => $sm_cnt) { ?>
+											<span class="badge text-bg-light border text-body"><?php echo htmlspecialchars($sm, ENT_QUOTES, 'UTF-8'); ?> &middot; <?php echo number_format($sm_cnt); ?></span>
+										<?php } ?>
+									</div>
+								<?php } ?>
+
+								<?php if (!empty($sat_stats['grids_sample'])) { ?>
+									<div class="mt-3">
+										<div class="yir-kpi-label mb-1">Gridsquares Worked (incl. VUCC)</div>
+										<div class="d-flex flex-wrap gap-1">
+											<?php foreach ($sat_stats['grids_sample'] as $g_chip) { ?>
+												<span class="badge text-bg-light border text-body fw-semibold"><?php echo htmlspecialchars($g_chip, ENT_QUOTES, 'UTF-8'); ?></span>
+											<?php } ?>
+											<?php if ($sat_stats['grids_worked'] > count($sat_stats['grids_sample'])) { ?>
+												<span class="badge text-bg-secondary">+<?php echo number_format($sat_stats['grids_worked'] - count($sat_stats['grids_sample'])); ?> more</span>
+											<?php } ?>
+										</div>
+									</div>
+								<?php } ?>
+							</div>
+						</div>
+					</div>
+				<?php } ?>
+
+				<?php if ($has_eme_section) { ?>
+					<div class="<?php echo $has_sat_section ? 'col-lg-6' : 'col-12'; ?>">
+						<div class="card h-100">
+							<div class="card-header d-flex align-items-center justify-content-between">
+								<span class="fw-semibold"><i class="fas fa-moon text-primary me-2"></i>EME (Moonbounce) Highlights</span>
+								<span class="badge text-bg-primary"><?php echo number_format($eme_stats['total_qsos']); ?> QSOs</span>
+							</div>
+							<div class="card-body">
+								<div class="row g-2 mb-3 text-center">
+									<div class="col-4">
+										<div class="p-2 rounded border bg-body-tertiary h-100">
+											<div class="yir-kpi-label">Initials</div>
+											<div class="fs-4 fw-bold mt-1"><?php echo number_format($eme_stats['unique_initials']); ?></div>
+											<div class="small text-success">+<?php echo number_format($eme_stats['new_initials']); ?> new</div>
+										</div>
+									</div>
+									<div class="col-4">
+										<div class="p-2 rounded border bg-body-tertiary h-100">
+											<div class="yir-kpi-label">Countries</div>
+											<div class="fs-4 fw-bold mt-1"><?php echo number_format($eme_stats['dxcc_worked']); ?></div>
+											<div class="small text-success">+<?php echo number_format($eme_stats['new_dxcc']); ?> new</div>
+										</div>
+									</div>
+									<div class="col-4">
+										<div class="p-2 rounded border bg-body-tertiary h-100">
+											<div class="yir-kpi-label">EME Grids</div>
+											<div class="fs-4 fw-bold mt-1"><?php echo number_format($eme_stats['grids_worked']); ?></div>
+											<div class="small text-success">+<?php echo number_format($eme_stats['new_grids']); ?> new</div>
+										</div>
+									</div>
+								</div>
+
+								<?php if (!empty($eme_stats['furthest'])) { ?>
+									<div class="small text-muted mb-3">
+										<i class="fas fa-trophy text-warning me-1"></i>Furthest EME DX:
+										<strong><?php echo str_replace('0', '&Oslash;', htmlspecialchars($eme_stats['furthest']['call'], ENT_QUOTES, 'UTF-8')); ?></strong>
+										on <strong><?php echo htmlspecialchars($eme_stats['furthest']['band'] . ' ' . $eme_stats['furthest']['mode'], ENT_QUOTES, 'UTF-8'); ?></strong>
+										(<?php echo number_format($eme_stats['furthest']['distance'], 0) . ' ' . htmlspecialchars($eme_stats['furthest']['unit'], ENT_QUOTES, 'UTF-8'); ?><?php echo $eme_stats['furthest']['grid'] !== '' ? ' · ' . htmlspecialchars($eme_stats['furthest']['grid'], ENT_QUOTES, 'UTF-8') : ''; ?>)
+									</div>
+								<?php } ?>
+
+								<?php if (!empty($eme_stats['top_bands'])) { ?>
+									<div class="yir-kpi-label mb-2">EME Bands Breakdown</div>
+									<?php
+									$max_eme_band = max($eme_stats['top_bands']);
+									foreach ($eme_stats['top_bands'] as $eb_name => $eb_cnt) {
+										$ebw = round(($eb_cnt / $max_eme_band) * 100);
+									?>
+										<div class="mb-2 yir-bar-row">
+											<div class="d-flex justify-content-between">
+												<span class="fw-semibold"><?php echo htmlspecialchars($eb_name, ENT_QUOTES, 'UTF-8'); ?></span>
+												<span class="text-muted"><?php echo number_format($eb_cnt); ?></span>
+											</div>
+											<div class="progress mt-1" style="height: 6px;">
+												<div class="progress-bar bg-info" style="width: <?php echo $ebw; ?>%;"></div>
+											</div>
+										</div>
+									<?php } ?>
+								<?php } ?>
+
+								<?php if (!empty($eme_stats['top_modes'])) { ?>
+									<div class="mt-3 d-flex flex-wrap align-items-center gap-1">
+										<span class="small text-muted me-1">EME Modes:</span>
+										<?php foreach ($eme_stats['top_modes'] as $em => $em_cnt) { ?>
+											<span class="badge text-bg-light border text-body"><?php echo htmlspecialchars($em, ENT_QUOTES, 'UTF-8'); ?> &middot; <?php echo number_format($em_cnt); ?></span>
+										<?php } ?>
+									</div>
+								<?php } ?>
+
+								<?php if (!empty($eme_stats['grids_sample'])) { ?>
+									<div class="mt-3">
+										<div class="yir-kpi-label mb-1">EME Gridsquares Worked (incl. VUCC)</div>
+										<div class="d-flex flex-wrap gap-1">
+											<?php foreach ($eme_stats['grids_sample'] as $eg_chip) { ?>
+												<span class="badge text-bg-light border text-body fw-semibold"><?php echo htmlspecialchars($eg_chip, ENT_QUOTES, 'UTF-8'); ?></span>
+											<?php } ?>
+											<?php if ($eme_stats['grids_worked'] > count($eme_stats['grids_sample'])) { ?>
+												<span class="badge text-bg-secondary">+<?php echo number_format($eme_stats['grids_worked'] - count($eme_stats['grids_sample'])); ?> more</span>
+											<?php } ?>
+										</div>
+									</div>
+								<?php } ?>
+							</div>
+						</div>
+					</div>
+				<?php } ?>
+			</div>
+		<?php } ?>
 	<?php } ?>
 </div>
 
