@@ -37,9 +37,6 @@ $format_dt = function ($val) {
 			<button type="button" id="syncCenterRefreshBtn" class="btn btn-sm btn-outline-secondary" hx-get="<?php echo site_url('synccenter'); ?>" hx-target="#syncCenterWrap" hx-swap="outerHTML" hx-indicator="#syncCenterLoading">
 				<i class="fas fa-sync-alt me-1"></i>Refresh Status
 			</button>
-			<button type="button" id="syncAllPendingBtn" class="btn btn-sm btn-primary" <?php echo $summary['total_pending_configured'] <= 0 ? 'disabled' : ''; ?>>
-				<i class="fas fa-bolt me-1"></i>Open All Pending Syncs
-			</button>
 		</div>
 	</div>
 
@@ -160,8 +157,18 @@ $format_dt = function ($val) {
 								<span class="badge rounded-pill text-bg-light border p-2 text-primary"><i class="<?php echo $svc['icon']; ?>"></i></span>
 								<h3 class="h6 mb-0 fw-bold"><?php echo htmlspecialchars($svc['name'], ENT_QUOTES, 'UTF-8'); ?></h3>
 							</div>
-							<span class="badge <?php echo $pill_class; ?>"><?php echo $pill_text; ?></span>
+							<?php if ($svc['configured'] && $svc['pending'] > 0) { ?>
+								<button type="button" class="badge <?php echo $pill_class; ?> border-0" style="cursor: pointer;" title="Inspect pending QSOs" data-bs-toggle="modal" data-bs-target="#syncPendingModal" hx-get="<?php echo site_url('synccenter/pending/' . $svc['key']); ?>" hx-target="#syncPendingModalContent" hx-swap="innerHTML">
+									<?php echo $pill_text; ?> <i class="fas fa-search ms-1 fa-xs"></i>
+								</button>
+							<?php } else { ?>
+								<span class="badge <?php echo $pill_class; ?>"><?php echo $pill_text; ?></span>
+							<?php } ?>
 						</div>
+
+						<?php if (!empty($svc['scope_note'])) { ?>
+							<div class="small text-muted mb-2"><i class="fas fa-info-circle me-1"></i><?php echo htmlspecialchars($svc['scope_note'], ENT_QUOTES, 'UTF-8'); ?></div>
+						<?php } ?>
 
 						<?php if (!empty($svc['warning'])) { ?>
 							<div class="alert alert-danger py-1 px-2 small mb-2">
@@ -208,6 +215,11 @@ $format_dt = function ($val) {
 						</div>
 
 						<div class="mt-auto d-flex align-items-center gap-2">
+							<?php if ($svc['configured'] && $svc['pending'] > 0) { ?>
+								<button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#syncPendingModal" hx-get="<?php echo site_url('synccenter/pending/' . $svc['key']); ?>" hx-target="#syncPendingModalContent" hx-swap="innerHTML" title="See which QSOs are pending">
+									<i class="fas fa-list me-1"></i>Pending
+								</button>
+							<?php } ?>
 							<a href="<?php echo htmlspecialchars($svc['primary_url'], ENT_QUOTES, 'UTF-8'); ?>" class="btn btn-sm <?php echo ($svc['configured'] && $svc['pending'] > 0) ? 'btn-primary' : 'btn-outline-primary'; ?> flex-grow-1">
 								<?php echo htmlspecialchars($svc['primary_label'], ENT_QUOTES, 'UTF-8'); ?>
 							</a>
@@ -223,27 +235,18 @@ $format_dt = function ($val) {
 </div>
 
 <?php if (empty($is_htmx_partial)) { ?>
-<script>
-document.addEventListener('click', function(e) {
-	var syncAllBtn = e.target.closest('#syncAllPendingBtn');
-	if (!syncAllBtn) {
-		return;
-	}
-	var cards = document.querySelectorAll('.sync-service-card[data-sync-configured="1"]');
-	var opened = 0;
-	for (var i = 0; i < cards.length; i++) {
-		var pending = parseInt(cards[i].getAttribute('data-sync-pending'), 10) || 0;
-		var url = cards[i].getAttribute('data-sync-url');
-		if (pending > 0 && url) {
-			window.open(url, '_blank', 'noopener');
-			opened++;
-		}
-	}
-	if (opened > 0 && typeof window.cloudlogToast === 'function') {
-		window.cloudlogToast('Opened ' + opened + ' pending sync service tab(s)', 'info');
-	}
-});
+<!-- Pending QSOs Inspector Modal -->
+<div class="modal fade" id="syncPendingModal" tabindex="-1" aria-hidden="true">
+	<div class="modal-dialog modal-lg modal-dialog-scrollable">
+		<div class="modal-content" id="syncPendingModalContent">
+			<div class="modal-body text-center py-5 text-muted">
+				<div class="spinner-border spinner-border-sm me-2" role="status"></div>Loading pending QSOs&hellip;
+			</div>
+		</div>
+	</div>
+</div>
 
+<script>
 document.body.addEventListener('htmx:afterSwap', function(e) {
 	if (e.detail && e.detail.target && e.detail.target.id === 'syncCenterWrap') {
 		if (typeof window.cloudlogToast === 'function') {
