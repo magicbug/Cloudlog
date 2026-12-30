@@ -29,6 +29,19 @@ thead>tr>td {
 	top: 45px;
 }
 
+/* Prevent sticky-header ghost border lines inside DataTables scroll containers (e.g. DXCC/WAJA/IOTA on mobile) */
+div.dataTables_scrollHead thead > tr > td,
+div.dataTables_scrollBody thead > tr > td {
+	position: static !important;
+	top: auto !important;
+}
+
+div.dataTables_scrollBody > table > thead > tr > td,
+div.dataTables_scrollBody > table > thead > tr > th {
+	border-top: 0 !important;
+	border-bottom: 0 !important;
+}
+
 .dashboard {
 	padding-top: 15px;
 }
