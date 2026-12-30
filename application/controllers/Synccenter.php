@@ -91,28 +91,40 @@ class Synccenter extends CI_Controller
 		$cfg = $allowed[$service];
 		$table = $this->config->item('table_name');
 
-		// Filter to stations that have credentials for per-station services (QRZ, HRDLog)
+		// Filter to stations eligible for each service (keys, certs, and per-station sync flags)
 		$station_meta = array();
 		$eligible_locations = is_array($locations) ? $locations : array();
 		$stations_q = $this->stations->all_of_user();
 		$qrz_station_ids = array();
 		$hrdlog_station_ids = array();
+		$clublog_station_ids = array();
+		$eqsl_station_ids = array();
 		if ($stations_q && $stations_q->num_rows() > 0) {
 			foreach ($stations_q->result() as $stn) {
 				$sid = (int) $stn->station_id;
 				$has_qrz = !empty(trim((string) ($stn->qrzapikey ?? '')));
 				$has_hrd = !empty(trim((string) ($stn->hrdlog_code ?? ''))) && !empty(trim((string) ($stn->hrdlog_username ?? '')));
+				$has_cl_sync = ((int) ($stn->clublogcron ?? 0) === 1) || ((int) ($stn->clublogrealtime ?? 0) === 1);
+				$has_eqsl_nick = !empty(trim((string) ($stn->eqslqthnickname ?? '')));
 				$station_meta[$sid] = array(
 					'name' => (string) $stn->station_profile_name,
 					'callsign' => strtoupper((string) $stn->station_callsign),
 					'has_qrz' => $has_qrz,
 					'has_hrdlog' => $has_hrd,
+					'has_clublog' => $has_cl_sync,
+					'has_eqsl' => $has_eqsl_nick,
 				);
 				if ($has_qrz) {
 					$qrz_station_ids[] = $sid;
 				}
 				if ($has_hrd) {
 					$hrdlog_station_ids[] = $sid;
+				}
+				if ($has_cl_sync) {
+					$clublog_station_ids[] = $sid;
+				}
+				if ($has_eqsl_nick) {
+					$eqsl_station_ids[] = $sid;
 				}
 			}
 		}
@@ -121,6 +133,10 @@ class Synccenter extends CI_Controller
 			$eligible_locations = array_values(array_intersect($eligible_locations, $qrz_station_ids));
 		} elseif ($service === 'hrdlog') {
 			$eligible_locations = array_values(array_intersect($eligible_locations, $hrdlog_station_ids));
+		} elseif ($service === 'clublog') {
+			$eligible_locations = array_values(array_intersect($eligible_locations, $clublog_station_ids));
+		} elseif ($service === 'eqsl') {
+			$eligible_locations = array_values(array_intersect($eligible_locations, $eqsl_station_ids));
 		} elseif ($service === 'lotw') {
 			$this->load->model('LotwCert');
 			$certs_q = $this->LotwCert->lotw_certs((int) $this->session->userdata('user_id'));
@@ -209,9 +225,11 @@ class Synccenter extends CI_Controller
 			}
 		}
 
-		// Inspect station profiles in this logbook for per-station keys (QRZ API key & HRDLog)
+		// Inspect station profiles in this logbook for per-station keys & sync toggles
 		$qrz_station_ids = array();
 		$hrdlog_station_ids = array();
+		$clublog_station_ids = array();
+		$eqsl_station_ids = array();
 		$logbook_station_calls = array();
 		$stations_q = $this->stations->all_of_user();
 		if ($stations_q && $stations_q->num_rows() > 0) {
@@ -226,6 +244,12 @@ class Synccenter extends CI_Controller
 				}
 				if (!empty(trim((string) ($stn->hrdlog_code ?? ''))) && !empty(trim((string) ($stn->hrdlog_username ?? '')))) {
 					$hrdlog_station_ids[] = $sid;
+				}
+				if (((int) ($stn->clublogcron ?? 0) === 1) || ((int) ($stn->clublogrealtime ?? 0) === 1)) {
+					$clublog_station_ids[] = $sid;
+				}
+				if (!empty(trim((string) ($stn->eqslqthnickname ?? '')))) {
+					$eqsl_station_ids[] = $sid;
 				}
 			}
 		}
@@ -411,15 +435,57 @@ class Synccenter extends CI_Controller
 				}
 			}
 
-			// Never report pending QSOs for unconfigured account-level services
+			// Scope eQSL pending strictly to stations with an eQSL QTH Nickname
+			if (!$has_eqsl || empty($eqsl_station_ids)) {
+				$stats->eqsl_pending = 0;
+			} elseif (count($eqsl_station_ids) < count($locations)) {
+				$this->db->select("
+					COUNT(*) AS eqsl_total,
+					SUM(CASE WHEN COL_EQSL_QSL_SENT = 'Y' THEN 1 ELSE 0 END) AS eqsl_sent,
+					SUM(CASE WHEN COL_EQSL_QSL_RCVD = 'Y' THEN 1 ELSE 0 END) AS eqsl_rcvd,
+					SUM(CASE WHEN COL_EQSL_QSL_SENT IS NULL OR COL_EQSL_QSL_SENT NOT IN ('Y','I') THEN 1 ELSE 0 END) AS eqsl_pending,
+					MAX(COL_EQSL_QSLSDATE) AS eqsl_last_sent,
+					MAX(COL_EQSL_QSLRDATE) AS eqsl_last_rcvd
+				", false);
+				$this->db->from($table);
+				$this->db->where_in('station_id', $eqsl_station_ids);
+				$eqsl_row = $this->db->get()->row();
+				if ($eqsl_row) {
+					$stats->eqsl_total = (int) $eqsl_row->eqsl_total;
+					$stats->eqsl_sent = (int) $eqsl_row->eqsl_sent;
+					$stats->eqsl_rcvd = (int) $eqsl_row->eqsl_rcvd;
+					$stats->eqsl_pending = (int) $eqsl_row->eqsl_pending;
+					$stats->eqsl_last_sent = $eqsl_row->eqsl_last_sent;
+					$stats->eqsl_last_rcvd = $eqsl_row->eqsl_last_rcvd;
+				}
+			}
+
+			// Scope Club Log pending strictly to stations enabled for Club Log upload (clublogcron or clublogrealtime)
+			if (!$has_clublog || empty($clublog_station_ids)) {
+				$stats->clublog_pending = 0;
+			} elseif (count($clublog_station_ids) < count($locations)) {
+				$this->db->select("
+					COUNT(*) AS clublog_total,
+					SUM(CASE WHEN COL_CLUBLOG_QSO_UPLOAD_STATUS = 'Y' THEN 1 ELSE 0 END) AS clublog_sent,
+					SUM(CASE WHEN COL_CLUBLOG_QSO_DOWNLOAD_STATUS = 'Y' THEN 1 ELSE 0 END) AS clublog_rcvd,
+					SUM(CASE WHEN COL_CLUBLOG_QSO_UPLOAD_STATUS IS NULL OR COL_CLUBLOG_QSO_UPLOAD_STATUS IN ('','N','M') THEN 1 ELSE 0 END) AS clublog_pending,
+					MAX(COL_CLUBLOG_QSO_UPLOAD_DATE) AS clublog_last_sent
+				", false);
+				$this->db->from($table);
+				$this->db->where_in('station_id', $clublog_station_ids);
+				$cl_row = $this->db->get()->row();
+				if ($cl_row) {
+					$stats->clublog_total = (int) $cl_row->clublog_total;
+					$stats->clublog_sent = (int) $cl_row->clublog_sent;
+					$stats->clublog_rcvd = (int) $cl_row->clublog_rcvd;
+					$stats->clublog_pending = (int) $cl_row->clublog_pending;
+					$stats->clublog_last_sent = $cl_row->clublog_last_sent;
+				}
+			}
+
+			// Never report pending QSOs for unconfigured LoTW
 			if (!$has_lotw) {
 				$stats->lotw_pending = 0;
-			}
-			if (!$has_eqsl) {
-				$stats->eqsl_pending = 0;
-			}
-			if (!$has_clublog) {
-				$stats->clublog_pending = 0;
 			}
 		}
 
@@ -483,10 +549,12 @@ class Synccenter extends CI_Controller
 				'sent' => (int) $stats->eqsl_sent,
 				'pending' => (int) $stats->eqsl_pending,
 				'confirmed' => (int) $stats->eqsl_rcvd,
-				'pct' => $pct($stats->eqsl_sent),
+				'pct' => $pct($stats->eqsl_sent, isset($stats->eqsl_total) ? $stats->eqsl_total : null),
 				'last_sent' => $stats->eqsl_last_sent,
 				'last_rcvd' => $stats->eqsl_last_rcvd,
-				'scope_note' => '',
+				'scope_note' => ($has_eqsl && count($eqsl_station_ids) < count($locations))
+					? ('Counting ' . count($eqsl_station_ids) . ' of ' . count($locations) . ' stations with an eQSL QTH Nickname')
+					: '',
 				'warning' => '',
 				'primary_url' => site_url('eqsl/export'),
 				'primary_label' => 'Upload',
@@ -501,10 +569,12 @@ class Synccenter extends CI_Controller
 				'sent' => (int) $stats->clublog_sent,
 				'pending' => (int) $stats->clublog_pending,
 				'confirmed' => (int) $stats->clublog_rcvd,
-				'pct' => $pct($stats->clublog_sent),
+				'pct' => $pct($stats->clublog_sent, isset($stats->clublog_total) ? $stats->clublog_total : null),
 				'last_sent' => $stats->clublog_last_sent,
 				'last_rcvd' => null,
-				'scope_note' => $has_clublog ? 'Uploads automatically via scheduled Club Log cron' : '',
+				'scope_note' => ($has_clublog && count($clublog_station_ids) < count($locations))
+					? ('Counting ' . count($clublog_station_ids) . ' of ' . count($locations) . ' stations enabled for Club Log upload')
+					: ($has_clublog ? 'Uploads automatically via scheduled Club Log cron' : ''),
 				'warning' => '',
 				'primary_url' => site_url('user/edit/' . $user_id),
 				'primary_label' => 'Account Settings',
