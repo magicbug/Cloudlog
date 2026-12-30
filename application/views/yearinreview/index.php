@@ -322,7 +322,7 @@ $public_share_url = !empty($public_slug)
 									<div class="col-4">
 										<div class="p-2 rounded border bg-body-tertiary h-100">
 											<div class="yir-kpi-label">Satellites</div>
-											<div class="fs-4 fw-bold mt-1"><?php echo count($sat_stats['top_sats']); ?></div>
+											<div class="fs-4 fw-bold mt-1"><?php echo number_format($sat_stats['unique_sats'] ?? count($sat_stats['top_sats'])); ?></div>
 											<div class="small text-muted">
 												<?php echo $sat_stats['vucc_multi_qsos'] > 0 ? (number_format($sat_stats['vucc_multi_qsos']) . ' gridline') : (number_format($sat_stats['unique_calls']) . ' calls'); ?>
 											</div>
@@ -351,22 +351,29 @@ $public_share_url = !empty($public_slug)
 								<?php } ?>
 
 								<?php if (!empty($sat_stats['top_sats'])) { ?>
-									<div class="yir-kpi-label mb-2">Satellite Usage Breakdown</div>
+									<div class="yir-kpi-label mb-2">Satellite Usage Breakdown (<?php echo count($sat_stats['top_sats']); ?>)</div>
 									<?php
 									$max_sat = max($sat_stats['top_sats']);
+									$sat_col_class = count($sat_stats['top_sats']) > 8 ? 'col-12 col-md-6' : 'col-12';
+									?>
+									<div class="row g-2">
+									<?php
 									foreach ($sat_stats['top_sats'] as $s_name => $s_cnt) {
 										$sw = round(($s_cnt / $max_sat) * 100);
 									?>
-										<div class="mb-2 yir-bar-row">
-											<div class="d-flex justify-content-between">
-												<span class="fw-semibold"><?php echo htmlspecialchars($s_name, ENT_QUOTES, 'UTF-8'); ?></span>
-												<span class="text-muted"><?php echo number_format($s_cnt); ?></span>
-											</div>
-											<div class="progress mt-1" style="height: 6px;">
-												<div class="progress-bar bg-primary" style="width: <?php echo $sw; ?>%;"></div>
+										<div class="<?php echo $sat_col_class; ?>">
+											<div class="yir-bar-row">
+												<div class="d-flex justify-content-between">
+													<span class="fw-semibold"><?php echo htmlspecialchars($s_name, ENT_QUOTES, 'UTF-8'); ?></span>
+													<span class="text-muted"><?php echo number_format($s_cnt); ?></span>
+												</div>
+												<div class="progress mt-1" style="height: 6px;">
+													<div class="progress-bar bg-primary" style="width: <?php echo $sw; ?>%;"></div>
+												</div>
 											</div>
 										</div>
 									<?php } ?>
+									</div>
 								<?php } ?>
 
 								<?php if (!empty($sat_stats['qso_modes'])) { ?>
