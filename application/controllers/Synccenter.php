@@ -117,10 +117,30 @@ class Synccenter extends CI_Controller
 			}
 		}
 
-		if ($service === 'qrz' && !empty($qrz_station_ids)) {
+		if ($service === 'qrz') {
 			$eligible_locations = array_values(array_intersect($eligible_locations, $qrz_station_ids));
-		} elseif ($service === 'hrdlog' && !empty($hrdlog_station_ids)) {
+		} elseif ($service === 'hrdlog') {
 			$eligible_locations = array_values(array_intersect($eligible_locations, $hrdlog_station_ids));
+		} elseif ($service === 'lotw') {
+			$this->load->model('LotwCert');
+			$certs_q = $this->LotwCert->lotw_certs((int) $this->session->userdata('user_id'));
+			$cert_calls = array();
+			if ($certs_q && $certs_q->num_rows() > 0) {
+				foreach ($certs_q->result() as $c) {
+					if (empty($c->archived)) {
+						$cert_calls[strtoupper(trim((string) $c->callsign))] = true;
+					}
+				}
+			}
+			if (!empty($cert_calls)) {
+				$lotw_station_ids = array();
+				foreach ($station_meta as $sid => $sm) {
+					if (isset($cert_calls[$sm['callsign']])) {
+						$lotw_station_ids[] = $sid;
+					}
+				}
+				$eligible_locations = array_values(array_intersect($eligible_locations, $lotw_station_ids));
+			}
 		}
 
 		$station_breakdown = array();
@@ -192,6 +212,7 @@ class Synccenter extends CI_Controller
 		// Inspect station profiles in this logbook for per-station keys (QRZ API key & HRDLog)
 		$qrz_station_ids = array();
 		$hrdlog_station_ids = array();
+		$logbook_station_calls = array();
 		$stations_q = $this->stations->all_of_user();
 		if ($stations_q && $stations_q->num_rows() > 0) {
 			foreach ($stations_q->result() as $stn) {
@@ -199,6 +220,7 @@ class Synccenter extends CI_Controller
 				if (!empty($locations) && !in_array($sid, $locations, false)) {
 					continue;
 				}
+				$logbook_station_calls[$sid] = strtoupper(trim((string) $stn->station_callsign));
 				if (!empty(trim((string) ($stn->qrzapikey ?? '')))) {
 					$qrz_station_ids[] = $sid;
 				}
@@ -248,6 +270,20 @@ class Synccenter extends CI_Controller
 		$has_lotw = !empty(trim((string) ($user_row->user_lotw_name ?? ''))) || count($lotw_certs) > 0;
 		$has_eqsl = !empty(trim((string) ($user_row->user_eqsl_name ?? ''))) && !empty(trim((string) ($user_row->user_eqsl_password ?? '')));
 		$has_clublog = !empty(trim((string) ($user_row->user_clublog_name ?? '')));
+
+		// Determine which station profiles in this logbook have an active LoTW cert
+		$lotw_station_ids = array();
+		if (!empty($lotw_certs)) {
+			$cert_calls = array();
+			foreach ($lotw_certs as $lc) {
+				$cert_calls[$lc['callsign']] = true;
+			}
+			foreach ($logbook_station_calls as $sid => $scall) {
+				if (isset($cert_calls[$scall])) {
+					$lotw_station_ids[] = $sid;
+				}
+			}
+		}
 
 		// Aggregate QSO sync metrics
 		$table = $this->config->item('table_name');
@@ -316,8 +352,25 @@ class Synccenter extends CI_Controller
 				$stats->hrdlog_total = (int) $row->total_qsos;
 			}
 
-			// Scope QRZ pending & totals to station profiles that actually have a QRZ API key
-			if ($has_qrz_key && count($qrz_station_ids) < count($locations)) {
+			// Scope LoTW pending to station profiles that have a matching LoTW certificate
+			if (!empty($lotw_certs)) {
+				if (empty($lotw_station_ids)) {
+					$stats->lotw_pending = 0;
+				} elseif (count($lotw_station_ids) < count($locations)) {
+					$this->db->select("SUM(CASE WHEN COL_LOTW_QSL_SENT IS NULL OR COL_LOTW_QSL_SENT NOT IN ('Y','I') THEN 1 ELSE 0 END) AS lotw_pending", false);
+					$this->db->from($table);
+					$this->db->where_in('station_id', $lotw_station_ids);
+					$lotw_p_row = $this->db->get()->row();
+					if ($lotw_p_row) {
+						$stats->lotw_pending = (int) $lotw_p_row->lotw_pending;
+					}
+				}
+			}
+
+			// Scope QRZ pending & totals strictly to station profiles with a QRZ API key
+			if (!$has_qrz_key) {
+				$stats->qrz_pending = 0;
+			} elseif (count($qrz_station_ids) < count($locations)) {
 				$this->db->select("
 					COUNT(*) AS qrz_total,
 					SUM(CASE WHEN COL_QRZCOM_QSO_UPLOAD_STATUS = 'Y' THEN 1 ELSE 0 END) AS qrz_sent,
@@ -337,8 +390,10 @@ class Synccenter extends CI_Controller
 				}
 			}
 
-			// Scope HRDLog pending & totals to station profiles that actually have HRDLog configured
-			if ($has_hrdlog_key && count($hrdlog_station_ids) < count($locations)) {
+			// Scope HRDLog pending & totals strictly to station profiles with HRDLog credentials
+			if (!$has_hrdlog_key) {
+				$stats->hrdlog_pending = 0;
+			} elseif (count($hrdlog_station_ids) < count($locations)) {
 				$this->db->select("
 					COUNT(*) AS hrdlog_total,
 					SUM(CASE WHEN COL_HRDLOG_QSO_UPLOAD_STATUS = 'Y' THEN 1 ELSE 0 END) AS hrdlog_sent,
@@ -354,6 +409,17 @@ class Synccenter extends CI_Controller
 					$stats->hrdlog_pending = (int) $hrd_row->hrdlog_pending;
 					$stats->hrdlog_last_sent = $hrd_row->hrdlog_last_sent;
 				}
+			}
+
+			// Never report pending QSOs for unconfigured account-level services
+			if (!$has_lotw) {
+				$stats->lotw_pending = 0;
+			}
+			if (!$has_eqsl) {
+				$stats->eqsl_pending = 0;
+			}
+			if (!$has_clublog) {
+				$stats->clublog_pending = 0;
 			}
 		}
 
