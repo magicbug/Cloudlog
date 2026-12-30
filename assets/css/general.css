@@ -2869,11 +2869,12 @@ tr.htmx-swapping td {
 
 /* Global Command Palette (Ctrl+K / Cmd+K) */
 .nav-cmdp-trigger {
-	font-size: 0.8rem;
-	padding: 0.22rem 0.55rem;
+	width: 30px;
+	height: 30px;
+	padding: 0;
 	border-color: var(--bs-border-color, rgba(0, 0, 0, 0.16));
 	color: var(--bs-secondary-color, #64748b);
-	white-space: nowrap;
+	flex-shrink: 0;
 }
 
 .nav-cmdp-kbd,

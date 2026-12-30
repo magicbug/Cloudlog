@@ -404,10 +404,8 @@
 				<!-- Right Utility Cluster: Search + Command Palette + Admin + User + Extras -->
 				<div class="nav-utilities d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-2 mt-lg-0">
 					<?php if ($nav_is_logged_in) { ?>
-						<button type="button" id="navCmdPaletteBtn" class="btn btn-sm btn-outline-secondary nav-cmdp-trigger d-none d-lg-inline-flex align-items-center gap-2" title="Open Command Palette (Ctrl+K)">
-							<i class="fas fa-terminal fa-xs opacity-75"></i>
-							<span class="small">Jump&hellip;</span>
-							<kbd id="navCmdPaletteKbd" class="nav-cmdp-kbd">Ctrl K</kbd>
+						<button type="button" id="navCmdPaletteBtn" class="btn btn-sm btn-outline-secondary nav-cmdp-trigger d-none d-lg-inline-flex align-items-center justify-content-center" title="Command Palette (Ctrl+K)" aria-label="Open Command Palette (Ctrl+K)">
+							<i class="fas fa-terminal fa-xs"></i>
 						</button>
 					<?php } ?>
 					<?php if ($this->session->userdata('user_quicklog') == 1) { ?>
