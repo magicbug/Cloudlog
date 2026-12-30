@@ -46,50 +46,66 @@ $public_share_url = !empty($public_slug)
 		font-size: 0.95rem;
 		font-variant-numeric: tabular-nums;
 	}
-	.yir-spark {
-		display: grid;
-		grid-template-columns: repeat(12, 1fr);
-		gap: 0.45rem;
-		align-items: end;
-		height: 130px;
-	}
-	.yir-spark-col {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.3rem;
-		height: 100%;
-		justify-content: flex-end;
-	}
-	.yir-spark-val {
-		font-size: 0.85rem;
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
-	}
-	.yir-spark-lbl {
-		font-size: 0.85rem;
-		color: var(--bs-secondary-color, #6c757d);
-	}
 	.yir-chip {
 		font-size: 0.85rem;
 		font-weight: 600;
 		padding: 0.3em 0.6em;
 	}
-	.yir-spark-bar {
+	.yir-pie-wrap {
+		position: relative;
+		height: 250px;
 		width: 100%;
-		min-height: 4px;
-		border-radius: 0.3rem 0.3rem 0.1rem 0.1rem;
-		background-color: var(--bs-primary, #0d6efd);
-		transition: opacity 150ms ease;
 	}
-	.yir-spark-bar:hover {
-		opacity: 0.85;
+	.yir-sat-pie-wrap {
+		position: relative;
+		height: 220px;
+		width: 100%;
+		max-width: 440px;
+	}
+	.yir-monthly-wrap {
+		position: relative;
+		height: 230px;
+		width: 100%;
 	}
 	#yirMap {
 		width: 100%;
 		height: 100%;
 		min-height: 400px;
 		border-radius: 0.5rem;
+	}
+	@media (max-width: 767.98px) {
+		.yir-pie-wrap {
+			height: 300px;
+		}
+		.yir-sat-pie-wrap {
+			height: 260px;
+			max-width: 100%;
+		}
+		.yir-monthly-wrap {
+			height: 210px;
+		}
+		#yirMap {
+			min-height: 300px;
+			height: 300px;
+		}
+	}
+	@media (max-width: 575.98px) {
+		.yir-callsign {
+			font-size: 1.65rem;
+		}
+		.yir-total-val {
+			font-size: 1.95rem;
+		}
+		.yir-kpi-val {
+			font-size: 1.5rem;
+		}
+		.yir-kpi-label {
+			font-size: 0.76rem;
+		}
+		#yirMap {
+			min-height: 260px;
+			height: 260px;
+		}
 	}
 </style>
 
@@ -240,7 +256,7 @@ $public_share_url = !empty($public_slug)
 					<div class="card-body py-3">
 						<?php
 						$max_band = !empty($top_bands) ? max($top_bands) : 1;
-						$band_col_class = count($top_bands) > 8 ? 'col-6' : 'col-12';
+						$band_col_class = count($top_bands) > 8 ? 'col-12 col-sm-6' : 'col-12';
 						?>
 						<div class="row g-2">
 						<?php
@@ -267,7 +283,7 @@ $public_share_url = !empty($public_slug)
 				<div class="card">
 					<div class="card-header fw-semibold"><i class="fas fa-broadcast-tower text-primary me-2"></i>Top Modes</div>
 					<div class="card-body py-3">
-						<div style="position: relative; height: 220px;">
+						<div class="yir-pie-wrap">
 							<canvas id="yirModesChart" aria-label="Top Modes Pie Chart"></canvas>
 						</div>
 					</div>
@@ -275,22 +291,13 @@ $public_share_url = !empty($public_slug)
 			</div>
 		</div>
 
-		<!-- Monthly Cadence Sparkline -->
+		<!-- Monthly Activity Bar Chart (Responsive Chart.js) -->
 		<?php if ($selected_month === 0) { ?>
 			<div class="card mb-4">
 				<div class="card-header fw-semibold"><i class="fas fa-calendar-alt text-primary me-2"></i>Monthly Activity — <?php echo (int) $selected_year; ?></div>
 				<div class="card-body">
-					<div class="yir-spark">
-						<?php foreach ($month_names as $m_num => $m_lbl) {
-							$cnt = (int) ($month_counts[$m_num] ?? 0);
-							$h = $cnt > 0 ? max(8, round(($cnt / $max_month_qso) * 100)) : 4;
-						?>
-							<div class="yir-spark-col" title="<?php echo $m_lbl . ': ' . number_format($cnt) . ' QSOs'; ?>">
-								<span class="yir-spark-val text-muted"><?php echo $cnt > 0 ? number_format($cnt) : ''; ?></span>
-								<div class="yir-spark-bar" style="height: <?php echo $h; ?>%; opacity: <?php echo $cnt > 0 ? '1' : '0.2'; ?>;"></div>
-								<span class="yir-spark-lbl"><?php echo $m_lbl; ?></span>
-							</div>
-						<?php } ?>
+					<div class="yir-monthly-wrap">
+						<canvas id="yirMonthlyChart" aria-label="Monthly Activity Bar Chart"></canvas>
 					</div>
 				</div>
 			</div>
@@ -387,7 +394,7 @@ $public_share_url = !empty($public_slug)
 									<div class="mt-3">
 										<div class="yir-kpi-label mb-2">Modes on Satellite</div>
 										<?php if (count($sat_stats['qso_modes']) >= 2) { ?>
-											<div style="position: relative; height: 190px; max-width: 420px;">
+											<div class="yir-sat-pie-wrap">
 												<canvas id="yirSatModesChart" aria-label="Satellite Modes Pie Chart"></canvas>
 											</div>
 										<?php } else { ?>
@@ -586,13 +593,15 @@ $public_share_url = !empty($public_slug)
 		'topMode' => $top_mode_name,
 		'topModesMap' => $top_modes,
 		'satModesMap' => !empty($sat_stats['qso_modes']) ? $sat_stats['qso_modes'] : array(),
+		'monthlyLabels' => array_values($month_names),
+		'monthlyValues' => array_values($month_counts),
 		'furthest' => $furthest,
 		'homeLat' => $home_lat,
 		'homeLng' => $home_lng,
 		'points' => $map_points,
 	)); ?>;
 
-	// 0. Modes Pie Charts (Chart.js v3)
+	// 0. Modes Pie Charts + Monthly Bar Chart (Chart.js v3, responsive for desktop/tablet/mobile)
 	function buildModePie(canvasId, modesMap) {
 		var canvas = document.getElementById(canvasId);
 		if (!canvas || typeof Chart === 'undefined' || !modesMap) {
@@ -607,6 +616,7 @@ $public_share_url = !empty($public_slug)
 		var palette = ['#0d6efd', '#198754', '#f59e0b', '#0dcaf0', '#6f42c1', '#dc3545', '#6c757d', '#20c997'];
 		var textColor = getComputedStyle(document.body).color || '#212529';
 		var borderColor = getComputedStyle(canvas.closest('.card') || document.body).backgroundColor || '#ffffff';
+		var useBottomLegend = (window.innerWidth < 768) || (labels.length > 6);
 
 		var chartInst = new Chart(canvas.getContext('2d'), {
 			type: 'doughnut',
@@ -629,13 +639,14 @@ $public_share_url = !empty($public_slug)
 				cutout: '48%',
 				plugins: {
 					legend: {
-						position: 'right',
+						position: useBottomLegend ? 'bottom' : 'right',
 						labels: {
 							color: textColor,
 							usePointStyle: true,
 							pointStyle: 'circle',
-							padding: 12,
-							font: { size: 13, weight: '500' }
+							padding: useBottomLegend ? 10 : 12,
+							boxWidth: 10,
+							font: { size: window.innerWidth < 576 ? 12 : 13, weight: '500' }
 						}
 					},
 					tooltip: {
@@ -654,8 +665,73 @@ $public_share_url = !empty($public_slug)
 		window._yirCharts.push(chartInst);
 	}
 
+	function buildMonthlyBar() {
+		var canvas = document.getElementById('yirMonthlyChart');
+		if (!canvas || typeof Chart === 'undefined' || !Array.isArray(yirData.monthlyValues)) {
+			return;
+		}
+		var textColor = getComputedStyle(document.body).color || '#212529';
+		var isDark = document.body && (getComputedStyle(document.body).backgroundColor || '').indexOf('255, 255, 255') === -1 && (typeof isDarkModeTheme === 'function' ? isDarkModeTheme() : false);
+		var gridColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)';
+		var isNarrow = window.innerWidth < 576;
+
+		var chartInst = new Chart(canvas.getContext('2d'), {
+			type: 'bar',
+			data: {
+				labels: yirData.monthlyLabels,
+				datasets: [{
+					label: 'QSOs',
+					data: yirData.monthlyValues,
+					backgroundColor: '#0d6efd',
+					hoverBackgroundColor: '#0b5ed7',
+					borderRadius: 6,
+					maxBarThickness: 44
+				}]
+			},
+			options: {
+				responsive: true,
+				maintainAspectRatio: false,
+				plugins: {
+					legend: { display: false },
+					tooltip: {
+						callbacks: {
+							label: function(ctx) {
+								var val = Number(ctx.raw) || 0;
+								return ' ' + val.toLocaleString() + ' QSO' + (val === 1 ? '' : 's');
+							}
+						}
+					}
+				},
+				scales: {
+					x: {
+						grid: { display: false },
+						ticks: {
+							color: textColor,
+							maxRotation: isNarrow ? 45 : 0,
+							minRotation: isNarrow ? 45 : 0,
+							autoSkip: false,
+							font: { size: isNarrow ? 11 : 12 }
+						}
+					},
+					y: {
+						beginAtZero: true,
+						grid: { color: gridColor },
+						ticks: {
+							color: textColor,
+							precision: 0,
+							maxTicksLimit: 5,
+							font: { size: 12 }
+						}
+					}
+				}
+			}
+		});
+		window._yirCharts.push(chartInst);
+	}
+
 	buildModePie('yirModesChart', yirData.topModesMap);
 	buildModePie('yirSatModesChart', yirData.satModesMap);
+	buildMonthlyBar();
 
 	// 1. Copy Public Share Link
 	var copyBtn = document.getElementById('yirCopyLinkBtn');
