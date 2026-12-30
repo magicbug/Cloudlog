@@ -196,6 +196,7 @@ class Yearinreview extends CI_Controller
 		$sat_new_dxcc_names = array();
 		$sat_grid_set = array();
 		$sat_new_grids = 0;
+		$sat_new_grid_set = array();
 		$sat_name_counts = array();
 		$sat_mode_counts = array();
 		$sat_qso_mode_counts = array();
@@ -209,6 +210,7 @@ class Yearinreview extends CI_Controller
 		$eme_new_dxcc_names = array();
 		$eme_grid_set = array();
 		$eme_new_grids = 0;
+		$eme_new_grid_set = array();
 		$eme_band_counts = array();
 		$eme_mode_counts = array();
 		$eme_furthest = null;
@@ -395,6 +397,7 @@ class Yearinreview extends CI_Controller
 					foreach ($row_grids4 as $sg4) {
 						if (!isset($sat_grid_set[$sg4]) && !isset($prior_sat_grids[$sg4])) {
 							$sat_new_grids++;
+							$sat_new_grid_set[$sg4] = true;
 						}
 						$sat_grid_set[$sg4] = true;
 					}
@@ -439,6 +442,7 @@ class Yearinreview extends CI_Controller
 					foreach ($row_grids4 as $eg4) {
 						if (!isset($eme_grid_set[$eg4]) && !isset($prior_eme_grids[$eg4])) {
 							$eme_new_grids++;
+							$eme_new_grid_set[$eg4] = true;
 						}
 						$eme_grid_set[$eg4] = true;
 					}
@@ -494,8 +498,12 @@ class Yearinreview extends CI_Controller
 		$top_modes = $mode_counts;
 		$sat_grids_list = array_keys($sat_grid_set);
 		sort($sat_grids_list);
+		$sat_new_grids_list = array_keys($sat_new_grid_set);
+		sort($sat_new_grids_list);
 		$eme_grids_list = array_keys($eme_grid_set);
 		sort($eme_grids_list);
+		$eme_new_grids_list = array_keys($eme_new_grid_set);
+		sort($eme_new_grids_list);
 
 		$new_dxcc_list = array_values($new_dxcc_names);
 		sort($new_dxcc_list);
@@ -565,6 +573,7 @@ class Yearinreview extends CI_Controller
 				'new_dxcc_names' => $sat_new_dxcc_list,
 				'grids_worked' => count($sat_grid_set),
 				'new_grids' => $sat_new_grids,
+				'new_grids_list' => $sat_new_grids_list,
 				'vucc_multi_qsos' => $sat_vucc_multi_qsos,
 				'unique_sats' => count($sat_name_counts),
 				'top_sats' => $sat_name_counts,
@@ -582,6 +591,7 @@ class Yearinreview extends CI_Controller
 				'new_dxcc_names' => $eme_new_dxcc_list,
 				'grids_worked' => count($eme_grid_set),
 				'new_grids' => $eme_new_grids,
+				'new_grids_list' => $eme_new_grids_list,
 				'top_bands' => $eme_band_counts,
 				'top_modes' => $eme_mode_counts,
 				'grids_sample' => array_slice($eme_grids_list, 0, 24),

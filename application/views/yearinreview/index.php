@@ -409,6 +409,17 @@ $public_share_url = !empty($public_slug)
 									</div>
 								<?php } ?>
 
+								<?php if (!empty($sat_stats['new_grids_list'])) { ?>
+									<div class="mt-3">
+										<div class="yir-kpi-label mb-1"><i class="fas fa-th text-success me-1"></i>New Satellite Gridsquares (<?php echo count($sat_stats['new_grids_list']); ?>)</div>
+										<div class="d-flex flex-wrap gap-1">
+											<?php foreach ($sat_stats['new_grids_list'] as $ng_chip) { ?>
+												<span class="badge text-bg-success bg-opacity-10 text-success border border-success-subtle yir-chip"><?php echo htmlspecialchars($ng_chip, ENT_QUOTES, 'UTF-8'); ?></span>
+											<?php } ?>
+										</div>
+									</div>
+								<?php } ?>
+
 								<?php if (!empty($sat_stats['grids_sample'])) { ?>
 									<div class="mt-3">
 										<div class="yir-kpi-label mb-1">Gridsquares Worked (incl. VUCC)</div>
@@ -504,6 +515,17 @@ $public_share_url = !empty($public_slug)
 										<div class="d-flex flex-wrap gap-1">
 											<?php foreach ($eme_stats['top_modes'] as $em => $em_cnt) { ?>
 												<span class="badge text-bg-light border text-body yir-chip"><?php echo htmlspecialchars($em, ENT_QUOTES, 'UTF-8'); ?> &middot; <?php echo number_format($em_cnt); ?></span>
+											<?php } ?>
+										</div>
+									</div>
+								<?php } ?>
+
+								<?php if (!empty($eme_stats['new_grids_list'])) { ?>
+									<div class="mt-3">
+										<div class="yir-kpi-label mb-1"><i class="fas fa-th text-success me-1"></i>New EME Gridsquares (<?php echo count($eme_stats['new_grids_list']); ?>)</div>
+										<div class="d-flex flex-wrap gap-1">
+											<?php foreach ($eme_stats['new_grids_list'] as $eng_chip) { ?>
+												<span class="badge text-bg-success bg-opacity-10 text-success border border-success-subtle yir-chip"><?php echo htmlspecialchars($eng_chip, ENT_QUOTES, 'UTF-8'); ?></span>
 											<?php } ?>
 										</div>
 									</div>
