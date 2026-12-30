@@ -490,8 +490,8 @@ class Yearinreview extends CI_Controller
 		arsort($sat_qso_mode_counts);
 		arsort($eme_band_counts);
 		arsort($eme_mode_counts);
-		$top_bands = array_slice($band_counts, 0, 6, true);
-		$top_modes = array_slice($mode_counts, 0, 6, true);
+		$top_bands = $band_counts;
+		$top_modes = $mode_counts;
 		$sat_grids_list = array_keys($sat_grid_set);
 		sort($sat_grids_list);
 		$eme_grids_list = array_keys($eme_grid_set);
@@ -582,8 +582,8 @@ class Yearinreview extends CI_Controller
 				'new_dxcc_names' => $eme_new_dxcc_list,
 				'grids_worked' => count($eme_grid_set),
 				'new_grids' => $eme_new_grids,
-				'top_bands' => array_slice($eme_band_counts, 0, 6, true),
-				'top_modes' => array_slice($eme_mode_counts, 0, 6, true),
+				'top_bands' => $eme_band_counts,
+				'top_modes' => $eme_mode_counts,
 				'grids_sample' => array_slice($eme_grids_list, 0, 24),
 				'furthest' => $eme_furthest,
 			),

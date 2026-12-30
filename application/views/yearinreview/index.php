@@ -234,25 +234,32 @@ $public_share_url = !empty($public_slug)
 			</div>
 
 			<div class="col-lg-4 d-flex flex-column gap-3">
-				<!-- Top Bands -->
+				<!-- Bands Worked -->
 				<div class="card">
-					<div class="card-header fw-semibold"><i class="fas fa-wave-square text-primary me-2"></i>Top Bands</div>
+					<div class="card-header fw-semibold"><i class="fas fa-wave-square text-primary me-2"></i>Bands Worked (<?php echo count($top_bands); ?>)</div>
 					<div class="card-body py-3">
 						<?php
 						$max_band = !empty($top_bands) ? max($top_bands) : 1;
+						$band_col_class = count($top_bands) > 8 ? 'col-6' : 'col-12';
+						?>
+						<div class="row g-2">
+						<?php
 						foreach ($top_bands as $b_name => $b_cnt) {
 							$w = round(($b_cnt / $max_band) * 100);
 						?>
-							<div class="mb-2 yir-bar-row">
-								<div class="d-flex justify-content-between">
-									<span class="fw-semibold"><?php echo htmlspecialchars($b_name, ENT_QUOTES, 'UTF-8'); ?></span>
-									<span class="text-muted"><?php echo number_format($b_cnt); ?></span>
-								</div>
-								<div class="progress mt-1" style="height: 6px;">
-									<div class="progress-bar bg-primary" style="width: <?php echo $w; ?>%;"></div>
+							<div class="<?php echo $band_col_class; ?>">
+								<div class="yir-bar-row">
+									<div class="d-flex justify-content-between">
+										<span class="fw-semibold"><?php echo htmlspecialchars($b_name, ENT_QUOTES, 'UTF-8'); ?></span>
+										<span class="text-muted"><?php echo number_format($b_cnt); ?></span>
+									</div>
+									<div class="progress mt-1" style="height: 6px;">
+										<div class="progress-bar bg-primary" style="width: <?php echo $w; ?>%;"></div>
+									</div>
 								</div>
 							</div>
 						<?php } ?>
+						</div>
 					</div>
 				</div>
 
