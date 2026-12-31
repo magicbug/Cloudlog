@@ -13,12 +13,32 @@
 		border-style: dashed;
 	}
 	.cockpit-drop-zone {
-		min-height: 100px;
-	}
-	.cockpit-drop-zone.is-over {
-		outline: 2px dashed var(--bs-primary, #0d6efd);
-		outline-offset: 4px;
+		min-height: 220px;
+		transition: background-color 140ms ease, outline-color 140ms ease;
 		border-radius: 0.5rem;
+	}
+	body.cockpit-is-dragging .cockpit-drop-zone {
+		outline: 2px dashed rgba(var(--bs-secondary-rgb, 108, 117, 125), 0.35);
+		outline-offset: -2px;
+		background-color: rgba(var(--bs-secondary-rgb, 108, 117, 125), 0.03);
+	}
+	.cockpit-drop-zone:empty {
+		outline: 2px dashed rgba(var(--bs-secondary-rgb, 108, 117, 125), 0.3);
+		outline-offset: -2px;
+		justify-content: center;
+		align-items: center;
+	}
+	.cockpit-drop-zone:empty::after {
+		content: 'Drop widgets here';
+		color: var(--bs-secondary-color, #6c757d);
+		font-size: 0.875rem;
+		pointer-events: none;
+	}
+	.cockpit-drop-zone.is-over,
+	body.cockpit-is-dragging .cockpit-drop-zone.is-over {
+		outline: 2px dashed var(--bs-primary, #0d6efd);
+		outline-offset: -2px;
+		background-color: rgba(var(--bs-primary-rgb, 13, 110, 253), 0.06);
 	}
 	.cockpit-drag-handle {
 		cursor: grab;
@@ -231,7 +251,7 @@
 	</div>
 
 	<!-- Customisable 2- or 3-Column Workspace -->
-	<div class="row g-3 align-items-start" id="cockpitGrid">
+	<div class="row g-3 align-items-stretch" id="cockpitGrid">
 		<div class="col-12 col-lg-5 d-flex flex-column gap-3 cockpit-drop-zone" id="cockpitColLeft" data-col="left"></div>
 		<div class="col-12 col-lg-5 d-none flex-column gap-3 cockpit-drop-zone" id="cockpitColMiddle" data-col="middle"></div>
 		<div class="col-12 col-lg-7 d-flex flex-column gap-3 cockpit-drop-zone" id="cockpitColRight" data-col="right"></div>

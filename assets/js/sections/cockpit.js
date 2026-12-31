@@ -1124,11 +1124,13 @@
 			if (!w) return;
 			draggedId = w.getAttribute('data-widget-id');
 			w.classList.add('is-dragging');
+			document.body.classList.add('cockpit-is-dragging');
 			e.dataTransfer.effectAllowed = 'move';
 			e.dataTransfer.setData('text/plain', draggedId);
 		});
 
 		document.addEventListener('dragend', function() {
+			document.body.classList.remove('cockpit-is-dragging');
 			document.querySelectorAll('.cockpit-widget.is-dragging').forEach(function(el) { el.classList.remove('is-dragging'); });
 			document.querySelectorAll('.cockpit-drop-zone.is-over').forEach(function(el) { el.classList.remove('is-over'); });
 			draggedId = null;
@@ -1140,7 +1142,11 @@
 				e.preventDefault();
 				zone.classList.add('is-over');
 			});
-			zone.addEventListener('dragleave', function() { zone.classList.remove('is-over'); });
+			zone.addEventListener('dragleave', function(e) {
+				if (!zone.contains(e.relatedTarget)) {
+					zone.classList.remove('is-over');
+				}
+			});
 			zone.addEventListener('drop', function(e) {
 				e.preventDefault();
 				zone.classList.remove('is-over');
