@@ -443,17 +443,17 @@
 								}
 							</script>
 						<?php } ?>
-						<form id="quicklog-form" class="nav-search-form" onsubmit="return false;">
+						<form id="quicklog-form" class="nav-search-form" onsubmit="return false;" autocomplete="off">
 							<div class="input-group input-group-sm nav-search-group">
-								<input class="form-control" id="nav-bar-search-input" type="text" name="callsign" placeholder="<?php echo lang('menu_search_text_quicklog'); ?>" aria-label="Quicklog" onkeypress="handleKeyPress(event)">
+								<input class="form-control" id="nav-bar-search-input" type="text" name="callsign" placeholder="<?php echo lang('menu_search_text_quicklog'); ?>" aria-label="Quicklog" autocomplete="off" onkeypress="handleKeyPress(event)">
 								<button title="<?php echo lang('menu_search_button_qicksearch_log'); ?>" class="btn btn-outline-secondary" type="button" onclick="logQuicklog()"><i class="fas fa-plus"></i></button>
 								<button title="<?php echo lang('menu_search_button'); ?>" class="btn btn-outline-secondary" type="button" onclick="submitForm('search')"><i class="fas fa-search"></i></button>
 							</div>
 						</form>
 					<?php } else { ?>
-						<form method="get" class="nav-search-form" action="<?php echo site_url('search'); ?>">
+						<form method="get" class="nav-search-form" action="<?php echo site_url('search'); ?>" autocomplete="off">
 							<div class="input-group input-group-sm nav-search-group">
-								<input class="form-control" id="nav-bar-search-input" type="search" name="callsign" placeholder="<?php echo lang('menu_search_text'); ?>" aria-label="Search">
+								<input class="form-control" id="nav-bar-search-input" type="search" name="callsign" placeholder="<?php echo lang('menu_search_text'); ?>" aria-label="Search" autocomplete="off">
 								<button title="<?php echo lang('menu_search_button'); ?>" class="btn btn-outline-secondary" type="submit"><i class="fas fa-search"></i></button>
 							</div>
 						</form>

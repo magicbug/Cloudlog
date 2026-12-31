@@ -1153,45 +1153,47 @@ $(document).ready(function() {
             setRst($(".mode").val());
 
             /* On Page Load */
+            var qsoEntryCallsign = function() {
+                var $field = $('#qso_input').find('[name="callsign"]').first();
+                return $field.length ? $.trim($field.val() || '') : '';
+            };
+
+            var qsoEntryHasUnsavedChanges = function() {
+                var $form = $('#qso_input');
+                if (!$form.length || !qsoEntryCallsign()) {
+                    return false;
+                }
+                var initial = $form.data('initialForm');
+                if (typeof initial === 'undefined') {
+                    return true;
+                }
+                return initial != $form.serialize();
+            };
+
             var catcher = function(e) {
-                // Skip warning if callsign field is empty
-                var callsignField = $('#callsign');
-                if (callsignField.length > 0 && !callsignField.val().trim()) {
-                    return; // No warning if callsign is empty
+                if (!qsoEntryHasUnsavedChanges()) {
+                    return;
                 }
-                
-                var changed = false;
-                $('form').each(function() {
-                    if ($(this).data('initialForm') != $(this).serialize()) {
-                        changed = true;
-                        $(this).addClass('changed');
-                    } else {
-                        $(this).removeClass('changed');
-                    }
-                });
-                if (changed) {
-                    // For external navigation (closing tab/window), browsers require native dialog
-                    e.preventDefault();
-                    e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
-                    return e.returnValue;
-                }
+
+                $('#qso_input').addClass('changed');
+                // For external navigation (closing tab/window), browsers require native dialog
+                e.preventDefault();
+                e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+                return e.returnValue;
             };
 
             $(function() {
                 $('form').each(function() {
                     $(this).data('initialForm', $(this).serialize());
                 }).submit(function(e) {
-                    var formEl = this;
-                    var changed = false;
-                    $('form').each(function() {
-                        if (this != formEl && $(this).data('initialForm') != $(this).serialize()) {
-                            changed = true;
-                            $(this).addClass('changed');
-                        } else {
-                            $(this).removeClass('changed');
-                        }
-                    });
-                    if (changed && !confirm('You have an unsaved QSO. Continue with QSO?')) {
+                    // Saving the QSO is not leaving an unsaved contact. Other forms on
+                    // this page, such as navbar search or the QSO drawer, must not
+                    // trigger the unsaved-QSO prompt.
+                    if (this.id === 'qso_input') {
+                        $(window).unbind('beforeunload', catcher);
+                        return;
+                    }
+                    if (qsoEntryHasUnsavedChanges() && !confirm('You have an unsaved QSO. Continue with QSO?')) {
                         e.preventDefault();
                     } else {
                         $(window).unbind('beforeunload', catcher);
@@ -1208,43 +1210,30 @@ $(document).ready(function() {
                         return true;
                     }
                     
-                    // Skip warning if callsign field is empty
-                    var callsignField = $('#callsign');
-                    if (callsignField.length > 0 && !callsignField.val().trim()) {
-                        return true; // No warning if callsign is empty
+                    if (!qsoEntryHasUnsavedChanges()) {
+                        return true;
                     }
-                    
-                    // Check if form has unsaved changes
-                    var hasChanges = false;
-                    $('form').each(function() {
-                        if ($(this).data('initialForm') != $(this).serialize()) {
-                            hasChanges = true;
-                            return false;
+
+                    e.preventDefault();
+
+                    // Check if custom modal element exists in DOM at click time
+                    var modalEl = document.getElementById('leaveQsoModal');
+                    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                        // Use custom modal
+                        window.pendingNavigation = href;
+                        var modal = bootstrap.Modal.getInstance(modalEl);
+                        if (!modal) {
+                            modal = new bootstrap.Modal(modalEl);
                         }
-                    });
-                    
-                    if (hasChanges) {
-                        e.preventDefault();
-                        
-                        // Check if custom modal element exists in DOM at click time
-                        var modalEl = document.getElementById('leaveQsoModal');
-                        if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-                            // Use custom modal
-                            window.pendingNavigation = href;
-                            var modal = bootstrap.Modal.getInstance(modalEl);
-                            if (!modal) {
-                                modal = new bootstrap.Modal(modalEl);
-                            }
-                            modal.show();
-                        } else {
-                            // Fallback to confirm dialog on pages without custom modal
-                            if (confirm('You have unsaved changes. Are you sure you want to leave QSO entry?')) {
-                                $(window).unbind('beforeunload', catcher);
-                                window.location.href = href;
-                            }
+                        modal.show();
+                    } else {
+                        // Fallback to confirm dialog on pages without custom modal
+                        if (confirm('You have unsaved changes. Are you sure you want to leave QSO entry?')) {
+                            $(window).unbind('beforeunload', catcher);
+                            window.location.href = href;
                         }
-                        return false;
                     }
+                    return false;
                 });
             });
 
