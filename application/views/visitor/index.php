@@ -111,6 +111,10 @@ $range_end = $page_offset + $rows_count;
 		</div>
 
 		<div class="visitor-map-card position-relative">
+			<div class="card-header py-2 px-3 fw-semibold small bg-body-tertiary border-bottom">
+				<i class="fas fa-globe-europe me-1" aria-hidden="true"></i>
+				<span>Recent QSOs Map</span>
+			</div>
 			<div id="map" class="map-leaflet visitor-map" style="width: 100%; height: 340px"></div>
 		</div>
 	</div>
