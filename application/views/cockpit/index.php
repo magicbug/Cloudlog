@@ -303,6 +303,14 @@
 		pointer-events: none;
 		z-index: 5;
 	}
+	.cockpit-bm-swatch {
+		display: inline-block;
+		width: 10px;
+		height: 10px;
+		border-radius: 3px;
+		vertical-align: -1px;
+		border: 1px solid rgba(255, 255, 255, 0.28);
+	}
 </style>
 
 <div class="container-fluid px-3 px-lg-4 cockpit-page" id="cockpitRoot">
@@ -849,10 +857,10 @@
 		</div>
 		<div class="card-footer py-1 px-2 d-flex flex-wrap align-items-center justify-content-between gap-2 small text-muted">
 			<div class="d-flex flex-wrap align-items-center gap-2">
-				<span><span class="badge text-bg-warning">&nbsp;</span> New</span>
-				<span><span class="badge text-bg-success">&nbsp;</span> Band</span>
-				<span><span class="badge text-bg-primary">&nbsp;</span> POTA/SOTA</span>
-				<span><span class="badge text-bg-secondary">&nbsp;</span> Worked</span>
+				<span><span class="cockpit-bm-swatch" style="background:#f59e0b;"></span> New</span>
+				<span><span class="cockpit-bm-swatch" style="background:#198754;"></span> Band</span>
+				<span><span class="cockpit-bm-swatch" style="background:#3b82f6;"></span> POTA/SOTA</span>
+				<span><span class="cockpit-bm-swatch" style="background:#8c96a0;"></span> Worked</span>
 			</div>
 			<label class="form-check form-check-inline mb-0 small">
 				<input type="checkbox" id="cockpitBmFollowRig" class="form-check-input" checked>
