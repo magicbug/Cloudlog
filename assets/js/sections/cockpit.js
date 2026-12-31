@@ -1,0 +1,696 @@
+(function() {
+	if (window.__cloudlogCockpitInit) {
+		return;
+	}
+	window.__cloudlogCockpitInit = true;
+
+	var cfg = window.cloudlogCockpitConfig || {};
+	var STORAGE_KEY = 'cloudlog.cockpit.layout.v1';
+	var DEFAULT_LAYOUT = {
+		left: ['cat', 'rotator', 'qso', 'session'],
+		right: ['map', 'spots'],
+		hidden: [],
+		split: '5-7'
+	};
+
+	var layout = null;
+	var customiseMode = false;
+	var draggedId = null;
+
+	var spotsData = [];
+	var activeSource = 'all';
+	var neededOnly = false;
+	var bandFilter = 'all';
+	var selectedSpotId = null;
+
+	var currentRotAz = 0;
+	var targetRotAz = null;
+	var mapInst = null;
+	var spotMarkersLayer = null;
+	var pathLayer = null;
+
+	function toast(msg, tone) {
+		if (typeof window.cloudlogToast === 'function') {
+			window.cloudlogToast(msg, tone || 'info');
+		}
+	}
+
+	function slashZero(str) {
+		return String(str || '').replace(/0/g, 'Ø');
+	}
+
+	function escapeHtml(str) {
+		return String(str || '')
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#39;');
+	}
+
+	function loadInitialLayout() {
+		if (cfg.savedLayout && Array.isArray(cfg.savedLayout.left) && Array.isArray(cfg.savedLayout.right)) {
+			return {
+				left: cfg.savedLayout.left.slice(),
+				right: cfg.savedLayout.right.slice(),
+				hidden: Array.isArray(cfg.savedLayout.hidden) ? cfg.savedLayout.hidden.slice() : [],
+				split: cfg.savedLayout.split || '5-7'
+			};
+		}
+		try {
+			var raw = localStorage.getItem(STORAGE_KEY);
+			if (raw) {
+				var parsed = JSON.parse(raw);
+				if (parsed && Array.isArray(parsed.left) && Array.isArray(parsed.right)) {
+					return {
+						left: parsed.left,
+						right: parsed.right,
+						hidden: Array.isArray(parsed.hidden) ? parsed.hidden : [],
+						split: parsed.split || '5-7'
+					};
+				}
+			}
+		} catch (e) {}
+		return JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+	}
+
+	function persistLayout() {
+		try {
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+		} catch (e) {}
+		if (cfg.urls && cfg.urls.saveLayout) {
+			$.post(cfg.urls.saveLayout, { layout: JSON.stringify(layout) });
+		}
+	}
+
+	function applyLayout(shouldSave) {
+		var colLeft = document.getElementById('cockpitColLeft');
+		var colRight = document.getElementById('cockpitColRight');
+		var bank = document.getElementById('cockpitWidgetBank');
+		if (!colLeft || !colRight || !bank) return;
+
+		var parts = (layout.split || '5-7').split('-');
+		colLeft.className = 'col-12 col-lg-' + parts[0] + ' d-flex flex-column gap-3 cockpit-drop-zone';
+		colRight.className = 'col-12 col-lg-' + parts[1] + ' d-flex flex-column gap-3 cockpit-drop-zone';
+
+		var splitSel = document.getElementById('cockpitSplitSelect');
+		if (splitSel) splitSel.value = layout.split || '5-7';
+
+		var allIds = ['cat', 'rotator', 'qso', 'session', 'map', 'spots'];
+		allIds.forEach(function(id) {
+			var el = document.querySelector('.cockpit-widget[data-widget-id="' + id + '"]');
+			if (el) bank.appendChild(el);
+		});
+
+		function mountList(list, target) {
+			list.forEach(function(id) {
+				if (layout.hidden.indexOf(id) !== -1) return;
+				var el = document.querySelector('.cockpit-widget[data-widget-id="' + id + '"]');
+				if (el) target.appendChild(el);
+			});
+		}
+
+		mountList(layout.left, colLeft);
+		mountList(layout.right, colRight);
+
+		document.querySelectorAll('.cockpit-widget-toggle').forEach(function(cb) {
+			cb.checked = layout.hidden.indexOf(cb.getAttribute('data-widget')) === -1;
+		});
+
+		document.querySelectorAll('.cockpit-widget').forEach(function(w) {
+			var wid = w.getAttribute('data-widget-id');
+			w.setAttribute('draggable', 'true');
+			var moveWrap = w.querySelector('.cockpit-move-btns');
+			if (moveWrap) {
+				moveWrap.classList.toggle('d-none', !customiseMode);
+				moveWrap.classList.toggle('d-inline-flex', customiseMode);
+				moveWrap.innerHTML =
+					'<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-cockpit-move="up" data-wid="' + wid + '" title="Move up">&uarr;</button>' +
+					'<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-cockpit-move="down" data-wid="' + wid + '" title="Move down">&darr;</button>' +
+					'<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-cockpit-move="swap" data-wid="' + wid + '" title="Move to other column">&#8644;</button>';
+			}
+		});
+
+		if (mapInst) {
+			setTimeout(function() {
+				try { mapInst.invalidateSize(); } catch (e) {}
+			}, 120);
+		}
+
+		if (shouldSave) {
+			persistLayout();
+		}
+	}
+
+	function moveWidget(wid, dir) {
+		var inLeft = layout.left.indexOf(wid) !== -1;
+		var arr = inLeft ? layout.left : layout.right;
+		var other = inLeft ? layout.right : layout.left;
+		var idx = arr.indexOf(wid);
+		if (idx === -1) return;
+
+		if (dir === 'up' && idx > 0) {
+			var tmpU = arr[idx - 1];
+			arr[idx - 1] = arr[idx];
+			arr[idx] = tmpU;
+		} else if (dir === 'down' && idx < arr.length - 1) {
+			var tmpD = arr[idx + 1];
+			arr[idx + 1] = arr[idx];
+			arr[idx] = tmpD;
+		} else if (dir === 'swap') {
+			arr.splice(idx, 1);
+			other.push(wid);
+		}
+		applyLayout(true);
+	}
+
+	// UTC Clock & hidden start_date / start_time sync
+	function tickClock() {
+		var d = new Date();
+		var pad = function(n) { return String(n).padStart(2, '0'); };
+		var clockEl = document.getElementById('cockpitUtcClock');
+		if (clockEl) {
+			clockEl.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()) + ' UTC';
+		}
+		var sd = document.getElementById('cockpitStartDate');
+		var st = document.getElementById('cockpitStartTime');
+		if (sd) sd.value = pad(d.getUTCDate()) + '-' + pad(d.getUTCMonth() + 1) + '-' + d.getUTCFullYear();
+		if (st) st.value = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
+	}
+
+	// Rotator Compass UI
+	function updateCompassUI() {
+		function setNeedle(elId, deg, len) {
+			var el = document.getElementById(elId);
+			if (!el) return;
+			var rad = (deg - 90) * (Math.PI / 180);
+			el.setAttribute('x2', (55 + Math.cos(rad) * len).toFixed(1));
+			el.setAttribute('y2', (55 + Math.sin(rad) * len).toFixed(1));
+		}
+		setNeedle('cockpitRotCurrentLine', currentRotAz, 36);
+		var azEl = document.getElementById('cockpitRotAz');
+		if (azEl) azEl.textContent = Math.round(currentRotAz);
+
+		var tLine = document.getElementById('cockpitRotTargetLine');
+		var tText = document.getElementById('cockpitRotTargetText');
+		var spBtn = document.getElementById('cockpitTurnSpBtn');
+		var lpBtn = document.getElementById('cockpitTurnLpBtn');
+
+		if (targetRotAz !== null && !isNaN(targetRotAz)) {
+			var lp = Math.round((targetRotAz + 180) % 360);
+			if (tLine) {
+				tLine.style.display = '';
+				setNeedle('cockpitRotTargetLine', targetRotAz, 40);
+			}
+			if (tText) tText.textContent = 'SP ' + Math.round(targetRotAz) + '° · LP ' + lp + '°';
+			if (spBtn) {
+				spBtn.disabled = false;
+				spBtn.textContent = 'Turn to ' + Math.round(targetRotAz) + '°';
+			}
+			if (lpBtn) lpBtn.disabled = false;
+		} else {
+			if (tLine) tLine.style.display = 'none';
+			if (tText) tText.textContent = 'Target: —';
+			if (spBtn) {
+				spBtn.disabled = true;
+				spBtn.textContent = 'Turn Short Path';
+			}
+			if (lpBtn) lpBtn.disabled = true;
+		}
+	}
+
+	function commandRotator(az) {
+		var rotSel = document.getElementById('cockpitRotatorSelect');
+		var rotId = rotSel ? parseInt(rotSel.value, 10) : 0;
+		if (!rotId) {
+			toast('Select a rotator in the Rotator widget first', 'warning');
+			return;
+		}
+		$.post(cfg.urls.rotatorPoint, { rotator_id: rotId, azimuth: Math.round(az) }, function(res) {
+			if (res && res.success) {
+				toast('Rotator command queued: ' + Math.round(az) + '°', 'success');
+			} else {
+				toast((res && res.message) ? res.message : 'Failed to queue rotator command', 'danger');
+			}
+		}, 'json');
+	}
+
+	// CAT QSY
+	function sendCatQsy(freqMhz, band, mode) {
+		var freqHz = Math.round(parseFloat(freqMhz) * 1000000);
+		if (!isNaN(freqHz) && freqHz > 0) {
+			$('#cockpitVfoFreq').text(parseFloat(freqMhz).toFixed(3));
+			$('#cockpitFreq').val(freqHz);
+		}
+		if (band) {
+			$('#cockpitCatBand').text(band);
+			$('#cockpitBand').val(band);
+		}
+		if (mode) {
+			var normMode = (mode === 'USB' || mode === 'LSB') ? 'SSB' : mode;
+			$('#cockpitCatMode').text(normMode);
+			$('#cockpitMode').val(normMode);
+			var defRst = (normMode === 'CW') ? '599' : ((normMode === 'FT8' || normMode === 'FT4') ? '-10' : '59');
+			$('#cockpitRstS').val(defRst);
+			$('#cockpitRstR').val(defRst);
+		}
+
+		var radioSel = document.getElementById('cockpitRadioSelect');
+		var radioId = radioSel ? parseInt(radioSel.value, 10) : 0;
+		if (radioId > 0 && cfg.urls && cfg.urls.qsy) {
+			$.ajax({
+				url: cfg.urls.qsy,
+				type: 'POST',
+				contentType: 'application/json',
+				data: JSON.stringify({ radio_id: radioId, frequency: parseFloat(freqMhz), mode: mode || '' }),
+				success: function(res) {
+					if (res && res.success) {
+						toast('QSY sent: ' + parseFloat(freqMhz).toFixed(3) + ' MHz ' + (mode || ''), 'success');
+					}
+				}
+			});
+		}
+	}
+
+	// Poll live CAT & Rotator hardware every 3 seconds
+	function pollHardware() {
+		if (!cfg.urls || !cfg.urls.hardware) return;
+		$.getJSON(cfg.urls.hardware, function(res) {
+			if (!res || !res.ok) return;
+
+			var catPill = document.getElementById('cockpitCatPill');
+			var radioSel = document.getElementById('cockpitRadioSelect');
+			if (Array.isArray(res.radios) && res.radios.length > 0) {
+				var activeId = radioSel ? parseInt(radioSel.value, 10) : 0;
+				if (activeId === 0 && radioSel && radioSel.options.length > 1) {
+					radioSel.value = String(res.radios[0].id);
+					activeId = res.radios[0].id;
+				}
+				var matchedRadio = res.radios.find(function(r) { return r.id === activeId; }) || res.radios[0];
+				if (matchedRadio) {
+					if (catPill) {
+						catPill.className = 'badge text-bg-success';
+						catPill.textContent = 'CAT: ' + matchedRadio.name;
+					}
+					if (matchedRadio.frequency_mhz) {
+						$('#cockpitVfoFreq').text(matchedRadio.frequency_mhz);
+					}
+					if (matchedRadio.mode) {
+						$('#cockpitCatMode').text(matchedRadio.mode);
+					}
+					if (matchedRadio.power !== null) {
+						$('#cockpitCatPower').text(matchedRadio.power + ' W');
+					}
+				}
+			} else if (catPill) {
+				catPill.className = 'badge text-bg-secondary';
+				catPill.textContent = 'CAT: Offline';
+			}
+
+			var rotSel = document.getElementById('cockpitRotatorSelect');
+			if (Array.isArray(res.rotators) && res.rotators.length > 0) {
+				var rotId = rotSel ? parseInt(rotSel.value, 10) : 0;
+				if (rotId === 0 && rotSel && rotSel.options.length > 1) {
+					rotSel.value = String(res.rotators[0].id);
+					rotId = res.rotators[0].id;
+				}
+				var matchedRot = res.rotators.find(function(r) { return r.id === rotId; }) || res.rotators[0];
+				if (matchedRot && typeof matchedRot.azimuth === 'number') {
+					currentRotAz = matchedRot.azimuth;
+					updateCompassUI();
+				}
+			}
+		});
+	}
+
+	// Leaflet Greyline + Spots Map
+	function initMap() {
+		var el = document.getElementById('cockpitMap');
+		if (!el || typeof L === 'undefined') return;
+		mapInst = L.map('cockpitMap').setView([cfg.homeLat || 35, cfg.homeLng || 0], 2);
+		L.tileLayer(cfg.tileServer, {
+			maxZoom: 12,
+			attribution: cfg.tileAttribution
+		}).addTo(mapInst);
+
+		if (typeof L.terminator === 'function') {
+			L.terminator({ fillOpacity: 0.22, color: '#f59e0b', weight: 1 }).addTo(mapInst);
+		}
+
+		if (cfg.homeLat !== null && cfg.homeLng !== null) {
+			L.circleMarker([cfg.homeLat, cfg.homeLng], {
+				radius: 6, color: '#ffffff', fillColor: '#0d6efd', fillOpacity: 1, weight: 2
+			}).addTo(mapInst).bindPopup((cfg.stationCallsign || 'Home') + ' (' + (cfg.stationGrid || '') + ')');
+		}
+
+		pathLayer = L.layerGroup().addTo(mapInst);
+		spotMarkersLayer = L.layerGroup().addTo(mapInst);
+	}
+
+	function drawPathTo(lat, lng, label) {
+		if (!mapInst || !pathLayer) return;
+		pathLayer.clearLayers();
+		if (lat === null || lng === null || isNaN(lat) || isNaN(lng)) return;
+
+		L.circleMarker([lat, lng], {
+			radius: 6.5, color: '#ffffff', fillColor: '#dc3545', fillOpacity: 1, weight: 2
+		}).addTo(pathLayer).bindPopup(label || '');
+
+		if (cfg.homeLat !== null && cfg.homeLng !== null) {
+			var opts = { weight: 2.2, opacity: 0.8, color: '#0d6efd', dashArray: '5, 5', steps: 36 };
+			if (typeof L.geodesic === 'function') {
+				L.geodesic([[cfg.homeLat, cfg.homeLng], [lat, lng]], opts).addTo(pathLayer);
+			} else {
+				L.polyline([[cfg.homeLat, cfg.homeLng], [lat, lng]], opts).addTo(pathLayer);
+			}
+			var bounds = L.latLngBounds([[cfg.homeLat, cfg.homeLng], [lat, lng]]);
+			mapInst.fitBounds(bounds.pad(0.25), { maxZoom: 6 });
+		}
+	}
+
+	function getFilteredSpots() {
+		return spotsData.filter(function(s) {
+			if (activeSource !== 'all' && s.source !== activeSource) return false;
+			if (neededOnly && s.need === 'worked') return false;
+			if (bandFilter !== 'all' && s.band !== bandFilter) return false;
+			return true;
+		});
+	}
+
+	function renderSpots() {
+		var tbody = document.getElementById('cockpitSpotsBody');
+		var meta = document.getElementById('cockpitSpotsMeta');
+		if (!tbody) return;
+
+		var visible = getFilteredSpots();
+		if (meta) meta.textContent = visible.length + ' live spot' + (visible.length === 1 ? '' : 's');
+
+		if (visible.length === 0) {
+			tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No spots match the current filter.</td></tr>';
+		} else {
+			tbody.innerHTML = visible.map(function(s) {
+				var selCls = s.id === selectedSpotId ? ' is-selected' : '';
+				var badgeCls = 'text-bg-light border text-body';
+				if (s.need === 'new_call') badgeCls = 'text-bg-warning';
+				else if (s.need === 'new_slot') badgeCls = 'text-bg-success';
+				else if (s.need === 'pota' || s.need === 'sota') badgeCls = 'text-bg-primary';
+				else if (s.need === 'worked') badgeCls = 'text-bg-secondary';
+
+				var pathStr = (s.bearing !== null && s.distance !== null)
+					? (s.bearing + '° · ' + Number(s.distance).toLocaleString() + ' ' + s.unit)
+					: (s.grid || '—');
+
+				return '<tr class="cockpit-spot-row' + selCls + '" data-spot-id="' + s.id + '">' +
+					'<td class="ps-3 text-muted text-nowrap">' + escapeHtml(s.age) + '</td>' +
+					'<td class="text-nowrap"><div class="fw-bold text-primary">' + escapeHtml(slashZero(s.call)) + '</div>' + (s.comment ? '<div class="text-muted text-truncate" style="max-width:170px;">' + escapeHtml(s.comment) + '</div>' : '') + '</td>' +
+					'<td class="text-nowrap"><div class="fw-semibold">' + escapeHtml(s.freq_mhz) + '</div><div class="text-muted">' + escapeHtml(s.band + ' · ' + s.mode) + '</div></td>' +
+					'<td class="text-nowrap"><span class="badge ' + badgeCls + '">' + escapeHtml(s.need_label) + '</span></td>' +
+					'<td class="d-none d-md-table-cell text-muted text-nowrap">' + escapeHtml(pathStr) + '</td>' +
+					'<td class="pe-3 text-end text-nowrap"><button type="button" class="btn btn-sm btn-outline-primary py-0 px-2">Tune</button></td>' +
+				'</tr>';
+			}).join('');
+		}
+
+		// Update map markers
+		if (spotMarkersLayer) {
+			spotMarkersLayer.clearLayers();
+			visible.forEach(function(s) {
+				if (s.lat === null || s.lng === null) return;
+				var fill = s.need === 'new_call' ? '#f59e0b' : (s.need === 'new_slot' ? '#198754' : ((s.source === 'pota' || s.source === 'sota') ? '#0d6efd' : '#6c757d'));
+				var m = L.circleMarker([s.lat, s.lng], {
+					radius: 5, color: '#ffffff', fillColor: fill, fillOpacity: 0.9, weight: 1.5
+				}).addTo(spotMarkersLayer);
+				m.bindTooltip(s.call + ' (' + s.band + ' ' + s.mode + ')');
+				m.on('click', function() { selectSpot(s.id); });
+			});
+		}
+	}
+
+	function selectSpot(spotId) {
+		var s = spotsData.find(function(x) { return x.id === spotId; });
+		if (!s) return;
+		selectedSpotId = spotId;
+		sendCatQsy(s.freq_mhz, s.band, s.mode);
+		$('#cockpitCallsign').val(s.call);
+		$('#cockpitName').val(s.name || '');
+		$('#cockpitGrid').val(s.grid || '');
+		if (s.source === 'pota') {
+			$('#cockpitPota').val(s.ref || '');
+			$('#cockpitSota').val('');
+		} else if (s.source === 'sota') {
+			$('#cockpitPota').val('');
+			$('#cockpitSota').val(s.ref || '');
+		} else {
+			$('#cockpitPota').val('');
+			$('#cockpitSota').val('');
+		}
+		$('#cockpitComment').val(s.comment || '');
+		$('#cockpitCallBadge').html('<span class="badge text-bg-primary">' + escapeHtml(s.need_label) + '</span>');
+
+		if (s.bearing !== null) {
+			targetRotAz = s.bearing;
+			updateCompassUI();
+		}
+		if (s.lat !== null && s.lng !== null) {
+			drawPathTo(s.lat, s.lng, s.call + ' (' + s.grid + ')');
+			$('#cockpitMapInfo').text((cfg.stationGrid || 'QTH') + ' → ' + s.grid + (s.distance ? ' · ' + s.distance + ' ' + s.unit : '') + (s.bearing !== null ? ' · ' + s.bearing + '°' : ''));
+		}
+
+		lookupCallsign(s.call);
+		renderSpots();
+	}
+
+	function fetchSpots() {
+		if (!cfg.urls || !cfg.urls.spots) return;
+		$.getJSON(cfg.urls.spots, function(res) {
+			if (res && res.ok && Array.isArray(res.spots)) {
+				spotsData = res.spots;
+				renderSpots();
+			}
+		});
+	}
+
+	function lookupCallsign(call) {
+		var clean = String(call || '').trim().toUpperCase().replace(/Ø/g, '0');
+		if (clean.length < 3 || !cfg.urls || !cfg.urls.callLookupBase) return;
+		var encoded = encodeURIComponent(clean.replace(/\//g, '-'));
+		$.getJSON(cfg.urls.callLookupBase + '/' + encoded + '/0/0/0/' + (cfg.stationId || 0), function(res) {
+			if (!res) return;
+			if (res.dxcc && res.dxcc.entity && res.dxcc.entity !== 'Not Found') {
+				$('#cockpitCountry').val(res.dxcc.entity);
+				if (res.dxcc.adif !== undefined) $('#cockpitDxccId').val(res.dxcc.adif);
+				if (res.dxcc.cqz !== undefined) $('#cockpitCqz').val(res.dxcc.cqz);
+				if (res.dxcc.ituz !== undefined) $('#cockpitItuz').val(res.dxcc.ituz);
+				if (res.dxcc.cont !== undefined) $('#cockpitContinent').val(res.dxcc.cont);
+
+				var workedBadge = res.workedBefore
+					? '<span class="badge text-bg-secondary">Worked Before</span>'
+					: '<span class="badge text-bg-success">New Station</span>';
+				$('#cockpitCallBadge').html(workedBadge + ' <span class="ms-1">' + escapeHtml(res.dxcc.entity) + '</span>');
+			}
+			if (res.callsign_name && !$('#cockpitName').val()) {
+				$('#cockpitName').val(res.callsign_name);
+			}
+			if (res.callsign_qra && !$('#cockpitGrid').val()) {
+				$('#cockpitGrid').val(res.callsign_qra);
+			}
+		});
+	}
+
+	function resetQsoForm() {
+		$('#cockpitCallsign').val('');
+		$('#cockpitName').val('');
+		$('#cockpitGrid').val('');
+		$('#cockpitPota').val('');
+		$('#cockpitSota').val('');
+		$('#cockpitComment').val('');
+		$('#cockpitCountry, #cockpitDxccId, #cockpitCqz, #cockpitItuz, #cockpitContinent').val('');
+		$('#cockpitCallBadge').html('');
+		$('#cockpitCallsign').focus();
+	}
+
+	document.addEventListener('DOMContentLoaded', function() {
+		layout = loadInitialLayout();
+		applyLayout(false);
+		initMap();
+		tickClock();
+		setInterval(tickClock, 1000);
+		updateCompassUI();
+		pollHardware();
+		setInterval(pollHardware, 3000);
+		fetchSpots();
+		setInterval(fetchSpots, 60000);
+
+		// Drag & Drop
+		document.addEventListener('dragstart', function(e) {
+			var w = e.target.closest('.cockpit-widget');
+			if (!w) return;
+			draggedId = w.getAttribute('data-widget-id');
+			w.classList.add('is-dragging');
+			e.dataTransfer.effectAllowed = 'move';
+			e.dataTransfer.setData('text/plain', draggedId);
+		});
+
+		document.addEventListener('dragend', function() {
+			document.querySelectorAll('.cockpit-widget.is-dragging').forEach(function(el) { el.classList.remove('is-dragging'); });
+			document.querySelectorAll('.cockpit-drop-zone.is-over').forEach(function(el) { el.classList.remove('is-over'); });
+			draggedId = null;
+		});
+
+		document.querySelectorAll('.cockpit-drop-zone').forEach(function(zone) {
+			zone.addEventListener('dragover', function(e) {
+				if (!draggedId) return;
+				e.preventDefault();
+				zone.classList.add('is-over');
+			});
+			zone.addEventListener('dragleave', function() { zone.classList.remove('is-over'); });
+			zone.addEventListener('drop', function(e) {
+				e.preventDefault();
+				zone.classList.remove('is-over');
+				if (!draggedId) return;
+				var col = zone.getAttribute('data-col');
+				var overWidget = e.target.closest('.cockpit-widget');
+				var overId = overWidget ? overWidget.getAttribute('data-widget-id') : null;
+
+				layout.left = layout.left.filter(function(id) { return id !== draggedId; });
+				layout.right = layout.right.filter(function(id) { return id !== draggedId; });
+				var dest = (col === 'left') ? layout.left : layout.right;
+				if (overId && overId !== draggedId && dest.indexOf(overId) !== -1) {
+					dest.splice(dest.indexOf(overId), 0, draggedId);
+				} else {
+					dest.push(draggedId);
+				}
+				applyLayout(true);
+				toast('Cockpit layout saved', 'success');
+			});
+		});
+
+		// Customise bar controls
+		$('#cockpitCustomiseBtn').on('click', function() {
+			customiseMode = !customiseMode;
+			$('#cockpitCustomiseBar').toggleClass('d-none', !customiseMode);
+			$(this).html(customiseMode ? '<i class="fas fa-check me-1"></i>Done Customising' : '<i class="fas fa-sliders-h me-1"></i>Customise Layout');
+			applyLayout(false);
+		});
+
+		$(document).on('click', 'button[data-cockpit-move]', function() {
+			moveWidget($(this).attr('data-wid'), $(this).attr('data-cockpit-move'));
+		});
+
+		$('.cockpit-widget-toggle').on('change', function() {
+			var wid = $(this).attr('data-widget');
+			if (this.checked) {
+				layout.hidden = layout.hidden.filter(function(x) { return x !== wid; });
+			} else if (layout.hidden.indexOf(wid) === -1) {
+				layout.hidden.push(wid);
+			}
+			applyLayout(true);
+		});
+
+		$('#cockpitSplitSelect').on('change', function() {
+			layout.split = this.value;
+			applyLayout(true);
+		});
+
+		$('#cockpitSwapColsBtn').on('click', function() {
+			var tmp = layout.left;
+			layout.left = layout.right;
+			layout.right = tmp;
+			applyLayout(true);
+			toast('Swapped columns', 'info');
+		});
+
+		$('#cockpitResetLayoutBtn').on('click', function() {
+			layout = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+			applyLayout(true);
+			toast('Reset cockpit to default layout', 'info');
+		});
+
+		// Spot filters & click
+		$('.cockpit-src-btn').on('click', function() {
+			activeSource = $(this).attr('data-source');
+			$('.cockpit-src-btn').removeClass('btn-primary').addClass('btn-outline-secondary');
+			$(this).removeClass('btn-outline-secondary').addClass('btn-primary');
+			renderSpots();
+		});
+
+		$('#cockpitNeededOnly').on('change', function() {
+			neededOnly = this.checked;
+			renderSpots();
+		});
+
+		$('#cockpitSpotBand').on('change', function() {
+			bandFilter = this.value;
+			renderSpots();
+		});
+
+		$('#cockpitRefreshSpotsBtn').on('click', function() {
+			fetchSpots();
+			toast('Refreshing live spots…', 'info');
+		});
+
+		$(document).on('click', '.cockpit-spot-row', function() {
+			selectSpot(parseInt($(this).attr('data-spot-id'), 10));
+		});
+
+		// Quick band buttons
+		$('.cockpit-qband-btn').on('click', function() {
+			sendCatQsy($(this).attr('data-freq'), $(this).attr('data-band'), $(this).attr('data-mode'));
+		});
+
+		// Rotator turn buttons
+		$('#cockpitTurnSpBtn').on('click', function() {
+			if (targetRotAz !== null) commandRotator(targetRotAz);
+		});
+		$('#cockpitTurnLpBtn').on('click', function() {
+			if (targetRotAz !== null) commandRotator((targetRotAz + 180) % 360);
+		});
+
+		// Callsign lookup on blur
+		$('#cockpitCallsign').on('blur', function() {
+			lookupCallsign(this.value);
+		});
+
+		$('#cockpitResetBtn').on('click', resetQsoForm);
+		document.addEventListener('keydown', function(e) {
+			if (e.key === 'Escape' && !document.querySelector('.modal.show, .offcanvas.show')) {
+				resetQsoForm();
+			}
+		});
+
+		// Save QSO via Cloudlog's real /qso/saveqso
+		$('#cockpitQsoForm').on('submit', function(e) {
+			e.preventDefault();
+			var call = $.trim($('#cockpitCallsign').val()).toUpperCase();
+			if (!call) {
+				toast('Enter a callsign first', 'warning');
+				return;
+			}
+			tickClock();
+			var $btn = $('#cockpitSaveBtn').prop('disabled', true);
+			$.ajax({
+				url: cfg.urls.saveQso,
+				type: 'POST',
+				data: $(this).serialize(),
+				success: function() {
+					$btn.prop('disabled', false);
+					toast('Logged ' + slashZero(call) + ' on ' + $('#cockpitBand').val() + ' ' + $('#cockpitMode').val(), 'success');
+					var matched = spotsData.find(function(s) { return s.call === call; });
+					if (matched) {
+						matched.need = 'worked';
+						matched.need_label = 'Worked';
+						renderSpots();
+					}
+					if (typeof htmx !== 'undefined' && cfg.urls.recentQsos) {
+						htmx.ajax('GET', cfg.urls.recentQsos, { target: '#cockpitRecentBody', swap: 'innerHTML' });
+					}
+					resetQsoForm();
+				},
+				error: function() {
+					$btn.prop('disabled', false);
+					toast('Could not save QSO — check station profile and fields', 'danger');
+				}
+			});
+		});
+	});
+})();

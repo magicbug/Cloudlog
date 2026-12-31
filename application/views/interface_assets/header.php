@@ -12,7 +12,7 @@
 
 	<?php
 	$uri_seg1 = $this->uri->segment(1);
-	$load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'map', 'search', 'activators', 'activatorsmap', 'emeinitials', 'yearinreview'], true)
+	$load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'cockpit', 'map', 'search', 'activators', 'activatorsmap', 'emeinitials', 'yearinreview'], true)
 		|| ($uri_seg1 == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
 	$load_datatables = in_array($uri_seg1, ['accumulated', 'activated_gridmap', 'activated_grids', 'activators', 'awards', 'band', 'callhistory', 'contesting', 'distances', 'eqsl', 'gridmap', 'gridsquares', 'logbookadvanced', 'logbooks', 'mode', 'mostworked', 'oqrs', 'plugin_awards', 'qsl', 'qslprint', 'qso', 'search', 'station', 'statistics', 'timeline'], true);
 	$load_selectize = in_array($uri_seg1, ['qso', 'station'], true);
@@ -111,7 +111,7 @@
 	$nav_seg2 = (string) $this->uri->segment(2);
 
 	$nav_is_logbook = in_array($nav_seg1, ['logbook', 'logbookadvanced', 'qsl', 'eqsl', 'sstv'], true);
-	$nav_is_qso = in_array($nav_seg1, ['qso', 'simplefle'], true) || ($nav_seg1 === 'contesting' && $nav_seg2 !== 'add');
+	$nav_is_qso = in_array($nav_seg1, ['qso', 'cockpit', 'simplefle'], true) || ($nav_seg1 === 'contesting' && $nav_seg2 !== 'add');
 	$nav_is_notes = ($nav_seg1 === 'notes');
 	$nav_is_analytics = in_array($nav_seg1, ['statistics', 'monthlyreport', 'yearinreview', 'gridmap', 'activated_gridmap', 'activators', 'activatorsmap', 'distances', 'dayswithqso', 'timeline', 'accumulated', 'timeplotter', 'mostworked', 'map', 'continents', 'emeinitials'], true);
 	$nav_is_awards = in_array($nav_seg1, ['awards', 'award'], true);
@@ -199,6 +199,7 @@
 							<div class="dropdown-menu" aria-labelledby="navQsoDesktop">
 								<h6 class="dropdown-header"><?php echo lang('menu_qso'); ?></h6>
 								<a class="dropdown-item" href="<?php echo site_url('qso?manual=0'); ?>" title="Log Live QSOs"><i class="fas fa-pencil-alt"></i> <?php echo lang('menu_live_qso'); ?></a>
+								<a class="dropdown-item" href="<?php echo site_url('cockpit'); ?>" title="Unified Live Operating Cockpit"><i class="fas fa-sliders-h"></i> Cockpit</a>
 								<a class="dropdown-item" href="<?php echo site_url('contesting?manual=0'); ?>" title="Contest QSOs"><i class="fas fa-trophy"></i> <?php echo lang('menu_live_contest_logging'); ?></a>
 								<a class="dropdown-item" href="<?php echo site_url('simplefle'); ?>" title="Simple Fast Log Entry"><i class="fas fa-edit"></i> <?php echo lang('menu_fast_log_entry'); ?></a>
 							</div>

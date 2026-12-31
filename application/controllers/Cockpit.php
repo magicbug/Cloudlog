@@ -1,0 +1,516 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+
+class Cockpit extends CI_Controller
+{
+	function __construct()
+	{
+		parent::__construct();
+
+		$this->load->model('user_model');
+		if (!$this->user_model->authorize(2)) {
+			$this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
+			redirect('dashboard');
+		}
+	}
+
+	public function index()
+	{
+		$this->load->model('stations');
+		$this->load->model('logbooks_model');
+		$this->load->model('logbook_model');
+		$this->load->model('cat');
+		$this->load->model('bands');
+		$this->load->model('modes');
+		$this->load->model('user_options_model');
+		$this->load->library('qra');
+
+		$active_station_id = (int) $this->stations->find_active();
+		$station_profile = null;
+		if ($active_station_id > 0) {
+			$sp_q = $this->stations->profile($active_station_id);
+			if ($sp_q && $sp_q->num_rows() > 0) {
+				$station_profile = $sp_q->row();
+			}
+		}
+
+		$active_logbook_id = (int) $this->session->userdata('active_station_logbook');
+		$locations = $this->logbooks_model->list_logbook_relationships($active_logbook_id);
+		$logbook_name = $this->logbooks_model->find_name($active_logbook_id);
+
+		$station_callsign = ($station_profile && !empty($station_profile->station_callsign))
+			? strtoupper((string) $station_profile->station_callsign)
+			: strtoupper((string) $this->session->userdata('user_callsign'));
+		$station_grid = ($station_profile && !empty($station_profile->station_gridsquare))
+			? strtoupper(trim((string) $station_profile->station_gridsquare))
+			: strtoupper(trim((string) $this->session->userdata('user_locator')));
+
+		$home_lat = null;
+		$home_lng = null;
+		if (strlen($station_grid) >= 4) {
+			$loc = $this->qra->qra2latlong($station_grid);
+			if (is_array($loc) && count($loc) >= 2 && ($loc[0] != 0 || $loc[1] != 0)) {
+				$home_lat = (float) $loc[0];
+				$home_lng = (float) $loc[1];
+			}
+		}
+
+		// Load saved cockpit layout from user_options
+		$saved_layout = null;
+		$opt_q = $this->user_options_model->get_options('cockpit', array('option_name' => 'layout'));
+		if ($opt_q && $opt_q->num_rows() > 0) {
+			$decoded = json_decode((string) $opt_q->row()->option_value, true);
+			if (is_array($decoded) && isset($decoded['left']) && isset($decoded['right'])) {
+				$saved_layout = $decoded;
+			}
+		}
+
+		// Radios & Rotators
+		$radios_q = $this->cat->radios();
+		$radios = ($radios_q && $radios_q->num_rows() > 0) ? $radios_q->result() : array();
+
+		$rotators = array();
+		if ($this->db->table_exists('rotators')) {
+			$this->load->model('rotator_model');
+			$rot_q = $this->rotator_model->recent_status();
+			if ($rot_q && $rot_q->num_rows() > 0) {
+				$rotators = $rot_q->result();
+			}
+		}
+
+		// Active bands & modes
+		$bands_active = $this->bands->get_user_bands_for_qso_entry();
+		$modes_q = $this->modes->active();
+		$modes_active = ($modes_q && $modes_q->num_rows() > 0) ? $modes_q->result() : array();
+
+		// Recent QSOs
+		$recent_qsos = $this->logbook_model->get_last_qsos('12', $locations);
+
+		$measurement_base = $this->session->userdata('user_measurement_base') ?: $this->config->item('measurement_base') ?: 'K';
+		$unit_label = ($measurement_base === 'M') ? 'mi' : (($measurement_base === 'N') ? 'nmi' : 'km');
+
+		$data = array(
+			'page_title' => 'Operating Cockpit',
+			'station_id' => $active_station_id,
+			'station_profile' => $station_profile,
+			'station_callsign' => $station_callsign,
+			'station_grid' => $station_grid,
+			'logbook_name' => $logbook_name ?: 'Active Logbook',
+			'home_lat' => $home_lat,
+			'home_lng' => $home_lng,
+			'unit_label' => $unit_label,
+			'saved_layout' => $saved_layout,
+			'radios' => $radios,
+			'rotators' => $rotators,
+			'bands' => $bands_active,
+			'modes' => $modes_active,
+			'recent_qsos' => $recent_qsos,
+		);
+
+		$this->load->view('interface_assets/header', $data);
+		$this->load->view('cockpit/index', $data);
+		$this->load->view('interface_assets/footer');
+	}
+
+	public function recent_qsos()
+	{
+		$this->load->model('logbooks_model');
+		$this->load->model('logbook_model');
+		$active_logbook_id = (int) $this->session->userdata('active_station_logbook');
+		$locations = $this->logbooks_model->list_logbook_relationships($active_logbook_id);
+		$data['recent_qsos'] = $this->logbook_model->get_last_qsos('12', $locations);
+		$this->load->view('cockpit/recent_qsos', $data);
+	}
+
+	public function hardware_json()
+	{
+		$this->load->model('cat');
+
+		$radios = array();
+		$cat_q = $this->cat->recent_status();
+		if ($cat_q && $cat_q->num_rows() > 0) {
+			foreach ($cat_q->result() as $r) {
+				$freq_hz = is_numeric($r->frequency) ? (float) $r->frequency : 0;
+				$radios[] = array(
+					'id' => (int) $r->id,
+					'name' => (string) $r->radio,
+					'frequency_hz' => $freq_hz,
+					'frequency_mhz' => $freq_hz > 0 ? number_format($freq_hz / 1000000, 3, '.', '') : '',
+					'mode' => strtoupper((string) ($r->mode ?? '')),
+					'power' => is_numeric($r->power) ? (float) $r->power : null,
+					'timestamp' => (string) ($r->timestamp ?? ''),
+				);
+			}
+		}
+
+		$rotators = array();
+		if ($this->db->table_exists('rotators')) {
+			$this->load->model('rotator_model');
+			$rot_q = $this->rotator_model->recent_status();
+			if ($rot_q && $rot_q->num_rows() > 0) {
+				foreach ($rot_q->result() as $rot) {
+					$rotators[] = array(
+						'id' => (int) $rot->id,
+						'name' => (string) $rot->name,
+						'azimuth' => is_numeric($rot->azimuth) ? round((float) $rot->azimuth, 1) : 0,
+						'elevation' => isset($rot->elevation) && is_numeric($rot->elevation) ? round((float) $rot->elevation, 1) : null,
+						'timestamp' => (string) ($rot->timestamp ?? ''),
+					);
+				}
+			}
+		}
+
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode(array(
+				'ok' => true,
+				'radios' => $radios,
+				'rotators' => $rotators,
+			)));
+	}
+
+	public function save_layout()
+	{
+		require_post();
+		$this->load->model('user_options_model');
+
+		$raw = $this->input->post('layout');
+		$decoded = is_string($raw) ? json_decode($raw, true) : null;
+		if (!is_array($decoded) || !isset($decoded['left']) || !isset($decoded['right'])) {
+			$this->output
+				->set_status_header(400)
+				->set_content_type('application/json')
+				->set_output(json_encode(array('ok' => false, 'error' => 'Invalid layout payload')));
+			return;
+		}
+
+		$allowed_widgets = array('cat', 'rotator', 'qso', 'session', 'map', 'spots');
+		$clean_list = function ($arr) use ($allowed_widgets) {
+			$out = array();
+			if (is_array($arr)) {
+				foreach ($arr as $item) {
+					if (in_array($item, $allowed_widgets, true) && !in_array($item, $out, true)) {
+						$out[] = $item;
+					}
+				}
+			}
+			return $out;
+		};
+
+		$split = in_array($decoded['split'] ?? '5-7', array('5-7', '6-6', '7-5'), true) ? $decoded['split'] : '5-7';
+		$clean = array(
+			'left' => $clean_list($decoded['left']),
+			'right' => $clean_list($decoded['right']),
+			'hidden' => $clean_list($decoded['hidden'] ?? array()),
+			'split' => $split,
+		);
+
+		$this->user_options_model->set_option('cockpit', 'layout', array('value' => json_encode($clean)));
+
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode(array('ok' => true, 'layout' => $clean)));
+	}
+
+	public function spots_json()
+	{
+		$this->load->model('stations');
+		$this->load->model('logbooks_model');
+		$this->load->library('qra');
+		$this->load->driver('cache', array('adapter' => 'file', 'backup' => 'file'));
+
+		$active_station_id = (int) $this->stations->find_active();
+		$station_grid = '';
+		if ($active_station_id > 0) {
+			$sp_q = $this->stations->profile($active_station_id);
+			if ($sp_q && $sp_q->num_rows() > 0) {
+				$station_grid = strtoupper(trim((string) ($sp_q->row()->station_gridsquare ?? '')));
+			}
+		}
+		if ($station_grid === '') {
+			$station_grid = strtoupper(trim((string) $this->session->userdata('user_locator')));
+		}
+
+		$home_lat = null;
+		$home_lng = null;
+		if (strlen($station_grid) >= 4) {
+			$hloc = $this->qra->qra2latlong($station_grid);
+			if (is_array($hloc) && count($hloc) >= 2 && ($hloc[0] != 0 || $hloc[1] != 0)) {
+				$home_lat = (float) $hloc[0];
+				$home_lng = (float) $hloc[1];
+			}
+		}
+
+		$measurement_base = $this->session->userdata('user_measurement_base') ?: $this->config->item('measurement_base') ?: 'K';
+		$unit_label = ($measurement_base === 'M') ? 'mi' : (($measurement_base === 'N') ? 'nmi' : 'km');
+
+		// Cached upstream spot fetch (45s TTL)
+		$raw_spots = $this->cache->get('cockpit_live_spots_v1');
+		if (!is_array($raw_spots)) {
+			$raw_spots = array();
+
+			// 1. POTA Live Spots
+			$pota_json = $this->fetch_url_fast('https://api.pota.app/spot/activator');
+			if ($pota_json !== null) {
+				$pota_rows = json_decode($pota_json, true);
+				if (is_array($pota_rows)) {
+					foreach (array_slice($pota_rows, 0, 35) as $p) {
+						$call = strtoupper(trim((string) ($p['activator'] ?? '')));
+						$freq_khz = is_numeric($p['frequency'] ?? null) ? (float) $p['frequency'] : 0;
+						if ($call === '' || $freq_khz <= 0) {
+							continue;
+						}
+						$freq_mhz = round($freq_khz / 1000, 4);
+						$band = $this->freq_mhz_to_band($freq_mhz);
+						$mode = strtoupper(trim((string) ($p['mode'] ?? 'SSB')));
+						$grid = strtoupper(trim((string) ($p['grid6'] ?? ($p['grid4'] ?? ''))));
+						$ts = !empty($p['spotTime']) ? strtotime((string) $p['spotTime'] . ' UTC') : time();
+						$park_name = trim((string) ($p['name'] ?? ''));
+						$pota_comment = trim((string) ($p['comments'] ?? ''));
+						if ($pota_comment === '' && $park_name !== '') {
+							$pota_comment = $park_name;
+						}
+						$raw_spots[] = array(
+							'source' => 'pota',
+							'call' => $call,
+							'freq_mhz' => number_format($freq_mhz, 3, '.', ''),
+							'band' => $band,
+							'mode' => $mode,
+							'grid' => $grid,
+							'ref' => trim((string) ($p['reference'] ?? '')),
+							'name' => '',
+							'comment' => $pota_comment,
+							'spotter' => strtoupper(trim((string) ($p['spotter'] ?? ''))),
+							'timestamp' => $ts ?: time(),
+						);
+					}
+				}
+			}
+
+			// 2. SOTA Live Spots
+			$sota_json = $this->fetch_url_fast('https://api2.sota.org.uk/api/spots/25/all');
+			if ($sota_json !== null) {
+				$sota_rows = json_decode($sota_json, true);
+				if (is_array($sota_rows)) {
+					foreach (array_slice($sota_rows, 0, 25) as $s) {
+						$call = strtoupper(trim((string) ($s['activatorCallsign'] ?? '')));
+						$freq_mhz = is_numeric($s['frequency'] ?? null) ? (float) $s['frequency'] : 0;
+						if ($call === '' || $freq_mhz <= 0) {
+							continue;
+						}
+						$band = $this->freq_mhz_to_band($freq_mhz);
+						$mode = strtoupper(trim((string) ($s['mode'] ?? 'CW')));
+						$ref = trim(((string) ($s['associationCode'] ?? '')) . '/' . ((string) ($s['summitCode'] ?? '')));
+						$ts = !empty($s['timeStamp']) ? strtotime((string) $s['timeStamp']) : time();
+						$raw_spots[] = array(
+							'source' => 'sota',
+							'call' => $call,
+							'freq_mhz' => number_format($freq_mhz, 3, '.', ''),
+							'band' => $band,
+							'mode' => $mode,
+							'grid' => '',
+							'ref' => $ref !== '/' ? $ref : '',
+							'name' => trim((string) ($s['activatorName'] ?? '')),
+							'comment' => trim((string) ($s['summitDetails'] ?? ($s['comments'] ?? ''))),
+							'spotter' => strtoupper(trim((string) ($s['callsign'] ?? ''))),
+							'timestamp' => $ts ?: time(),
+						);
+					}
+				}
+			}
+
+			// 3. DX Cluster (configured dxcache_url if available)
+			$dxc_url = trim((string) $this->optionslib->get_option('dxcache_url'));
+			if ($dxc_url !== '') {
+				$dxc_json = $this->fetch_url_fast(rtrim($dxc_url, '/') . '/spots/all');
+				if ($dxc_json !== null) {
+					$dxc_rows = json_decode($dxc_json, true);
+					if (is_array($dxc_rows)) {
+						foreach (array_slice($dxc_rows, 0, 35) as $d) {
+							$call = strtoupper(trim((string) ($d['spotted'] ?? ($d['callsign'] ?? ''))));
+							$freq_khz = is_numeric($d['frequency'] ?? null) ? (float) $d['frequency'] : 0;
+							if ($call === '' || $freq_khz <= 0) {
+								continue;
+							}
+							$freq_mhz = ($freq_khz > 1000) ? round($freq_khz / 1000, 4) : round($freq_khz, 4);
+							$band = $this->freq_mhz_to_band($freq_mhz);
+							$mode = strtoupper(trim((string) ($d['mode'] ?? '')));
+							if ($mode === '') {
+								$mode = $this->guess_mode_from_freq($freq_mhz);
+							}
+							$ts = !empty($d['when']) ? strtotime((string) $d['when']) : time();
+							$raw_spots[] = array(
+								'source' => 'dx',
+								'call' => $call,
+								'freq_mhz' => number_format($freq_mhz, 3, '.', ''),
+								'band' => $band,
+								'mode' => $mode,
+								'grid' => strtoupper(trim((string) ($d['grid'] ?? ''))),
+								'ref' => '',
+								'name' => '',
+								'comment' => trim((string) ($d['message'] ?? ($d['comment'] ?? ''))),
+								'spotter' => strtoupper(trim((string) ($d['spotter'] ?? ''))),
+								'timestamp' => $ts ?: time(),
+							);
+						}
+					}
+				}
+			}
+
+			usort($raw_spots, function ($a, $b) {
+				return ((int) $b['timestamp']) - ((int) $a['timestamp']);
+			});
+
+			$this->cache->save('cockpit_live_spots_v1', $raw_spots, 45);
+		}
+
+		// Cross-check worked callsigns & band slots against active logbook
+		$active_logbook_id = (int) $this->session->userdata('active_station_logbook');
+		$locations = $this->logbooks_model->list_logbook_relationships($active_logbook_id);
+		$worked_calls = array();
+		$worked_call_band = array();
+
+		if (!empty($locations) && is_array($locations) && !empty($raw_spots)) {
+			$calls_lookup = array();
+			foreach ($raw_spots as $sp) {
+				$calls_lookup[$sp['call']] = true;
+			}
+			$table = $this->config->item('table_name');
+			$this->db->select('UPPER(COL_CALL) AS call_u, COL_BAND', false);
+			$this->db->from($table);
+			$this->db->where_in('station_id', $locations);
+			$this->db->where_in('COL_CALL', array_keys($calls_lookup));
+			foreach ($this->db->get()->result() as $w) {
+				$cu = strtoupper(trim((string) $w->call_u));
+				$worked_calls[$cu] = true;
+				$worked_call_band[$cu . '|' . strtolower((string) $w->COL_BAND)] = true;
+			}
+		}
+
+		$now = time();
+		$enriched = array();
+		foreach (array_slice($raw_spots, 0, 60) as $idx => $sp) {
+			$age_min = max(0, (int) floor(($now - (int) $sp['timestamp']) / 60));
+			$age_str = ($age_min < 60) ? ($age_min . 'm') : (floor($age_min / 60) . 'h');
+
+			$lat = null;
+			$lng = null;
+			$dist = null;
+			$bearing = null;
+			if (!empty($sp['grid']) && strlen($sp['grid']) >= 4) {
+				$gloc = $this->qra->qra2latlong($sp['grid']);
+				if (is_array($gloc) && count($gloc) >= 2 && ($gloc[0] != 0 || $gloc[1] != 0)) {
+					$lat = (float) $gloc[0];
+					$lng = (float) $gloc[1];
+					if ($station_grid !== '' && strlen($station_grid) >= 4) {
+						$d = $this->qra->distance($station_grid, $sp['grid'], $measurement_base);
+						if (is_numeric($d) && (float) $d > 0) {
+							$dist = round((float) $d, 0);
+						}
+					}
+					if ($home_lat !== null && $home_lng !== null && function_exists('get_bearing')) {
+						$bearing = get_bearing($home_lat, $home_lng, $lat, $lng);
+					}
+				}
+			}
+
+			$is_worked_call = isset($worked_calls[$sp['call']]);
+			$is_worked_band = isset($worked_call_band[$sp['call'] . '|' . strtolower($sp['band'])]);
+
+			$need = 'new_call';
+			$need_label = 'New Station';
+			if ($sp['source'] === 'pota' && $sp['ref'] !== '') {
+				$need = $is_worked_band ? 'worked' : 'pota';
+				$need_label = 'POTA ' . $sp['ref'];
+			} elseif ($sp['source'] === 'sota' && $sp['ref'] !== '') {
+				$need = $is_worked_band ? 'worked' : 'sota';
+				$need_label = 'SOTA ' . $sp['ref'];
+			} elseif (!$is_worked_call) {
+				$need = 'new_call';
+				$need_label = 'New Call';
+			} elseif (!$is_worked_band) {
+				$need = 'new_slot';
+				$need_label = 'New ' . $sp['band'];
+			} else {
+				$need = 'worked';
+				$need_label = 'Worked';
+			}
+
+			$enriched[] = array(
+				'id' => $idx + 1,
+				'source' => $sp['source'],
+				'call' => $sp['call'],
+				'freq_mhz' => $sp['freq_mhz'],
+				'band' => $sp['band'],
+				'mode' => $sp['mode'],
+				'grid' => $sp['grid'],
+				'ref' => $sp['ref'],
+				'name' => $sp['name'],
+				'comment' => $sp['comment'],
+				'spotter' => $sp['spotter'],
+				'age' => $age_str,
+				'lat' => $lat,
+				'lng' => $lng,
+				'distance' => $dist,
+				'unit' => $unit_label,
+				'bearing' => $bearing,
+				'need' => $need,
+				'need_label' => $need_label,
+			);
+		}
+
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode(array(
+				'ok' => true,
+				'spots' => $enriched,
+				'updated_at' => gmdate('H:i:s') . ' UTC',
+			)));
+	}
+
+	private function fetch_url_fast($url)
+	{
+		if (!function_exists('curl_init')) {
+			return null;
+		}
+		$ch = curl_init($url);
+		curl_setopt_array($ch, array(
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_TIMEOUT => 4,
+			CURLOPT_CONNECTTIMEOUT => 3,
+			CURLOPT_FOLLOWLOCATION => true,
+			CURLOPT_USERAGENT => 'Cloudlog-Cockpit/1.0',
+		));
+		$res = curl_exec($ch);
+		$code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		curl_close($ch);
+		return ($res !== false && $code >= 200 && $code < 300) ? $res : null;
+	}
+
+	private function freq_mhz_to_band($mhz)
+	{
+		if ($mhz >= 1.8 && $mhz <= 2.0) return '160m';
+		if ($mhz >= 3.5 && $mhz <= 4.0) return '80m';
+		if ($mhz >= 5.0 && $mhz <= 5.5) return '60m';
+		if ($mhz >= 7.0 && $mhz <= 7.3) return '40m';
+		if ($mhz >= 10.1 && $mhz <= 10.15) return '30m';
+		if ($mhz >= 14.0 && $mhz <= 14.35) return '20m';
+		if ($mhz >= 18.068 && $mhz <= 18.168) return '17m';
+		if ($mhz >= 21.0 && $mhz <= 21.45) return '15m';
+		if ($mhz >= 24.89 && $mhz <= 24.99) return '12m';
+		if ($mhz >= 28.0 && $mhz <= 29.7) return '10m';
+		if ($mhz >= 50.0 && $mhz <= 54.0) return '6m';
+		if ($mhz >= 70.0 && $mhz <= 70.5) return '4m';
+		if ($mhz >= 144.0 && $mhz <= 148.0) return '2m';
+		if ($mhz >= 430.0 && $mhz <= 440.0) return '70cm';
+		return '20m';
+	}
+
+	private function guess_mode_from_freq($mhz)
+	{
+		$frac = $mhz - floor($mhz);
+		if ($frac < 0.07) return 'CW';
+		if ($frac < 0.11) return 'FT8';
+		return 'SSB';
+	}
+}
