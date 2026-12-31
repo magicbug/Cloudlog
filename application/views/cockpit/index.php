@@ -445,43 +445,38 @@
 			</div>
 		</div>
 		<div class="card-body py-3 px-3">
-			<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-				<!-- Left: Compass + Readout + SP/LP -->
-				<div class="d-flex align-items-center gap-3">
-					<svg id="cockpitRotCompassSvg" viewBox="0 0 110 110" style="width: 78px; height: 78px; flex-shrink: 0; cursor: pointer;" role="img" aria-label="Rotator Azimuth (click to point)" title="Click compass ring to point rotator">
-						<circle cx="55" cy="55" r="44" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.5" />
-						<circle cx="55" cy="55" r="24" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-dasharray="2 3" />
-						<text x="55" y="10" text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11" font-weight="600">N</text>
-						<text x="103" y="59" text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11" font-weight="600">E</text>
-						<text x="55" y="108" text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11" font-weight="600">S</text>
-						<text x="7" y="59" text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11" font-weight="600">W</text>
-						<line id="cockpitRotTargetLine" x1="55" y1="55" x2="55" y2="16" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 3" style="display: none;" />
-						<line id="cockpitRotCurrentLine" x1="55" y1="55" x2="55" y2="19" stroke="#0d6efd" stroke-width="3" stroke-linecap="round" />
-						<circle cx="55" cy="55" r="3.5" fill="currentColor" />
-					</svg>
-					<div>
-						<div class="d-flex flex-wrap align-items-baseline gap-2 mb-1">
+			<div class="d-flex align-items-center gap-3 mb-2">
+				<svg id="cockpitRotCompassSvg" viewBox="0 0 110 110" style="width: 78px; height: 78px; flex-shrink: 0; cursor: pointer;" role="img" aria-label="Rotator Azimuth (click to point)" title="Click compass ring to point rotator">
+					<circle cx="55" cy="55" r="44" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.5" />
+					<circle cx="55" cy="55" r="24" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-dasharray="2 3" />
+					<text x="55" y="10" text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11" font-weight="600">N</text>
+					<text x="103" y="59" text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11" font-weight="600">E</text>
+					<text x="55" y="108" text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11" font-weight="600">S</text>
+					<text x="7" y="59" text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11" font-weight="600">W</text>
+					<line id="cockpitRotTargetLine" x1="55" y1="55" x2="55" y2="16" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 3" style="display: none;" />
+					<line id="cockpitRotCurrentLine" x1="55" y1="55" x2="55" y2="19" stroke="#0d6efd" stroke-width="3" stroke-linecap="round" />
+					<circle cx="55" cy="55" r="3.5" fill="currentColor" />
+				</svg>
+				<div class="flex-grow-1 min-w-0">
+					<div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-1">
+						<div class="d-flex align-items-baseline gap-2">
 							<span class="h4 mb-0 fw-bold" style="font-variant-numeric: tabular-nums;"><span id="cockpitRotAz">0</span>&deg;</span>
 							<span id="cockpitRotElReadout" class="small fw-semibold text-info d-none" style="font-variant-numeric: tabular-nums;">El <span id="cockpitRotEl">0</span>&deg;</span>
-							<span id="cockpitRotTargetText" class="small text-muted">Target: &mdash;</span>
 						</div>
-						<div class="d-flex flex-wrap gap-1">
-							<button type="button" id="cockpitTurnSpBtn" class="btn btn-sm btn-primary py-0 px-2" disabled>Turn SP</button>
-							<button type="button" id="cockpitTurnLpBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" disabled>LP</button>
-						</div>
+						<span id="cockpitRotTargetText" class="small text-muted">Target: &mdash;</span>
 					</div>
-				</div>
-
-				<!-- Right: Continent Beam Presets + Manual Az/El -->
-				<div class="flex-grow-1" style="min-width: 190px; max-width: 260px;">
-					<div id="cockpitContinentPresets" class="row g-1 mb-2"></div>
+					<div class="d-flex flex-wrap align-items-center gap-1 mb-2">
+						<button type="button" id="cockpitTurnSpBtn" class="btn btn-sm btn-primary py-0 px-2" disabled>Turn SP</button>
+						<button type="button" id="cockpitTurnLpBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" disabled>LP</button>
+					</div>
 					<div class="input-group input-group-sm">
 						<input type="number" id="cockpitManualAz" class="form-control" min="0" max="359" placeholder="Az&deg;" aria-label="Manual Azimuth">
 						<input type="number" id="cockpitManualEl" class="form-control d-none" min="0" max="90" placeholder="El&deg;" aria-label="Manual Elevation">
-						<button type="button" id="cockpitManualGoBtn" class="btn btn-outline-primary">Go</button>
+						<button type="button" id="cockpitManualGoBtn" class="btn btn-outline-primary px-3">Go</button>
 					</div>
 				</div>
 			</div>
+			<div id="cockpitContinentPresets" class="row g-1"></div>
 		</div>
 	</div>
 
