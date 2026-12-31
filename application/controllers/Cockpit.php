@@ -184,7 +184,7 @@ class Cockpit extends CI_Controller
 			return;
 		}
 
-		$allowed_widgets = array('cat', 'rotator', 'qso', 'session', 'map', 'spots', 'bandmap');
+		$allowed_widgets = array('cat', 'rotator', 'qso', 'cw', 'session', 'map', 'spots', 'bandmap');
 		$clean_list = function ($arr) use ($allowed_widgets) {
 			$out = array();
 			if (is_array($arr)) {

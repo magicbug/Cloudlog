@@ -70,9 +70,9 @@
     }
 
     function UpdateMacros(macrotext) {
-        var callField = document.getElementById('callsign');
+        var callField = document.getElementById('callsign') || document.getElementById('cockpitCallsign');
         var CALL = callField ? String(callField.value || '').toUpperCase() : '';
-        var RSTS = fieldValue('rst_sent');
+        var RSTS = fieldValue('rst_sent') || fieldValue('cockpitRstS');
         var EXCH = sentContestExchange();
         var SERIAL = sentSerial();
         var EXCHSENT = sentExchangeText();

@@ -13,20 +13,20 @@
 		pota: ['name', 'locator', 'pota', 'sota', 'wwff', 'comment'],
 		sat: ['name', 'locator', 'prop_mode', 'sat', 'freq_rx', 'comment']
 	};
-	var ALL_WIDGET_IDS = ['cat', 'rotator', 'qso', 'session', 'map', 'spots', 'bandmap'];
+	var ALL_WIDGET_IDS = ['cat', 'rotator', 'qso', 'cw', 'session', 'map', 'spots', 'bandmap'];
 	var DEFAULT_LAYOUT = {
-		left: ['cat', 'rotator', 'qso', 'session'],
+		left: ['cat', 'rotator', 'qso', 'cw', 'session'],
 		middle: [],
 		right: ['map', 'spots', 'bandmap'],
-		hidden: ['bandmap'],
+		hidden: cfg.isWinkeyEnabled ? ['bandmap'] : ['cw', 'bandmap'],
 		split: '5-7',
 		qsoFields: DEFAULT_QSO_FIELDS.slice()
 	};
 	var THREE_COL_BANDMAP_LAYOUT = {
 		left: ['bandmap'],
-		middle: ['cat', 'rotator', 'qso', 'session'],
+		middle: ['cat', 'rotator', 'qso', 'cw', 'session'],
 		right: ['map', 'spots'],
-		hidden: [],
+		hidden: cfg.isWinkeyEnabled ? [] : ['cw'],
 		split: '3-4-5'
 	};
 	var BAND_RANGES_KHZ = {
@@ -106,9 +106,19 @@
 		// Ensure every known widget exists in one of the columns
 		ALL_WIDGET_IDS.forEach(function(id) {
 			if (l.left.indexOf(id) === -1 && l.middle.indexOf(id) === -1 && l.right.indexOf(id) === -1) {
-				l.right.push(id);
-				if (id === 'bandmap' && l.hidden.indexOf('bandmap') === -1 && l.split.split('-').length < 3) {
-					l.hidden.push('bandmap');
+				if (id === 'cw') {
+					var targetCol = (l.middle.length > 0) ? l.middle : l.left;
+					var qsoIdx = targetCol.indexOf('qso');
+					if (qsoIdx !== -1) targetCol.splice(qsoIdx + 1, 0, 'cw');
+					else targetCol.push('cw');
+					if (!cfg.isWinkeyEnabled && l.hidden.indexOf('cw') === -1) {
+						l.hidden.push('cw');
+					}
+				} else {
+					l.right.push(id);
+					if (id === 'bandmap' && l.hidden.indexOf('bandmap') === -1 && l.split.split('-').length < 3) {
+						l.hidden.push('bandmap');
+					}
 				}
 			}
 		});
@@ -407,6 +417,7 @@
 				if (activeId === 0 && radioSel && radioSel.options.length > 1) {
 					radioSel.value = String(res.radios[0].id);
 					activeId = res.radios[0].id;
+					$(radioSel).trigger('change');
 				}
 				var matchedRadio = res.radios.find(function(r) { return r.id === activeId; }) || res.radios[0];
 				if (matchedRadio) {
@@ -1210,7 +1221,7 @@
 			layout.left = THREE_COL_BANDMAP_LAYOUT.left.slice();
 			layout.middle = THREE_COL_BANDMAP_LAYOUT.middle.slice();
 			layout.right = THREE_COL_BANDMAP_LAYOUT.right.slice();
-			layout.hidden = [];
+			layout.hidden = THREE_COL_BANDMAP_LAYOUT.hidden.slice();
 			layout.split = THREE_COL_BANDMAP_LAYOUT.split;
 			applyLayout(true);
 			toast('Switched to 3-Column + Bandmap layout', 'success');

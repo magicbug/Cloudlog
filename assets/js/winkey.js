@@ -1,15 +1,20 @@
 // Lets see if CW is selected
-const ModeSelected = document.getElementById('mode');
+const ModeSelected = document.getElementById('mode') || document.getElementById('cockpitMode');
 
 $('#winkey_buttons').hide();
 
 if (location.protocol !== 'https:') {
-    // Do something if the page is being served over HTTP
-    $('#winkey').hide(); // Hide the CW buttons
+    const winkeyEl = document.getElementById('winkey');
+    if (winkeyEl && !winkeyEl.classList.contains('cockpit-widget')) {
+        $('#winkey').hide();
+    }
 }
 
 function toggleWinkeyVisibility() {
     const winkeyElement = document.getElementById('winkey');
+    if (winkeyElement && winkeyElement.classList.contains('cockpit-widget')) {
+        return;
+    }
     if (ModeSelected && winkeyElement) {
         if (ModeSelected.value === 'CW') {
             $('#winkey').show();

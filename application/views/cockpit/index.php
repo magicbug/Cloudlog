@@ -263,6 +263,7 @@
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="cat" checked> <span class="form-check-label">Radio CAT</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="rotator" checked> <span class="form-check-label">Rotator</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="qso" checked> <span class="form-check-label">QSO Entry</span></label>
+					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="cw"> <span class="form-check-label">CW Keyer</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="session" checked> <span class="form-check-label">Recent QSOs</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="map" checked> <span class="form-check-label">Greyline Map</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="spots" checked> <span class="form-check-label">Live Spots</span></label>
@@ -314,7 +315,7 @@
 				<span class="fw-semibold">Radio CAT</span>
 			</div>
 			<div class="d-flex align-items-center gap-2">
-				<select id="cockpitRadioSelect" class="form-select form-select-sm" style="width: auto; max-width: 170px;">
+				<select id="cockpitRadioSelect" class="form-select form-select-sm radios" style="width: auto; max-width: 170px;">
 					<option value="0">None (Manual)</option>
 					<?php foreach ($radios as $r) { ?>
 						<option value="<?php echo (int) $r->id; ?>"><?php echo htmlspecialchars((string) $r->radio, ENT_QUOTES, 'UTF-8'); ?></option>
@@ -775,9 +776,174 @@
 		</div>
 	</div>
 
+	<!-- 8. CW Keyer & Macros Widget -->
+	<?php
+	$cw_winkey_on = (bool) $this->session->userdata('isWinkeyEnabled');
+	$cw_ws_on = $cw_winkey_on && (bool) $this->session->userdata('isWinkeyWebsocketEnabled');
+	$cw_serial_on = $cw_winkey_on && !$cw_ws_on;
+	?>
+	<div <?php if ($cw_winkey_on) { ?>id="winkey"<?php } ?> class="card cockpit-widget<?php echo $cw_winkey_on ? ' winkey-settings' : ''; ?>" data-widget-id="cw">
+		<div class="card-header py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<span class="cockpit-drag-handle" title="Drag to reorder">⋮⋮</span>
+				<span class="fw-semibold">CW Keyer &amp; Macros</span>
+				<?php if ($cw_ws_on) { ?>
+					<span id="cwRadioLabel" class="badge text-bg-secondary">No radio selected</span>
+					<span id="cw_socket_status" class="badge text-bg-danger">Disconnected</span>
+				<?php } ?>
+			</div>
+			<div class="d-flex flex-wrap align-items-center gap-1">
+				<?php if ($cw_ws_on) { ?>
+					<button type="button" id="toggleLogButton" onclick="window.toggleMessageLog()" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Toggle Message Log">
+						<i class="fas fa-list fa-xs"></i>
+					</button>
+					<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+						hx-get="<?php echo site_url('qso/winkeysettings'); ?>"
+						hx-target="#modals-here"
+						hx-trigger="click"
+						_="on htmx:afterOnLoad wait 10ms then add .show to #modal then add .show to #modal-backdrop"
+						title="Edit CW Macros"><i class="fas fa-keyboard fa-xs me-1"></i>Macros</button>
+					<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="window.openWinkeyRelaySettings()" title="CW Relay Settings">
+						<i class="fas fa-network-wired fa-xs me-1"></i>Relay
+					</button>
+				<?php } elseif ($cw_serial_on) { ?>
+					<button type="button" id="connectButton" class="btn btn-sm btn-primary py-0 px-2">Connect</button>
+					<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+						hx-get="<?php echo site_url('qso/winkeysettings'); ?>"
+						hx-target="#modals-here"
+						hx-trigger="click"
+						_="on htmx:afterOnLoad wait 10ms then add .show to #modal then add .show to #modal-backdrop"
+						title="Edit CW Macros"><i class="fas fa-cog fa-xs me-1"></i>Macros</button>
+				<?php } else { ?>
+					<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+						hx-get="<?php echo site_url('qso/winkeysettings'); ?>"
+						hx-target="#modals-here"
+						hx-trigger="click"
+						_="on htmx:afterOnLoad wait 10ms then add .show to #modal then add .show to #modal-backdrop"
+						title="Edit CW Macros"><i class="fas fa-keyboard fa-xs me-1"></i>Macros</button>
+				<?php } ?>
+				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
+			</div>
+		</div>
+
+		<div id="modals-here"></div>
+
+		<?php if ($cw_ws_on) { ?>
+			<div class="modal fade" id="winkeyRelaySettingsModal" tabindex="-1" aria-labelledby="winkeyRelaySettingsLabel" aria-hidden="true">
+				<div class="modal-dialog modal-dialog-centered">
+					<div class="modal-content">
+						<div class="modal-header">
+							<h5 class="modal-title" id="winkeyRelaySettingsLabel">CW Relay Settings</h5>
+							<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+						</div>
+						<div class="modal-body">
+							<form onsubmit="return false;">
+								<div class="form-check form-switch mb-3">
+									<input class="form-check-input" type="checkbox" id="winkeyRelayEnabled">
+									<label class="form-check-label" for="winkeyRelayEnabled">Use Relay Server</label>
+								</div>
+								<div class="mb-3">
+									<label for="winkeyRelayUrl" class="form-label">Relay WebSocket URL</label>
+									<input type="text" class="form-control" id="winkeyRelayUrl" placeholder="wss://relay.cloudlog.org/">
+								</div>
+								<div class="mb-3">
+									<label for="winkeyRelayToken" class="form-label">Relay Token</label>
+									<input type="password" class="form-control" id="winkeyRelayToken" autocomplete="off" placeholder="Shared secret (min 8 chars)">
+								</div>
+								<div class="mb-2">
+									<label for="winkeyRelayRoom" class="form-label">Relay Room</label>
+									<input type="text" class="form-control" id="winkeyRelayRoom" placeholder="cw_room">
+								</div>
+								<small class="text-muted">Relay settings are stored in your user account and follow your login across devices.</small>
+							</form>
+						</div>
+						<div class="modal-footer">
+							<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+							<button type="button" class="btn btn-primary" id="saveWinkeyRelaySettings">Save</button>
+						</div>
+					</div>
+				</div>
+			</div>
+		<?php } ?>
+
+		<?php if ($cw_winkey_on) { ?>
+			<div id="winkey_buttons" class="card-body py-3 px-3">
+				<div class="d-flex flex-wrap gap-1 mb-3" role="group" aria-label="CW Function Keys">
+					<button type="button" id="morsekey_func1" onclick="<?php echo $cw_ws_on ? 'window.morsekey_func1()' : 'morsekey_func1()'; ?>" class="btn btn-sm btn-warning fw-semibold">F1</button>
+					<button type="button" id="morsekey_func2" onclick="<?php echo $cw_ws_on ? 'window.morsekey_func2()' : 'morsekey_func2()'; ?>" class="btn btn-sm btn-warning fw-semibold">F2</button>
+					<button type="button" id="morsekey_func3" onclick="<?php echo $cw_ws_on ? 'window.morsekey_func3()' : 'morsekey_func3()'; ?>" class="btn btn-sm btn-warning fw-semibold">F3</button>
+					<button type="button" id="morsekey_func4" onclick="<?php echo $cw_ws_on ? 'window.morsekey_func4()' : 'morsekey_func4()'; ?>" class="btn btn-sm btn-warning fw-semibold">F4</button>
+					<button type="button" id="morsekey_func5" onclick="<?php echo $cw_ws_on ? 'window.morsekey_func5()' : 'morsekey_func5()'; ?>" class="btn btn-sm btn-warning fw-semibold">F5</button>
+				</div>
+
+				<?php if ($cw_ws_on) { ?>
+					<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 small">
+						<div class="d-flex align-items-center gap-2">
+							<span class="fw-semibold text-muted">Speed:</span>
+							<div class="btn-group btn-group-sm" role="group" aria-label="Speed Control">
+								<button id="cwSpeedDown" onclick="window.adjustCwSpeed(-1)" class="btn btn-outline-secondary py-0 px-2" type="button">&minus;</button>
+								<button id="cwSpeedUp" onclick="window.adjustCwSpeed(1)" class="btn btn-outline-secondary py-0 px-2" type="button">+</button>
+							</div>
+							<span id="cwSpeedDisplay" class="badge text-bg-info">-- WPM</span>
+						</div>
+						<div class="d-flex align-items-center gap-2">
+							<div class="form-check form-switch mb-0">
+								<input class="form-check-input" type="checkbox" id="cwSidetoneEnabled">
+								<label class="form-check-label" for="cwSidetoneEnabled">Sidetone</label>
+							</div>
+							<span id="cwSidetoneStatus" class="badge text-bg-secondary">Off</span>
+						</div>
+					</div>
+				<?php } else { ?>
+					<div class="d-flex align-items-center gap-2 mb-2 small">
+						<div class="form-check form-switch mb-0">
+							<input class="form-check-input" type="checkbox" id="cwSidetoneEnabled">
+							<label class="form-check-label" for="cwSidetoneEnabled">Speaker Sidetone</label>
+						</div>
+						<span id="cwSidetoneStatus" class="badge text-bg-secondary">Off</span>
+					</div>
+				<?php } ?>
+
+				<div class="row g-2 mb-3 small align-items-center">
+					<div class="col-6 d-flex align-items-center gap-1">
+						<label for="cwSidetoneFrequency" class="mb-0 text-muted text-nowrap">Tone</label>
+						<input id="cwSidetoneFrequency" type="range" class="form-range flex-grow-1" min="300" max="1000" step="10">
+						<span id="cwSidetoneFrequencyValue" class="badge text-bg-secondary text-nowrap">600 Hz</span>
+					</div>
+					<div class="col-6 d-flex align-items-center gap-1">
+						<label for="cwSidetoneVolume" class="mb-0 text-muted text-nowrap">Vol</label>
+						<input id="cwSidetoneVolume" type="range" class="form-range flex-grow-1" min="0.01" max="0.2" step="0.01">
+						<span id="cwSidetoneVolumeValue" class="badge text-bg-secondary text-nowrap">5%</span>
+					</div>
+				</div>
+
+				<div class="input-group input-group-sm">
+					<input id="sendText" type="text" class="form-control" placeholder="Type CW message to send..." aria-label="CW Message">
+					<button onclick="<?php echo $cw_ws_on ? 'window.sendMyMessage()' : 'sendMyMessage()'; ?>" id="sendButton" type="button" class="btn btn-success">Send</button>
+				</div>
+
+				<?php if ($cw_ws_on) { ?>
+					<div id="messageLogContainer" class="mt-2" style="display: none;">
+						<label for="messageLog" class="form-label small fw-semibold mb-1">Message Log</label>
+						<textarea id="messageLog" class="form-control form-control-sm" rows="3" readonly placeholder="WebSocket messages will appear here..."></textarea>
+					</div>
+				<?php } ?>
+			</div>
+		<?php } else { ?>
+			<div class="card-body py-3 px-3 small text-muted">
+				<div class="mb-2">Enable <strong>Winkey</strong> or <strong>CW WebSockets</strong> in your Cloudlog user account to key CW directly from the Cockpit.</div>
+				<a href="<?php echo site_url('user/edit/' . (int) $this->session->userdata('user_id')); ?>" class="btn btn-sm btn-outline-primary">
+					<i class="fas fa-user-cog me-1"></i>Account Settings
+				</a>
+			</div>
+		<?php } ?>
+	</div>
+
 </div>
 
 <script>
+var my_call = <?php echo json_encode($station_callsign); ?>;
+var my_gridsquare = <?php echo json_encode($station_grid); ?>;
 window.cloudlogCockpitConfig = <?php echo json_encode(array(
 	'stationId' => (int) $station_id,
 	'stationCallsign' => $station_callsign,
@@ -786,6 +952,7 @@ window.cloudlogCockpitConfig = <?php echo json_encode(array(
 	'homeLng' => $home_lng,
 	'unitLabel' => $unit_label,
 	'savedLayout' => $saved_layout,
+	'isWinkeyEnabled' => $cw_winkey_on,
 	'tileServer' => $this->optionslib->get_option('option_map_tile_server'),
 	'tileAttribution' => $this->optionslib->get_option('option_map_tile_server_copyright'),
 	'urls' => array(
@@ -804,5 +971,14 @@ window.cloudlogCockpitConfig = <?php echo json_encode(array(
 	'showProfileImage' => (bool) $this->session->userdata('user_show_profile_image'),
 )); ?>;
 </script>
+<?php if ($cw_winkey_on) { ?>
+<script defer src="<?php echo base_url(); ?>assets/js/cw-sidetone.js?v=<?php echo @filemtime(FCPATH . 'assets/js/cw-sidetone.js'); ?>"></script>
+<script defer src="<?php echo base_url(); ?>assets/js/cw-macros.js?v=<?php echo @filemtime(FCPATH . 'assets/js/cw-macros.js'); ?>"></script>
+<?php if ($cw_ws_on) { ?>
+<script defer src="<?php echo base_url(); ?>assets/js/cw-websocket.js?v=<?php echo @filemtime(FCPATH . 'assets/js/cw-websocket.js'); ?>"></script>
+<?php } else { ?>
+<script defer src="<?php echo base_url(); ?>assets/js/winkey.js?v=<?php echo @filemtime(FCPATH . 'assets/js/winkey.js'); ?>"></script>
+<?php } ?>
+<?php } ?>
 <script defer src="<?php echo base_url(); ?>assets/js/dxcluster-utils.js?v=<?php echo @filemtime(FCPATH . 'assets/js/dxcluster-utils.js'); ?>"></script>
 <script defer src="<?php echo base_url(); ?>assets/js/sections/cockpit.js?v=<?php echo @filemtime(FCPATH . 'assets/js/sections/cockpit.js'); ?>"></script>
