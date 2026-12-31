@@ -13,17 +13,45 @@
 		pota: ['name', 'locator', 'pota', 'sota', 'wwff', 'comment'],
 		sat: ['name', 'locator', 'prop_mode', 'sat', 'freq_rx', 'comment']
 	};
+	var ALL_WIDGET_IDS = ['cat', 'rotator', 'qso', 'session', 'map', 'spots', 'bandmap'];
 	var DEFAULT_LAYOUT = {
 		left: ['cat', 'rotator', 'qso', 'session'],
-		right: ['map', 'spots'],
-		hidden: [],
+		middle: [],
+		right: ['map', 'spots', 'bandmap'],
+		hidden: ['bandmap'],
 		split: '5-7',
 		qsoFields: DEFAULT_QSO_FIELDS.slice()
+	};
+	var THREE_COL_BANDMAP_LAYOUT = {
+		left: ['bandmap'],
+		middle: ['cat', 'rotator', 'qso', 'session'],
+		right: ['map', 'spots'],
+		hidden: [],
+		split: '3-4-5'
+	};
+	var BAND_RANGES_KHZ = {
+		'160m': [1800, 2000],
+		'80m': [3500, 4000],
+		'60m': [5250, 5450],
+		'40m': [7000, 7300],
+		'30m': [10100, 10150],
+		'20m': [14000, 14350],
+		'17m': [18068, 18168],
+		'15m': [21000, 21450],
+		'12m': [24890, 24990],
+		'10m': [28000, 29700],
+		'6m': [50000, 54000],
+		'2m': [144000, 148000]
 	};
 
 	var layout = null;
 	var customiseMode = false;
 	var draggedId = null;
+
+	var currentVfoKhz = 14285;
+	var bmBand = '20m';
+	var bmZoom = 1;
+	var bmFollowRig = true;
 
 	var apiSpots = [];
 	var dxcSpotsMap = new Map();
@@ -63,32 +91,41 @@
 			.replace(/'/g, '&#39;');
 	}
 
+	function normalizeLayout(raw) {
+		var l = {
+			left: Array.isArray(raw.left) ? raw.left.slice() : DEFAULT_LAYOUT.left.slice(),
+			middle: Array.isArray(raw.middle) ? raw.middle.slice() : [],
+			right: Array.isArray(raw.right) ? raw.right.slice() : DEFAULT_LAYOUT.right.slice(),
+			hidden: Array.isArray(raw.hidden) ? raw.hidden.slice() : [],
+			split: raw.split || '5-7',
+			qsoFields: Array.isArray(raw.qsoFields) ? raw.qsoFields.slice() : DEFAULT_QSO_FIELDS.slice()
+		};
+		// Ensure every known widget exists in one of the columns
+		ALL_WIDGET_IDS.forEach(function(id) {
+			if (l.left.indexOf(id) === -1 && l.middle.indexOf(id) === -1 && l.right.indexOf(id) === -1) {
+				l.right.push(id);
+				if (id === 'bandmap' && l.hidden.indexOf('bandmap') === -1 && l.split.split('-').length < 3) {
+					l.hidden.push('bandmap');
+				}
+			}
+		});
+		return l;
+	}
+
 	function loadInitialLayout() {
 		if (cfg.savedLayout && Array.isArray(cfg.savedLayout.left) && Array.isArray(cfg.savedLayout.right)) {
-			return {
-				left: cfg.savedLayout.left.slice(),
-				right: cfg.savedLayout.right.slice(),
-				hidden: Array.isArray(cfg.savedLayout.hidden) ? cfg.savedLayout.hidden.slice() : [],
-				split: cfg.savedLayout.split || '5-7',
-				qsoFields: Array.isArray(cfg.savedLayout.qsoFields) ? cfg.savedLayout.qsoFields.slice() : DEFAULT_QSO_FIELDS.slice()
-			};
+			return normalizeLayout(cfg.savedLayout);
 		}
 		try {
 			var raw = localStorage.getItem(STORAGE_KEY);
 			if (raw) {
 				var parsed = JSON.parse(raw);
 				if (parsed && Array.isArray(parsed.left) && Array.isArray(parsed.right)) {
-					return {
-						left: parsed.left,
-						right: parsed.right,
-						hidden: Array.isArray(parsed.hidden) ? parsed.hidden : [],
-						split: parsed.split || '5-7',
-						qsoFields: Array.isArray(parsed.qsoFields) ? parsed.qsoFields : DEFAULT_QSO_FIELDS.slice()
-					};
+					return normalizeLayout(parsed);
 				}
 			}
 		} catch (e) {}
-		return JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+		return normalizeLayout(DEFAULT_LAYOUT);
 	}
 
 	function applyQsoFields() {
@@ -112,21 +149,36 @@
 		}
 	}
 
+	function isThreeCol() {
+		return (layout.split || '5-7').split('-').length === 3;
+	}
+
 	function applyLayout(shouldSave) {
 		var colLeft = document.getElementById('cockpitColLeft');
+		var colMiddle = document.getElementById('cockpitColMiddle');
 		var colRight = document.getElementById('cockpitColRight');
 		var bank = document.getElementById('cockpitWidgetBank');
 		if (!colLeft || !colRight || !bank) return;
 
 		var parts = (layout.split || '5-7').split('-');
-		colLeft.className = 'col-12 col-lg-' + parts[0] + ' d-flex flex-column gap-3 cockpit-drop-zone';
-		colRight.className = 'col-12 col-lg-' + parts[1] + ' d-flex flex-column gap-3 cockpit-drop-zone';
+		var threeCol = parts.length === 3;
+		var gridEl = document.getElementById('cockpitGrid');
+		if (gridEl) gridEl.classList.toggle('is-three-col', threeCol);
+
+		if (threeCol) {
+			colLeft.className = 'col-12 col-xl-' + parts[0] + ' d-flex flex-column gap-3 cockpit-drop-zone';
+			if (colMiddle) colMiddle.className = 'col-12 col-xl-' + parts[1] + ' d-flex flex-column gap-3 cockpit-drop-zone';
+			colRight.className = 'col-12 col-xl-' + parts[2] + ' d-flex flex-column gap-3 cockpit-drop-zone';
+		} else {
+			colLeft.className = 'col-12 col-lg-' + parts[0] + ' d-flex flex-column gap-3 cockpit-drop-zone';
+			if (colMiddle) colMiddle.className = 'd-none cockpit-drop-zone';
+			colRight.className = 'col-12 col-lg-' + parts[1] + ' d-flex flex-column gap-3 cockpit-drop-zone';
+		}
 
 		var splitSel = document.getElementById('cockpitSplitSelect');
 		if (splitSel) splitSel.value = layout.split || '5-7';
 
-		var allIds = ['cat', 'rotator', 'qso', 'session', 'map', 'spots'];
-		allIds.forEach(function(id) {
+		ALL_WIDGET_IDS.forEach(function(id) {
 			var el = document.querySelector('.cockpit-widget[data-widget-id="' + id + '"]');
 			if (el) bank.appendChild(el);
 		});
@@ -140,7 +192,13 @@
 		}
 
 		mountList(layout.left, colLeft);
-		mountList(layout.right, colRight);
+		if (threeCol && colMiddle) {
+			mountList(layout.middle, colMiddle);
+			mountList(layout.right, colRight);
+		} else {
+			mountList(layout.middle, colRight);
+			mountList(layout.right, colRight);
+		}
 
 		document.querySelectorAll('.cockpit-widget-toggle').forEach(function(cb) {
 			cb.checked = layout.hidden.indexOf(cb.getAttribute('data-widget')) === -1;
@@ -156,7 +214,10 @@
 				moveWrap.innerHTML =
 					'<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-cockpit-move="up" data-wid="' + wid + '" title="Move up">&uarr;</button>' +
 					'<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-cockpit-move="down" data-wid="' + wid + '" title="Move down">&darr;</button>' +
-					'<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-cockpit-move="swap" data-wid="' + wid + '" title="Move to other column">&#8644;</button>';
+					(threeCol
+						? '<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-cockpit-move="col-left" data-wid="' + wid + '" title="Move column left">&larr;</button>' +
+						  '<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-cockpit-move="col-right" data-wid="' + wid + '" title="Move column right">&rarr;</button>'
+						: '<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-cockpit-move="swap" data-wid="' + wid + '" title="Move to other column">&#8644;</button>');
 			}
 		});
 
@@ -167,6 +228,7 @@
 		}
 
 		applyQsoFields();
+		renderBandmap();
 
 		if (shouldSave) {
 			persistLayout();
@@ -174,12 +236,26 @@
 	}
 
 	function moveWidget(wid, dir) {
-		var inLeft = layout.left.indexOf(wid) !== -1;
-		var arr = inLeft ? layout.left : layout.right;
-		var other = inLeft ? layout.right : layout.left;
-		var idx = arr.indexOf(wid);
-		if (idx === -1) return;
+		var cols = isThreeCol() ? ['left', 'middle', 'right'] : ['left', 'right'];
+		var colIdx = -1;
+		var arr = null;
+		for (var i = 0; i < cols.length; i++) {
+			if (layout[cols[i]].indexOf(wid) !== -1) {
+				colIdx = i;
+				arr = layout[cols[i]];
+				break;
+			}
+		}
+		if (colIdx === -1 && !isThreeCol() && layout.middle.indexOf(wid) !== -1) {
+			// In 2-col mode, middle widgets render in right
+			layout.middle = layout.middle.filter(function(x) { return x !== wid; });
+			layout.right.unshift(wid);
+			colIdx = 1;
+			arr = layout.right;
+		}
+		if (!arr) return;
 
+		var idx = arr.indexOf(wid);
 		if (dir === 'up' && idx > 0) {
 			var tmpU = arr[idx - 1];
 			arr[idx - 1] = arr[idx];
@@ -190,7 +266,13 @@
 			arr[idx] = tmpD;
 		} else if (dir === 'swap') {
 			arr.splice(idx, 1);
-			other.push(wid);
+			layout[cols[(colIdx + 1) % cols.length]].push(wid);
+		} else if (dir === 'col-left' && colIdx > 0) {
+			arr.splice(idx, 1);
+			layout[cols[colIdx - 1]].push(wid);
+		} else if (dir === 'col-right' && colIdx < cols.length - 1) {
+			arr.splice(idx, 1);
+			layout[cols[colIdx + 1]].push(wid);
 		}
 		applyLayout(true);
 	}
@@ -270,13 +352,19 @@
 	function sendCatQsy(freqMhz, band, mode) {
 		var freqHz = Math.round(parseFloat(freqMhz) * 1000000);
 		if (!isNaN(freqHz) && freqHz > 0) {
+			currentVfoKhz = parseFloat(freqMhz) * 1000;
 			$('#cockpitVfoFreq').text(parseFloat(freqMhz).toFixed(3));
 			$('#cockpitFreq').val(freqHz);
 		}
 		if (band) {
 			$('#cockpitCatBand').text(band);
 			$('#cockpitBand').val(band);
+			if (bmFollowRig && BAND_RANGES_KHZ[band] && bmBand !== band) {
+				bmBand = band;
+				$('#cockpitBmBand').val(band);
+			}
 		}
+		renderBandmap();
 		if (mode) {
 			var normMode = (mode === 'USB' || mode === 'LSB') ? 'SSB' : mode;
 			$('#cockpitCatMode').text(normMode);
@@ -325,6 +413,18 @@
 					}
 					if (matchedRadio.frequency_mhz) {
 						$('#cockpitVfoFreq').text(matchedRadio.frequency_mhz);
+						var vKhz = parseFloat(matchedRadio.frequency_mhz) * 1000;
+						if (!isNaN(vKhz) && vKhz > 0) {
+							currentVfoKhz = vKhz;
+							if (bmFollowRig && typeof DXCluster !== 'undefined' && DXCluster.getBandFromFrequency) {
+								var rigBand = DXCluster.getBandFromFrequency(vKhz);
+								if (BAND_RANGES_KHZ[rigBand] && bmBand !== rigBand) {
+									bmBand = rigBand;
+									$('#cockpitBmBand').val(rigBand);
+								}
+							}
+							renderBandmap();
+						}
 					}
 					if (matchedRadio.mode) {
 						$('#cockpitCatMode').text(matchedRadio.mode);
@@ -650,7 +750,7 @@
 					'<td class="text-nowrap"><div class="fw-bold text-primary">' + escapeHtml(slashZero(s.call)) + '</div>' + (s.comment ? '<div class="text-muted text-truncate" style="max-width:170px;">' + escapeHtml(s.comment) + '</div>' : '') + '</td>' +
 					'<td class="text-nowrap"><div class="fw-semibold">' + escapeHtml(s.freq_mhz) + '</div><div class="text-muted">' + escapeHtml(s.band + ' · ' + s.mode) + '</div></td>' +
 					'<td class="text-nowrap"><span class="badge ' + badgeCls + '">' + escapeHtml(s.need_label) + '</span></td>' +
-					'<td class="d-none d-md-table-cell text-muted text-nowrap text-truncate" style="max-width:140px;">' + escapeHtml(pathStr) + '</td>' +
+					'<td class="d-none d-md-table-cell cockpit-spot-path-col text-muted text-nowrap text-truncate" style="max-width:140px;">' + escapeHtml(pathStr) + '</td>' +
 					'<td class="pe-3 text-end text-nowrap"><button type="button" class="btn btn-sm btn-outline-primary py-0 px-2">Tune</button></td>' +
 				'</tr>';
 			}).join('');
@@ -669,6 +769,107 @@
 				m.on('click', function() { selectSpot(s.id); });
 			});
 		}
+
+		renderBandmap();
+	}
+
+	function renderBandmap() {
+		var scaleEl = document.getElementById('cockpitBmScale');
+		var canvasEl = document.getElementById('cockpitBmCanvas');
+		var countEl = document.getElementById('cockpitBmCount');
+		if (!scaleEl || !canvasEl) return;
+		if (layout && layout.hidden && layout.hidden.indexOf('bandmap') !== -1) return;
+
+		var range = BAND_RANGES_KHZ[bmBand] || [14000, 14350];
+		var fullSpan = range[1] - range[0];
+		var visibleSpan = Math.max(20, fullSpan / bmZoom);
+		var centerKhz = (currentVfoKhz >= range[0] && currentVfoKhz <= range[1])
+			? currentVfoKhz
+			: (range[0] + range[1]) / 2;
+		var viewStart = Math.max(range[0], centerKhz - visibleSpan / 2);
+		var viewEnd = viewStart + visibleSpan;
+		if (viewEnd > range[1]) {
+			viewEnd = range[1];
+			viewStart = Math.max(range[0], viewEnd - visibleSpan);
+		}
+
+		var h = canvasEl.clientHeight || 540;
+		var w = canvasEl.clientWidth || 240;
+		var freqToY = function(fKhz) {
+			return ((fKhz - viewStart) / (viewEnd - viewStart)) * (h - 24) + 12;
+		};
+
+		// Scale ticks & horizontal gridlines
+		var step = visibleSpan <= 50 ? 5 : (visibleSpan <= 150 ? 10 : (visibleSpan <= 400 ? 25 : (visibleSpan <= 1200 ? 100 : 250)));
+		var firstTick = Math.ceil(viewStart / step) * step;
+		var scaleHtml = '';
+		var gridHtml = '';
+		for (var f = firstTick; f <= viewEnd; f += step) {
+			var y = freqToY(f);
+			scaleHtml += '<div class="cockpit-bm-tick" style="top:' + y.toFixed(1) + 'px;">' + f.toFixed(0) + '</div>';
+			gridHtml += '<div class="cockpit-bm-gridline" style="top:' + y.toFixed(1) + 'px;"></div>';
+		}
+		scaleEl.innerHTML = scaleHtml;
+
+		// Filter spots for this band & visible frequency window
+		var bmSpots = getCombinedSpots().filter(function(s) {
+			if (s.band !== bmBand) return false;
+			if (hideRbn && s.is_rbn) return false;
+			if (neededOnly && s.need === 'worked') return false;
+			var fk = parseFloat(s.freq_mhz) * 1000;
+			return !isNaN(fk) && fk >= viewStart && fk <= viewEnd;
+		});
+		bmSpots.sort(function(a, b) {
+			return (parseFloat(a.freq_mhz) || 0) - (parseFloat(b.freq_mhz) || 0);
+		});
+		if (countEl) countEl.textContent = bmSpots.length + ' on ' + bmBand;
+
+		// VFO yellow tune indicator
+		var vfoHtml = '';
+		if (currentVfoKhz >= viewStart && currentVfoKhz <= viewEnd) {
+			var vy = freqToY(currentVfoKhz);
+			vfoHtml = '<div class="cockpit-bm-vfo" style="top:' + vy.toFixed(1) + 'px;"><span class="cockpit-bm-vfo-tag">' + (currentVfoKhz / 1000).toFixed(3) + '</span></div>';
+		}
+
+		// Place spot chips with multi-column vertical collision avoidance
+		var colWidth = 104;
+		var maxCols = Math.max(1, Math.floor((w - 12) / colWidth));
+		var colLastY = [];
+		for (var c = 0; c < maxCols; c++) colLastY.push(-999);
+
+		var spotsHtml = '';
+		bmSpots.forEach(function(s) {
+			var fk = parseFloat(s.freq_mhz) * 1000;
+			var y = freqToY(fk);
+			var placedCol = -1;
+			for (var c = 0; c < maxCols; c++) {
+				if (y - colLastY[c] >= 22) {
+					placedCol = c;
+					colLastY[c] = y;
+					break;
+				}
+			}
+			if (placedCol === -1) return; // Skip overflow if overcrowded at current zoom
+
+			var leftPx = 8 + placedCol * colWidth;
+			var tone = 'tone-dx';
+			if (s.need === 'new_dxcc' || s.need === 'new_call') tone = 'tone-dxcc';
+			else if (s.need === 'new_slot') tone = 'tone-slot';
+			else if (s.need === 'pota' || s.need === 'sota') tone = 'tone-pota';
+			else if (s.need === 'worked') tone = 'tone-worked';
+
+			var selCls = (String(s.id) === String(selectedSpotId)) ? ' is-selected' : '';
+			var tip = s.call + ' · ' + s.freq_mhz + ' MHz (' + s.mode + ') · ' + s.need_label + (s.country ? ' · ' + s.country : '') + (s.comment ? ' — ' + s.comment : '');
+
+			spotsHtml += '<div class="cockpit-bm-leader" style="top:' + y.toFixed(1) + 'px;width:' + leftPx + 'px;"></div>';
+			spotsHtml += '<div class="cockpit-bm-spot ' + tone + selCls + '" data-spot-id="' + escapeHtml(String(s.id)) + '" style="top:' + y.toFixed(1) + 'px;left:' + leftPx + 'px;" title="' + escapeHtml(tip) + '">' + escapeHtml(slashZero(s.call)) + '</div>';
+		});
+
+		if (bmSpots.length === 0) {
+			spotsHtml = '<div class="text-center text-muted small" style="position:absolute;top:45%;left:0;right:0;">No spots on ' + escapeHtml(bmBand) + ' yet…</div>';
+		}
+
+		canvasEl.innerHTML = gridHtml + vfoHtml + spotsHtml;
 	}
 
 	function selectSpot(spotId) {
@@ -805,8 +1006,9 @@
 				var overId = overWidget ? overWidget.getAttribute('data-widget-id') : null;
 
 				layout.left = layout.left.filter(function(id) { return id !== draggedId; });
+				layout.middle = layout.middle.filter(function(id) { return id !== draggedId; });
 				layout.right = layout.right.filter(function(id) { return id !== draggedId; });
-				var dest = (col === 'left') ? layout.left : layout.right;
+				var dest = (col === 'left') ? layout.left : ((col === 'middle') ? layout.middle : layout.right);
 				if (overId && overId !== draggedId && dest.indexOf(overId) !== -1) {
 					dest.splice(dest.indexOf(overId), 0, draggedId);
 				} else {
@@ -840,22 +1042,79 @@
 		});
 
 		$('#cockpitSplitSelect').on('change', function() {
-			layout.split = this.value;
+			var newSplit = this.value;
+			var wasThree = isThreeCol();
+			var nowThree = newSplit.split('-').length === 3;
+			layout.split = newSplit;
+			// Auto-populate 3rd column with Bandmap on the left when switching from 2-col to 3-col with an empty middle
+			if (!wasThree && nowThree && layout.middle.length === 0) {
+				layout.middle = layout.left.filter(function(id) { return id !== 'bandmap'; });
+				layout.right = layout.right.filter(function(id) { return id !== 'bandmap'; });
+				layout.left = ['bandmap'];
+				layout.hidden = layout.hidden.filter(function(id) { return id !== 'bandmap'; });
+			}
 			applyLayout(true);
+		});
+
+		$('#cockpit3ColBandmapBtn').on('click', function() {
+			layout.left = THREE_COL_BANDMAP_LAYOUT.left.slice();
+			layout.middle = THREE_COL_BANDMAP_LAYOUT.middle.slice();
+			layout.right = THREE_COL_BANDMAP_LAYOUT.right.slice();
+			layout.hidden = [];
+			layout.split = THREE_COL_BANDMAP_LAYOUT.split;
+			applyLayout(true);
+			toast('Switched to 3-Column + Bandmap layout', 'success');
 		});
 
 		$('#cockpitSwapColsBtn').on('click', function() {
-			var tmp = layout.left;
-			layout.left = layout.right;
-			layout.right = tmp;
+			if (isThreeCol()) {
+				var tmp = layout.left;
+				layout.left = layout.middle;
+				layout.middle = layout.right;
+				layout.right = tmp;
+			} else {
+				var tmp2 = layout.left;
+				layout.left = layout.right;
+				layout.right = tmp2;
+			}
 			applyLayout(true);
-			toast('Swapped columns', 'info');
+			toast('Rotated columns', 'info');
 		});
 
 		$('#cockpitResetLayoutBtn').on('click', function() {
-			layout = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+			layout = normalizeLayout(DEFAULT_LAYOUT);
 			applyLayout(true);
 			toast('Reset cockpit to default layout', 'info');
+		});
+
+		// Bandmap widget controls
+		$('#cockpitBmBand').on('change', function() {
+			bmBand = this.value;
+			bmZoom = 1;
+			renderBandmap();
+		});
+		$('#cockpitBmZoomIn').on('click', function() {
+			bmZoom = Math.min(8, bmZoom * 1.5);
+			renderBandmap();
+		});
+		$('#cockpitBmZoomOut').on('click', function() {
+			bmZoom = Math.max(1, bmZoom / 1.5);
+			renderBandmap();
+		});
+		$('#cockpitBmFollowRig').on('change', function() {
+			bmFollowRig = this.checked;
+		});
+		var bmDisp = document.getElementById('cockpitBmDisplay');
+		if (bmDisp) {
+			bmDisp.addEventListener('wheel', function(e) {
+				e.preventDefault();
+				if (e.deltaY < 0) bmZoom = Math.min(8, bmZoom * 1.25);
+				else bmZoom = Math.max(1, bmZoom / 1.25);
+				renderBandmap();
+			}, { passive: false });
+		}
+		$(document).on('click', '.cockpit-bm-spot', function() {
+			selectSpot($(this).attr('data-spot-id'));
 		});
 
 		// QSO Entry custom field picker & presets

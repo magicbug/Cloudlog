@@ -184,7 +184,7 @@ class Cockpit extends CI_Controller
 			return;
 		}
 
-		$allowed_widgets = array('cat', 'rotator', 'qso', 'session', 'map', 'spots');
+		$allowed_widgets = array('cat', 'rotator', 'qso', 'session', 'map', 'spots', 'bandmap');
 		$clean_list = function ($arr) use ($allowed_widgets) {
 			$out = array();
 			if (is_array($arr)) {
@@ -207,9 +207,11 @@ class Cockpit extends CI_Controller
 			}
 		}
 
-		$split = in_array($decoded['split'] ?? '5-7', array('5-7', '6-6', '7-5'), true) ? $decoded['split'] : '5-7';
+		$allowed_splits = array('5-7', '6-6', '7-5', '3-4-5', '4-5-3', '4-4-4', '3-6-3');
+		$split = in_array($decoded['split'] ?? '5-7', $allowed_splits, true) ? $decoded['split'] : '5-7';
 		$clean = array(
 			'left' => $clean_list($decoded['left']),
+			'middle' => $clean_list($decoded['middle'] ?? array()),
 			'right' => $clean_list($decoded['right']),
 			'hidden' => $clean_list($decoded['hidden'] ?? array()),
 			'split' => $split,

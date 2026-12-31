@@ -51,12 +51,120 @@
 	.cockpit-spots-wrap {
 		max-height: 410px;
 		overflow-y: auto;
+		overflow-x: auto;
+	}
+	#cockpitGrid.is-three-col .cockpit-spot-path-col {
+		display: none !important;
 	}
 	.cockpit-spot-row {
 		cursor: pointer;
 	}
 	.cockpit-spot-row.is-selected > td {
 		background-color: rgba(var(--bs-primary-rgb, 13, 110, 253), 0.12) !important;
+	}
+	/* Embedded Bandmap Widget */
+	.cockpit-bm-display {
+		position: relative;
+		height: 540px;
+		background: var(--bs-tertiary-bg, rgba(128, 128, 128, 0.06));
+		overflow: hidden;
+		user-select: none;
+	}
+	.cockpit-bm-scale {
+		position: absolute;
+		left: 0;
+		top: 0;
+		bottom: 0;
+		width: 72px;
+		border-right: 1px solid var(--bs-border-color, rgba(128, 128, 128, 0.25));
+		background: var(--bs-body-bg, transparent);
+		z-index: 2;
+	}
+	.cockpit-bm-tick {
+		position: absolute;
+		right: 6px;
+		transform: translateY(-50%);
+		font-size: 0.72rem;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		color: var(--bs-secondary-color, #6c757d);
+		white-space: nowrap;
+	}
+	.cockpit-bm-canvas {
+		position: absolute;
+		left: 72px;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		overflow: hidden;
+	}
+	.cockpit-bm-gridline {
+		position: absolute;
+		left: 0;
+		right: 0;
+		height: 1px;
+		background: var(--bs-border-color, rgba(128, 128, 128, 0.18));
+		pointer-events: none;
+	}
+	.cockpit-bm-vfo {
+		position: absolute;
+		left: 0;
+		right: 0;
+		height: 2px;
+		background: #f59e0b;
+		box-shadow: 0 0 6px rgba(245, 158, 11, 0.7);
+		z-index: 15;
+		pointer-events: none;
+	}
+	.cockpit-bm-vfo-tag {
+		position: absolute;
+		right: 4px;
+		top: -10px;
+		font-size: 0.68rem;
+		font-weight: 700;
+		background: #f59e0b;
+		color: #111;
+		padding: 0 5px;
+		border-radius: 3px;
+		font-variant-numeric: tabular-nums;
+	}
+	.cockpit-bm-spot {
+		position: absolute;
+		transform: translateY(-50%);
+		font-size: 0.75rem;
+		font-weight: 600;
+		line-height: 1.25;
+		padding: 2px 7px;
+		border-radius: 4px;
+		cursor: pointer;
+		white-space: nowrap;
+		border: 1px solid rgba(0, 0, 0, 0.18);
+		z-index: 10;
+		transition: transform 0.1s ease, filter 0.1s ease;
+	}
+	.cockpit-bm-spot:hover {
+		filter: brightness(1.1);
+		transform: translateY(-50%) scale(1.05);
+		z-index: 25;
+	}
+	.cockpit-bm-spot.is-selected {
+		outline: 2px solid var(--bs-primary, #0d6efd);
+		outline-offset: 1px;
+		z-index: 26;
+	}
+	.cockpit-bm-spot.tone-dxcc { background: #f59e0b; color: #111; }
+	.cockpit-bm-spot.tone-slot { background: #198754; color: #fff; }
+	.cockpit-bm-spot.tone-pota { background: #0d6efd; color: #fff; }
+	.cockpit-bm-spot.tone-worked { background: #6c757d; color: #fff; opacity: 0.75; }
+	.cockpit-bm-spot.tone-dx { background: #dc3545; color: #fff; }
+	.cockpit-bm-leader {
+		position: absolute;
+		left: 0;
+		height: 1px;
+		background: currentColor;
+		opacity: 0.35;
+		pointer-events: none;
+		z-index: 5;
 	}
 </style>
 
@@ -93,28 +201,39 @@
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="session" checked> <span class="form-check-label">Recent QSOs</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="map" checked> <span class="form-check-label">Greyline Map</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="spots" checked> <span class="form-check-label">Live Spots</span></label>
+					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="bandmap"> <span class="form-check-label">Bandmap</span></label>
 				</div>
 
 				<div class="d-flex flex-wrap align-items-center gap-2">
 					<div class="d-flex align-items-center gap-1 small">
-						<span class="text-muted">Split:</span>
+						<span class="text-muted">Layout:</span>
 						<select id="cockpitSplitSelect" class="form-select form-select-sm" style="width: auto;">
-							<option value="5-7">40% / 60%</option>
-							<option value="6-6">50% / 50%</option>
-							<option value="7-5">60% / 40%</option>
+							<optgroup label="2 Columns">
+								<option value="5-7">2 Col: 40% / 60%</option>
+								<option value="6-6">2 Col: 50% / 50%</option>
+								<option value="7-5">2 Col: 60% / 40%</option>
+							</optgroup>
+							<optgroup label="3 Columns">
+								<option value="3-4-5">3 Col: 25% / 33% / 42%</option>
+								<option value="4-5-3">3 Col: 33% / 42% / 25%</option>
+								<option value="4-4-4">3 Col: 33% / 33% / 33%</option>
+								<option value="3-6-3">3 Col: 25% / 50% / 25%</option>
+							</optgroup>
 						</select>
 					</div>
-					<button type="button" id="cockpitSwapColsBtn" class="btn btn-sm btn-outline-secondary">Swap Columns</button>
+					<button type="button" id="cockpit3ColBandmapBtn" class="btn btn-sm btn-outline-primary">3-Col + Bandmap</button>
+					<button type="button" id="cockpitSwapColsBtn" class="btn btn-sm btn-outline-secondary">Rotate Columns</button>
 					<button type="button" id="cockpitResetLayoutBtn" class="btn btn-sm btn-outline-secondary">Reset Default</button>
 				</div>
 			</div>
-			<div class="small text-muted mt-1">Drag any widget by its <strong>⋮⋮</strong> handle or use the ↑ / ↓ / ⇄ controls to arrange your operating desk. Saved automatically to your account.</div>
+			<div class="small text-muted mt-1">Drag any widget by its <strong>⋮⋮</strong> handle or use the ↑ / ↓ / ← / → controls to arrange your operating desk. Saved automatically to your account.</div>
 		</div>
 	</div>
 
-	<!-- Customisable 2-Column Workspace -->
+	<!-- Customisable 2- or 3-Column Workspace -->
 	<div class="row g-3 align-items-start" id="cockpitGrid">
 		<div class="col-12 col-lg-5 d-flex flex-column gap-3 cockpit-drop-zone" id="cockpitColLeft" data-col="left"></div>
+		<div class="col-12 col-lg-5 d-none flex-column gap-3 cockpit-drop-zone" id="cockpitColMiddle" data-col="middle"></div>
 		<div class="col-12 col-lg-7 d-flex flex-column gap-3 cockpit-drop-zone" id="cockpitColRight" data-col="right"></div>
 	</div>
 </div>
@@ -213,16 +332,16 @@
 	<!-- 3. Live QSO Entry Widget -->
 	<div class="card cockpit-widget" data-widget-id="qso">
 		<div class="card-header py-2 px-3 d-flex align-items-center justify-content-between gap-2">
-			<div class="d-flex align-items-center gap-1">
+			<div class="d-flex align-items-center gap-1 text-nowrap">
 				<span class="cockpit-drag-handle" title="Drag to reorder">⋮⋮</span>
 				<span class="fw-semibold">QSO Entry</span>
 			</div>
-			<div class="d-flex align-items-center gap-2">
-				<span id="cockpitCallBadge" class="small text-muted"></span>
-				<button type="button" id="cockpitFieldsBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Choose QSO entry fields">
+			<div class="d-flex align-items-center gap-2 min-w-0">
+				<span id="cockpitCallBadge" class="small text-muted text-truncate" style="max-width: 170px;"></span>
+				<button type="button" id="cockpitFieldsBtn" class="btn btn-sm btn-outline-secondary py-0 px-2 text-nowrap flex-shrink-0" title="Choose QSO entry fields">
 					<i class="fas fa-list-check me-1 fa-xs"></i>Fields
 				</button>
-				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
+				<span class="cockpit-move-btns d-none align-items-center gap-1 flex-shrink-0"></span>
 			</div>
 		</div>
 
@@ -502,7 +621,7 @@
 						<th>Callsign</th>
 						<th>Freq / Mode</th>
 						<th>Need / Ref</th>
-						<th class="d-none d-md-table-cell">Entity / Path</th>
+						<th class="d-none d-md-table-cell cockpit-spot-path-col">Entity / Path</th>
 						<th class="pe-3 text-end">Action</th>
 					</tr>
 				</thead>
@@ -510,6 +629,57 @@
 					<tr><td colspan="6" class="text-center text-muted py-4">Connecting to DX Cluster &amp; loading POTA/SOTA spots&hellip;</td></tr>
 				</tbody>
 			</table>
+		</div>
+	</div>
+
+	<!-- 7. Bandmap Widget -->
+	<div class="card cockpit-widget" data-widget-id="bandmap">
+		<div class="card-header py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<div class="d-flex align-items-center gap-2">
+				<span class="cockpit-drag-handle" title="Drag to reorder">⋮⋮</span>
+				<span class="fw-semibold">Bandmap</span>
+				<span id="cockpitBmCount" class="small text-muted">0</span>
+			</div>
+			<div class="d-flex flex-wrap align-items-center gap-1">
+				<select id="cockpitBmBand" class="form-select form-select-sm" style="width: auto;">
+					<option value="160m">160m</option>
+					<option value="80m">80m</option>
+					<option value="60m">60m</option>
+					<option value="40m">40m</option>
+					<option value="30m">30m</option>
+					<option value="20m" selected>20m</option>
+					<option value="17m">17m</option>
+					<option value="15m">15m</option>
+					<option value="12m">12m</option>
+					<option value="10m">10m</option>
+					<option value="6m">6m</option>
+					<option value="2m">2m</option>
+				</select>
+				<div class="btn-group btn-group-sm" role="group" aria-label="Bandmap zoom">
+					<button type="button" id="cockpitBmZoomOut" class="btn btn-outline-secondary py-0 px-2" title="Zoom out">&minus;</button>
+					<button type="button" id="cockpitBmZoomIn" class="btn btn-outline-secondary py-0 px-2" title="Zoom in">+</button>
+				</div>
+				<a href="<?php echo site_url('dxcluster/bandmap'); ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Open full standalone Bandmap">
+					<i class="fas fa-external-link-alt fa-xs"></i>
+				</a>
+				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
+			</div>
+		</div>
+		<div class="cockpit-bm-display" id="cockpitBmDisplay">
+			<div class="cockpit-bm-scale" id="cockpitBmScale"></div>
+			<div class="cockpit-bm-canvas" id="cockpitBmCanvas"></div>
+		</div>
+		<div class="card-footer py-1 px-2 d-flex flex-wrap align-items-center justify-content-between gap-2 small text-muted">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<span><span class="badge text-bg-warning">&nbsp;</span> New</span>
+				<span><span class="badge text-bg-success">&nbsp;</span> Band</span>
+				<span><span class="badge text-bg-primary">&nbsp;</span> POTA/SOTA</span>
+				<span><span class="badge text-bg-secondary">&nbsp;</span> Worked</span>
+			</div>
+			<label class="form-check form-check-inline mb-0 small">
+				<input type="checkbox" id="cockpitBmFollowRig" class="form-check-input" checked>
+				<span class="form-check-label">Follow VFO</span>
+			</label>
 		</div>
 	</div>
 
