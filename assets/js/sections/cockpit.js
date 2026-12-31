@@ -13,20 +13,27 @@
 		pota: ['name', 'locator', 'pota', 'sota', 'wwff', 'comment'],
 		sat: ['name', 'locator', 'prop_mode', 'sat', 'freq_rx', 'comment']
 	};
-	var ALL_WIDGET_IDS = ['cat', 'rotator', 'qso', 'cw', 'session', 'map', 'spots', 'bandmap'];
+	var ALL_WIDGET_IDS = ['cat', 'rotator', 'qso', 'cw', 'remote_audio', 'session', 'map', 'spots', 'bandmap'];
+	var defaultHidden = ['bandmap'];
+	if (!cfg.isWinkeyEnabled) defaultHidden.push('cw');
+	if (!cfg.isRemoteOperationEnabled) defaultHidden.push('remote_audio');
+	var threeColHidden = [];
+	if (!cfg.isWinkeyEnabled) threeColHidden.push('cw');
+	if (!cfg.isRemoteOperationEnabled) threeColHidden.push('remote_audio');
+
 	var DEFAULT_LAYOUT = {
-		left: ['cat', 'rotator', 'qso', 'cw', 'session'],
+		left: ['cat', 'rotator', 'qso', 'cw', 'remote_audio', 'session'],
 		middle: [],
 		right: ['map', 'spots', 'bandmap'],
-		hidden: cfg.isWinkeyEnabled ? ['bandmap'] : ['cw', 'bandmap'],
+		hidden: defaultHidden,
 		split: '5-7',
 		qsoFields: DEFAULT_QSO_FIELDS.slice()
 	};
 	var THREE_COL_BANDMAP_LAYOUT = {
 		left: ['bandmap'],
-		middle: ['cat', 'rotator', 'qso', 'cw', 'session'],
+		middle: ['cat', 'rotator', 'qso', 'cw', 'remote_audio', 'session'],
 		right: ['map', 'spots'],
-		hidden: cfg.isWinkeyEnabled ? [] : ['cw'],
+		hidden: threeColHidden,
 		split: '3-4-5'
 	};
 	var BAND_RANGES_KHZ = {
@@ -115,13 +122,14 @@
 		// Ensure every known widget exists in one of the columns
 		ALL_WIDGET_IDS.forEach(function(id) {
 			if (l.left.indexOf(id) === -1 && l.middle.indexOf(id) === -1 && l.right.indexOf(id) === -1) {
-				if (id === 'cw') {
+				if (id === 'cw' || id === 'remote_audio') {
 					var targetCol = (l.middle.length > 0) ? l.middle : l.left;
 					var qsoIdx = targetCol.indexOf('qso');
-					if (qsoIdx !== -1) targetCol.splice(qsoIdx + 1, 0, 'cw');
-					else targetCol.push('cw');
-					if (!cfg.isWinkeyEnabled && l.hidden.indexOf('cw') === -1) {
-						l.hidden.push('cw');
+					if (qsoIdx !== -1) targetCol.splice(qsoIdx + 1, 0, id);
+					else targetCol.push(id);
+					var featureEnabled = (id === 'cw') ? !!cfg.isWinkeyEnabled : !!cfg.isRemoteOperationEnabled;
+					if (!featureEnabled && l.hidden.indexOf(id) === -1) {
+						l.hidden.push(id);
 					}
 				} else {
 					l.right.push(id);

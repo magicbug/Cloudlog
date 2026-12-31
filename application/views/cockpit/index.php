@@ -264,6 +264,7 @@
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="rotator" checked> <span class="form-check-label">Rotator</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="qso" checked> <span class="form-check-label">QSO Entry</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="cw"> <span class="form-check-label">CW Keyer</span></label>
+					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="remote_audio"> <span class="form-check-label">Remote Audio</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="session" checked> <span class="form-check-label">Recent QSOs</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="map" checked> <span class="form-check-label">Greyline Map</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="spots" checked> <span class="form-check-label">Live Spots</span></label>
@@ -956,6 +957,81 @@
 		<?php } ?>
 	</div>
 
+	<!-- 9. Remote Audio Widget -->
+	<?php $remote_audio_on = (bool) $this->session->userdata('isRemoteOperationEnabled'); ?>
+	<div <?php if ($remote_audio_on) { ?>id="remote_operation"<?php } ?> class="card cockpit-widget<?php echo $remote_audio_on ? ' remote-operation-settings' : ''; ?>" data-widget-id="remote_audio">
+		<div class="card-header py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<span class="cockpit-drag-handle" title="Drag to reorder">⋮⋮</span>
+				<span class="fw-semibold">Remote Audio</span>
+				<?php if ($remote_audio_on) { ?>
+					<span id="remote_operation_status" class="badge text-bg-secondary">Status: Disconnected</span>
+					<span class="badge text-bg-danger"><?php echo lang('admin_experimental'); ?></span>
+				<?php } ?>
+			</div>
+			<div class="d-flex flex-wrap align-items-center gap-1">
+				<?php if ($remote_audio_on) { ?>
+					<button type="button" class="btn btn-sm btn-primary py-0 px-2" id="remoteOperationConnectButton">Connect</button>
+					<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+						id="remoteOperationSettingsButton"
+						hx-get="<?php echo site_url('qso/remoteoperationsettings'); ?>"
+						hx-target="#remote-modals-here"
+						hx-trigger="click"
+						_="on htmx:afterOnLoad wait 10ms then add .show to #modal then add .show to #modal-backdrop"><i class="fas fa-sliders-h fa-xs me-1"></i>Settings</button>
+				<?php } ?>
+				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
+			</div>
+		</div>
+
+		<?php if ($remote_audio_on) { ?>
+			<audio id="remoteOperationRx" autoplay playsinline style="display:none;"></audio>
+			<div id="remote-modals-here"></div>
+			<div class="card-body py-2 px-3 small">
+				<div id="remoteOperationDeviceWarning" class="alert alert-warning py-1 px-2 small mb-2 d-none" role="alert"></div>
+				<div class="row g-2 align-items-center mb-2">
+					<div class="col-6">
+						<div class="text-muted mb-1" style="font-size: 0.78rem;">Mic level</div>
+						<div class="progress" style="height: 14px;" role="progressbar" aria-label="Remote operation microphone level" aria-valuemin="0" aria-valuemax="100">
+							<div id="remoteOperationMicLevel" class="progress-bar bg-primary" style="width: 0%">0%</div>
+						</div>
+					</div>
+					<div class="col-6">
+						<div class="text-muted mb-1" style="font-size: 0.78rem;">Receive level</div>
+						<div class="progress" style="height: 14px;" role="progressbar" aria-label="Remote operation receive level" aria-valuemin="0" aria-valuemax="100">
+							<div id="remoteOperationRxLevel" class="progress-bar bg-success" style="width: 0%">0%</div>
+						</div>
+					</div>
+				</div>
+				<div class="row g-2 align-items-center mb-2">
+					<div class="col-12 col-sm-6">
+						<label for="remoteOperationPlaybackVolume" class="form-label text-muted mb-0" style="font-size: 0.78rem;">Playback volume</label>
+						<input id="remoteOperationPlaybackVolume" type="range" class="form-range" min="0" max="100" step="1" value="50">
+					</div>
+					<div class="col-12 col-sm-6 d-flex flex-wrap align-items-center gap-3">
+						<div class="form-check mb-0">
+							<input class="form-check-input" type="checkbox" id="remoteOperationMicMuteToggle" checked>
+							<label class="form-check-label" for="remoteOperationMicMuteToggle">Mute mic</label>
+						</div>
+						<div class="form-check mb-0">
+							<input class="form-check-input" type="checkbox" id="remoteOperationMuteToggle">
+							<label class="form-check-label" for="remoteOperationMuteToggle">Mute RX</label>
+						</div>
+						<button type="button" id="remoteOperationEnableAudioButton" class="btn btn-sm btn-outline-warning py-0 px-2 d-none">Enable Audio</button>
+					</div>
+				</div>
+				<div id="remoteOperationAudioUnlockHint" class="small text-warning mb-1 d-none"></div>
+				<div id="remoteOperationQuickDiagnostics" class="text-muted" style="font-size: 0.75rem;">State: Disconnected | speaker: default | inbound packets: 0 | jitter: n/a | reconnects: 0</div>
+			</div>
+		<?php } else { ?>
+			<div class="card-body py-3 px-3 small text-muted">
+				<div class="mb-2">Enable <strong>Remote Operation</strong> in your Cloudlog user account to use the browser-based shack audio bridge.</div>
+				<a href="<?php echo site_url('user/edit/' . (int) $this->session->userdata('user_id')); ?>" class="btn btn-sm btn-outline-primary">
+					<i class="fas fa-user-cog me-1"></i>Account Settings
+				</a>
+			</div>
+		<?php } ?>
+	</div>
+
 </div>
 
 <script>
@@ -970,6 +1046,7 @@ window.cloudlogCockpitConfig = <?php echo json_encode(array(
 	'unitLabel' => $unit_label,
 	'savedLayout' => $saved_layout,
 	'isWinkeyEnabled' => $cw_winkey_on,
+	'isRemoteOperationEnabled' => $remote_audio_on,
 	'tileServer' => $this->optionslib->get_option('option_map_tile_server'),
 	'tileAttribution' => $this->optionslib->get_option('option_map_tile_server_copyright'),
 	'urls' => array(
@@ -988,6 +1065,9 @@ window.cloudlogCockpitConfig = <?php echo json_encode(array(
 	'showProfileImage' => (bool) $this->session->userdata('user_show_profile_image'),
 )); ?>;
 </script>
+<?php if ($remote_audio_on) { ?>
+<script defer src="<?php echo base_url(); ?>assets/js/remote-operation.js?v=<?php echo @filemtime(FCPATH . 'assets/js/remote-operation.js'); ?>"></script>
+<?php } ?>
 <?php if ($cw_winkey_on) { ?>
 <script defer src="<?php echo base_url(); ?>assets/js/cw-sidetone.js?v=<?php echo @filemtime(FCPATH . 'assets/js/cw-sidetone.js'); ?>"></script>
 <script defer src="<?php echo base_url(); ?>assets/js/cw-macros.js?v=<?php echo @filemtime(FCPATH . 'assets/js/cw-macros.js'); ?>"></script>
