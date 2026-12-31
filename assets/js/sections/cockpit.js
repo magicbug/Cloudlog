@@ -70,7 +70,16 @@
 	var selectedSpotId = null;
 
 	var currentRotAz = 0;
+	var currentRotEl = null;
 	var targetRotAz = null;
+	var CONTINENT_TARGETS = [
+		{ code: 'EU', label: 'Europe', lat: 50.0, lng: 10.0 },
+		{ code: 'NA', label: 'North America', lat: 40.0, lng: -95.0 },
+		{ code: 'SA', label: 'South America', lat: -15.0, lng: -55.0 },
+		{ code: 'AF', label: 'Africa', lat: 5.0, lng: 20.0 },
+		{ code: 'AS', label: 'Asia / JA', lat: 36.0, lng: 138.0 },
+		{ code: 'OC', label: 'Oceania / VK', lat: -25.0, lng: 135.0 }
+	];
 	var mapInst = null;
 	var spotMarkersLayer = null;
 	var pathLayer = null;
@@ -345,16 +354,56 @@
 		}
 	}
 
-	function commandRotator(az) {
+	function calcGreatCircleBearing(lat1, lng1, lat2, lng2) {
+		var toRad = Math.PI / 180;
+		var phi1 = lat1 * toRad;
+		var phi2 = lat2 * toRad;
+		var dLam = (lng2 - lng1) * toRad;
+		var y = Math.sin(dLam) * Math.cos(phi2);
+		var x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLam);
+		return Math.round(((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360);
+	}
+
+	function renderContinentPresets() {
+		var wrap = document.getElementById('cockpitContinentPresets');
+		if (!wrap) return;
+		var hasHome = (cfg.homeLat !== null && cfg.homeLng !== null && !isNaN(cfg.homeLat) && !isNaN(cfg.homeLng));
+		wrap.innerHTML = CONTINENT_TARGETS.map(function(c) {
+			var az = hasHome ? calcGreatCircleBearing(cfg.homeLat, cfg.homeLng, c.lat, c.lng) : 0;
+			return '<div class="col-4">' +
+				'<button type="button" class="btn btn-sm btn-outline-secondary w-100 py-0 px-1 cockpit-cont-btn" data-az="' + az + '" title="Turn to ' + escapeHtml(c.label) + ' (' + az + '°)">' +
+					'<span class="fw-semibold">' + c.code + '</span> <span class="text-muted" style="font-size:0.75rem;">' + az + '°</span>' +
+				'</button>' +
+			'</div>';
+		}).join('');
+	}
+
+	function updateElevationUI() {
+		var hasEl = (currentRotEl !== null && !isNaN(currentRotEl));
+		$('#cockpitRotElBadge').toggleClass('d-none', !hasEl);
+		$('#cockpitRotElReadout').toggleClass('d-none', !hasEl);
+		$('#cockpitManualEl').toggleClass('d-none', !hasEl);
+		if (hasEl) {
+			$('#cockpitRotEl').text(Math.round(currentRotEl));
+		}
+	}
+
+	function commandRotator(az, el) {
 		var rotSel = document.getElementById('cockpitRotatorSelect');
 		var rotId = rotSel ? parseInt(rotSel.value, 10) : 0;
 		if (!rotId) {
 			toast('Select a rotator in the Rotator widget first', 'warning');
 			return;
 		}
-		$.post(cfg.urls.rotatorPoint, { rotator_id: rotId, azimuth: Math.round(az) }, function(res) {
+		var payload = { rotator_id: rotId, azimuth: Math.round(az) };
+		var hasEl = (el !== undefined && el !== null && el !== '' && !isNaN(parseFloat(el)));
+		if (hasEl) {
+			payload.elevation = Math.max(0, Math.min(90, Math.round(parseFloat(el))));
+		}
+		$.post(cfg.urls.rotatorPoint, payload, function(res) {
 			if (res && res.success) {
-				toast('Rotator command queued: ' + Math.round(az) + '°', 'success');
+				var msg = 'Rotator queued: ' + Math.round(az) + '°' + (hasEl ? (' / El ' + payload.elevation + '°') : '');
+				toast(msg, 'success');
 			} else {
 				toast((res && res.message) ? res.message : 'Failed to queue rotator command', 'danger');
 			}
@@ -462,7 +511,9 @@
 				var matchedRot = res.rotators.find(function(r) { return r.id === rotId; }) || res.rotators[0];
 				if (matchedRot && typeof matchedRot.azimuth === 'number') {
 					currentRotAz = matchedRot.azimuth;
+					currentRotEl = (matchedRot.elevation !== null && matchedRot.elevation !== undefined && !isNaN(matchedRot.elevation)) ? matchedRot.elevation : null;
 					updateCompassUI();
+					updateElevationUI();
 				}
 			}
 		});
@@ -1112,7 +1163,9 @@
 		initMap();
 		tickClock();
 		setInterval(tickClock, 1000);
+		renderContinentPresets();
 		updateCompassUI();
+		updateElevationUI();
 		pollHardware();
 		setInterval(pollHardware, 3000);
 		fetchSpots();
@@ -1346,12 +1399,50 @@
 			sendCatQsy($(this).attr('data-freq'), $(this).attr('data-band'), $(this).attr('data-mode'));
 		});
 
-		// Rotator turn buttons
+		// Rotator turn buttons, continent presets, manual Az/El, and compass click
 		$('#cockpitTurnSpBtn').on('click', function() {
 			if (targetRotAz !== null) commandRotator(targetRotAz);
 		});
 		$('#cockpitTurnLpBtn').on('click', function() {
 			if (targetRotAz !== null) commandRotator((targetRotAz + 180) % 360);
+		});
+		$(document).on('click', '.cockpit-cont-btn', function() {
+			var az = parseInt($(this).attr('data-az'), 10);
+			if (!isNaN(az)) {
+				targetRotAz = az;
+				updateCompassUI();
+				commandRotator(az);
+			}
+		});
+		$('#cockpitManualGoBtn').on('click', function() {
+			var azVal = parseFloat($('#cockpitManualAz').val());
+			if (isNaN(azVal)) {
+				toast('Enter an azimuth (0–359°)', 'warning');
+				return;
+			}
+			var normAz = ((azVal % 360) + 360) % 360;
+			var elRaw = $('#cockpitManualEl').is(':visible') ? $('#cockpitManualEl').val() : '';
+			targetRotAz = normAz;
+			updateCompassUI();
+			commandRotator(normAz, elRaw);
+		});
+		$('#cockpitManualAz, #cockpitManualEl').on('keydown', function(e) {
+			if (e.key === 'Enter') {
+				e.preventDefault();
+				$('#cockpitManualGoBtn').click();
+			}
+		});
+		$('#cockpitRotCompassSvg').on('click', function(e) {
+			var rect = this.getBoundingClientRect();
+			var cx = rect.left + rect.width / 2;
+			var cy = rect.top + rect.height / 2;
+			var dx = e.clientX - cx;
+			var dy = e.clientY - cy;
+			if (Math.hypot(dx, dy) < 8) return;
+			var deg = Math.round(((Math.atan2(dy, dx) * 180 / Math.PI) + 90 + 360) % 360);
+			targetRotAz = deg;
+			updateCompassUI();
+			commandRotator(deg);
 		});
 
 		// Live callbook & DXCC lookup while typing (debounced) + on blur
