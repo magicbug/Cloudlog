@@ -779,8 +779,9 @@ $(document).ready(function () {
 					nl2br: false,
 					message: html,
 					onshown: function(dialog) {
+						var satelliteDataUrl = base_url + "assets/json/satellite_data.json?v=" + Date.now();
 						// Load satellite data
-						$.getJSON(base_url + "assets/json/satellite_data.json", function(data) {
+						$.getJSON(satelliteDataUrl, function(data) {
 							var sat_names = [];
 							$.each(data, function(key, val) {
 								sat_names.push('<option value="' + key + '">' + key + '</option>');
@@ -794,7 +795,7 @@ $(document).ready(function () {
 							$('#sat_mode_select').val("");
 							$('.satellite_modes_list_bulk').find('option').remove().end();
 							
-							$.getJSON(base_url + "assets/json/satellite_data.json", function(data) {
+							$.getJSON(satelliteDataUrl, function(data) {
 								var sat_modes = [];
 								$.each(data, function(key, val) {
 									if (key == selectedSat) {
@@ -812,7 +813,7 @@ $(document).ready(function () {
 							var selectedSat = $('#sat_name_select').val();
 							var selectedMode = $(this).val();
 							
-							$.getJSON(base_url + "assets/json/satellite_data.json", function(data) {
+							$.getJSON(satelliteDataUrl, function(data) {
 								$.each(data, function(key, val) {
 									if (key == selectedSat) {
 										$.each(val.Modes, function(mode_key, mode_val) {

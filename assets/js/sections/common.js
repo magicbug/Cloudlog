@@ -381,7 +381,7 @@ function qso_edit(id) {
                     });
 
                     // Populate satellite names datalist for edit dialog
-                    $.getJSON(base_url+"assets/json/satellite_data.json", function( data ) {
+                    $.getJSON(base_url+"assets/json/satellite_data.json?v=" + Date.now(), function( data ) {
                         var items = [];
                         $.each( data, function( key, val ) {
                             items.push('<option value="' + key + '">' + key + '</option>');
@@ -401,7 +401,7 @@ function qso_edit(id) {
                                 selected_sat_edit = value;
                                 
                                 // Get satellite modes from JSON
-                                $.getJSON( base_url+"assets/json/satellite_data.json", function( data ) {
+                                $.getJSON( base_url+"assets/json/satellite_data.json?v=" + Date.now(), function( data ) {
                                     var sat_modes = [];
                                     $.each( data, function( key, val ) {
                                         if (key == value) {
@@ -426,7 +426,7 @@ function qso_edit(id) {
                                 var selected_sat_mode_edit = value;
                                 
                                 // Get satellite data from JSON
-                                $.getJSON( base_url+"assets/json/satellite_data.json", function( data ) {
+                                $.getJSON( base_url+"assets/json/satellite_data.json?v=" + Date.now(), function( data ) {
                                     $.each( data, function( key, val ) {
                                         if (key == selected_sat_edit) {
                                             $.each( val.Modes, function( key1, val2 ) {

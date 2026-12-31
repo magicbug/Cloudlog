@@ -928,7 +928,7 @@ function getSatelliteData(onSuccess, onFail) {
 		return;
 	}
 	if (!satelliteDataPromise) {
-		satelliteDataPromise = $.getJSON(base_url + "assets/json/satellite_data.json").done(function (data) {
+		satelliteDataPromise = $.getJSON(base_url + "assets/json/satellite_data.json?v=" + Date.now()).done(function (data) {
 			satelliteDataCache = data;
 		}).fail(function () {
 			satelliteDataPromise = null;

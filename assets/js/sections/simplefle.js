@@ -847,7 +847,7 @@ $(document).ready(function () {
 	updateUTCTime();
 	
 	// Load satellite data for frequency/mode lookups
-	$.getJSON(base_url + "assets/json/satellite_data.json", function(data) {
+	$.getJSON(base_url + "assets/json/satellite_data.json?v=" + Date.now(), function(data) {
 		satelliteData = data;
 		console.log("Satellite data loaded:", Object.keys(satelliteData).length, "satellites");
 		
