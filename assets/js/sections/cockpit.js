@@ -52,6 +52,9 @@
 	var bmBand = '20m';
 	var bmZoom = 1;
 	var bmFollowRig = true;
+	var lookupDebounceTimer = null;
+	var lookupReqSeq = 0;
+	var lastLookedUpCall = '';
 
 	var apiSpots = [];
 	var dxcSpotsMap = new Map();
@@ -902,7 +905,7 @@
 			$('#cockpitMapInfo').text((cfg.stationGrid || 'QTH') + ' → ' + s.grid + (s.distance ? ' · ' + s.distance + ' ' + s.unit : '') + (s.bearing !== null ? ' · ' + s.bearing + '°' : ''));
 		}
 
-		lookupCallsign(s.call);
+		lookupCallsign(s.call, true);
 		renderSpots();
 	}
 
@@ -916,29 +919,169 @@
 		});
 	}
 
-	function lookupCallsign(call) {
+	function resetCallbookAndDxcc() {
+		lastLookedUpCall = '';
+		$('#cockpitPartialView').html('').addClass('d-none');
+		$('#cockpitRecentBody').removeClass('d-none');
+		$('#cockpitTimesWorkedBadge').addClass('d-none').text('0');
+		$('#cockpitCallbookContent').html('<span class="text-muted">Enter a callsign to load callbook details.</span>');
+		$('#cockpitDxccSummaryContent').html('<span class="text-muted p-2 d-block">Enter a callsign to view DXCC band/mode summary.</span>');
+		var recentTabBtn = document.getElementById('cockpitTabRecentBtn');
+		if (recentTabBtn && typeof bootstrap !== 'undefined' && bootstrap.Tab) {
+			bootstrap.Tab.getOrCreateInstance(recentTabBtn).show();
+		}
+	}
+
+	function decodeBearingText(val) {
+		return String(val || '').replace(/&#186;|&deg;|&#176;/gi, '°');
+	}
+
+	function renderCallbookTab(callsign, res) {
+		var el = document.getElementById('cockpitCallbookContent');
+		if (!el) return;
+		var safeCall = escapeHtml(callsign);
+		var showImg = (cfg.showProfileImage !== false);
+		var hasImg = showImg && res.image && res.image !== 'n/a';
+
+		var lotwHtml = '';
+		if (res.lotw_member === 'active') {
+			var daysTxt = (res.lotw_days !== null && res.lotw_days !== undefined && res.lotw_days !== '') ? (' (' + escapeHtml(String(res.lotw_days)) + 'd ago)') : '';
+			lotwHtml = '<span class="badge text-bg-success ms-1">LoTW' + daysTxt + '</span>';
+		}
+
+		var rows = [
+			['Name', res.callsign_name],
+			['QTH', res.callsign_qth],
+			['Locator', res.callsign_qra],
+			['Country', res.dxcc && res.dxcc.entity && res.dxcc.entity !== 'Not Found' ? res.dxcc.entity : ''],
+			['IOTA', res.callsign_iota],
+			['State', res.callsign_state],
+			['QSL Via', res.qsl_manager],
+			['Bearing', decodeBearingText(res.bearing)]
+		].filter(function(r) { return r[1] && String(r[1]).trim() !== ''; });
+
+		var metaHtml = rows.length > 0
+			? '<dl class="row mb-0 small g-1">' + rows.map(function(r) {
+				return '<dt class="col-4 text-muted fw-semibold mb-0">' + escapeHtml(r[0]) + '</dt><dd class="col-8 mb-0">' + escapeHtml(String(r[1])) + '</dd>';
+			}).join('') + '</dl>'
+			: '<div class="text-muted small">No callbook details returned for ' + safeCall + '.</div>';
+
+		var imgHtml = hasImg
+			? '<div class="flex-shrink-0"><img src="' + escapeHtml(res.image) + '" alt="' + safeCall + '" class="rounded border" style="width:88px;height:88px;object-fit:cover;"></div>'
+			: '';
+
+		el.innerHTML =
+			'<div class="d-flex align-items-start gap-3">' +
+				imgHtml +
+				'<div class="flex-grow-1 min-w-0">' +
+					'<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">' +
+						'<div class="fw-bold">' + escapeHtml(slashZero(callsign)) + lotwHtml + '</div>' +
+						'<div class="d-flex gap-2 small">' +
+							'<a href="https://www.qrz.com/db/' + encodeURIComponent(callsign) + '" target="_blank" rel="noopener">QRZ</a>' +
+							'<a href="https://www.hamqth.com/' + encodeURIComponent(callsign) + '" target="_blank" rel="noopener">HamQTH</a>' +
+						'</div>' +
+					'</div>' +
+					metaHtml +
+				'</div>' +
+			'</div>';
+	}
+
+	function loadDxccSummary(adif) {
+		var el = document.getElementById('cockpitDxccSummaryContent');
+		if (!el || !adif || !cfg.urls || !cfg.urls.dxccSummary) return;
+		el.innerHTML = '<div class="text-muted p-2">Loading DXCC summary&hellip;</div>';
+		$.post(cfg.urls.dxccSummary, { type: 'dxcc', dxcc: adif }, function(html) {
+			el.innerHTML = html || '<div class="text-muted p-2">No DXCC summary available.</div>';
+		}).fail(function() {
+			el.innerHTML = '<div class="text-muted p-2">Could not load DXCC summary.</div>';
+		});
+	}
+
+	function lookupCallsign(call, force) {
 		var clean = String(call || '').trim().toUpperCase().replace(/Ø/g, '0');
-		if (clean.length < 3 || !cfg.urls || !cfg.urls.callLookupBase) return;
+		if (clean.length < 3) {
+			if (clean.length === 0) resetCallbookAndDxcc();
+			return;
+		}
+		if (!force && clean === lastLookedUpCall) return;
+		if (!cfg.urls || !cfg.urls.callLookupBase) return;
+
+		lastLookedUpCall = clean;
+		var reqId = ++lookupReqSeq;
 		var encoded = encodeURIComponent(clean.replace(/\//g, '-'));
-		$.getJSON(cfg.urls.callLookupBase + '/' + encoded + '/0/0/0/' + (cfg.stationId || 0), function(res) {
-			if (!res) return;
+		var band = encodeURIComponent($('#cockpitBand').val() || '0');
+		var mode = encodeURIComponent($('#cockpitMode').val() || '0');
+		$('#cockpitCallBadge').html('<span class="text-muted">Looking up&hellip;</span>');
+
+		$.getJSON(cfg.urls.callLookupBase + '/' + encoded + '/0/' + band + '/' + mode + '/' + (cfg.stationId || 0), function(res) {
+			if (reqId !== lookupReqSeq || !res) return;
+
+			// 1. DXCC & worked badge + LoTW badge
+			var badgeParts = [];
+			if (res.callsignConfirmed) {
+				badgeParts.push('<span class="badge text-bg-success">Confirmed</span>');
+			} else if (res.callsignWorkedBefore || res.workedBefore) {
+				badgeParts.push('<span class="badge text-bg-secondary">Worked</span>');
+			} else {
+				badgeParts.push('<span class="badge text-bg-warning">New</span>');
+			}
+			if (res.lotw_member === 'active') {
+				badgeParts.push('<span class="badge text-bg-info">LoTW</span>');
+			}
 			if (res.dxcc && res.dxcc.entity && res.dxcc.entity !== 'Not Found') {
 				$('#cockpitCountry').val(res.dxcc.entity);
 				if (res.dxcc.adif !== undefined) $('#cockpitDxccId').val(res.dxcc.adif);
 				if (res.dxcc.cqz !== undefined) $('#cockpitCqz').val(res.dxcc.cqz);
 				if (res.dxcc.ituz !== undefined) $('#cockpitItuz').val(res.dxcc.ituz);
 				if (res.dxcc.cont !== undefined) $('#cockpitContinent').val(res.dxcc.cont);
+				badgeParts.push('<span>' + escapeHtml(res.dxcc.entity) + '</span>');
 
-				var workedBadge = res.workedBefore
-					? '<span class="badge text-bg-secondary">Worked Before</span>'
-					: '<span class="badge text-bg-success">New Station</span>';
-				$('#cockpitCallBadge').html(workedBadge + ' <span class="ms-1">' + escapeHtml(res.dxcc.entity) + '</span>');
+				// Load Cloudlog's native DXCC Summary matrix
+				if (res.dxcc.adif) {
+					loadDxccSummary(res.dxcc.adif);
+				}
 			}
+			$('#cockpitCallBadge').html(badgeParts.join(' '));
+
+			// 2. Auto-fill empty QSO Entry fields from Callbook / past QSOs
 			if (res.callsign_name && !$('#cockpitName').val()) {
 				$('#cockpitName').val(res.callsign_name);
 			}
+			if (res.callsign_qth && !$('#cockpitQth').val()) {
+				$('#cockpitQth').val(res.callsign_qth);
+			}
 			if (res.callsign_qra && !$('#cockpitGrid').val()) {
 				$('#cockpitGrid').val(res.callsign_qra);
+			}
+			if (res.callsign_iota && !$('#cockpitIota').val()) {
+				$('#cockpitIota').val(res.callsign_iota);
+			}
+
+			// 3. Render Callbook tab
+			renderCallbookTab(clean, res);
+
+			// 4. Show previous contacts with this callsign (partial) in Recent tab if worked before
+			var tw = parseInt(res.timesWorked, 10) || 0;
+			if (tw > 0) {
+				$('#cockpitTimesWorkedBadge').removeClass('d-none').text(String(tw));
+			} else {
+				$('#cockpitTimesWorkedBadge').addClass('d-none').text('0');
+			}
+			if (res.partial && String(res.partial).trim() !== '' && tw > 0) {
+				$('#cockpitPartialView').html(res.partial).removeClass('d-none');
+				$('#cockpitRecentBody').addClass('d-none');
+			} else {
+				$('#cockpitPartialView').html('').addClass('d-none');
+				$('#cockpitRecentBody').removeClass('d-none');
+			}
+
+			// 5. Update rotator bearing if returned and not already set by spot
+			if (res.bearing) {
+				var m = decodeBearingText(res.bearing).match(/(\d+(?:\.\d+)?)\s*°/);
+				if (m && targetRotAz === null) {
+					targetRotAz = parseFloat(m[1]);
+					updateCompassUI();
+				}
 			}
 		});
 	}
@@ -948,6 +1091,7 @@
 		$('#cockpitName, #cockpitQth, #cockpitGrid, #cockpitPota, #cockpitSota, #cockpitIota, #cockpitWwff, #cockpitComment, #cockpitNotes').val('');
 		$('#cockpitCountry, #cockpitDxccId, #cockpitCqz, #cockpitItuz, #cockpitContinent').val('');
 		$('#cockpitCallBadge').html('');
+		resetCallbookAndDxcc();
 		$('#cockpitCallsign').focus();
 	}
 
@@ -1193,9 +1337,22 @@
 			if (targetRotAz !== null) commandRotator((targetRotAz + 180) % 360);
 		});
 
-		// Callsign lookup on blur
+		// Live callbook & DXCC lookup while typing (debounced) + on blur
+		$('#cockpitCallsign').on('input', function() {
+			var val = this.value;
+			clearTimeout(lookupDebounceTimer);
+			if (!String(val || '').trim()) {
+				resetCallbookAndDxcc();
+				$('#cockpitCallBadge').html('');
+				return;
+			}
+			lookupDebounceTimer = setTimeout(function() {
+				lookupCallsign(val, false);
+			}, 450);
+		});
 		$('#cockpitCallsign').on('blur', function() {
-			lookupCallsign(this.value);
+			clearTimeout(lookupDebounceTimer);
+			lookupCallsign(this.value, false);
 		});
 
 		$('#cockpitResetBtn').on('click', resetQsoForm);

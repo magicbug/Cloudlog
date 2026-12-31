@@ -534,12 +534,28 @@
 		</form>
 	</div>
 
-	<!-- 4. Recent QSOs Widget -->
+	<!-- 4. Recent QSOs / Callbook / DXCC Summary Widget -->
 	<div class="card cockpit-widget" data-widget-id="session">
-		<div class="card-header py-2 px-3 d-flex align-items-center justify-content-between gap-2">
-			<div class="d-flex align-items-center gap-1">
+		<div class="card-header py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<div class="d-flex align-items-center gap-2">
 				<span class="cockpit-drag-handle" title="Drag to reorder">⋮⋮</span>
-				<span class="fw-semibold">Recent QSOs</span>
+				<ul class="nav nav-pills nav-pills-sm gap-1 mb-0" id="cockpitInfoTabs" role="tablist">
+					<li class="nav-item" role="presentation">
+						<button class="nav-link active py-0 px-2 small" id="cockpitTabRecentBtn" data-bs-toggle="tab" data-bs-target="#cockpitPaneRecent" type="button" role="tab">
+							Recent <span id="cockpitTimesWorkedBadge" class="badge text-bg-light text-body ms-1 d-none">0</span>
+						</button>
+					</li>
+					<li class="nav-item" role="presentation">
+						<button class="nav-link py-0 px-2 small" id="cockpitTabCallbookBtn" data-bs-toggle="tab" data-bs-target="#cockpitPaneCallbook" type="button" role="tab">
+							Callbook
+						</button>
+					</li>
+					<li class="nav-item" role="presentation">
+						<button class="nav-link py-0 px-2 small" id="cockpitTabDxccBtn" data-bs-toggle="tab" data-bs-target="#cockpitPaneDxcc" type="button" role="tab">
+							DXCC Summary
+						</button>
+					</li>
+				</ul>
 			</div>
 			<div class="d-flex align-items-center gap-2">
 				<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" hx-get="<?php echo site_url('cockpit/recent_qsos'); ?>" hx-target="#cockpitRecentBody" hx-swap="innerHTML" title="Refresh recent QSOs">
@@ -548,8 +564,19 @@
 				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
 			</div>
 		</div>
-		<div id="cockpitRecentBody">
-			<?php $this->load->view('cockpit/recent_qsos', array('recent_qsos' => $recent_qsos)); ?>
+		<div class="tab-content">
+			<div class="tab-pane fade show active" id="cockpitPaneRecent" role="tabpanel">
+				<div id="cockpitPartialView" class="p-2 d-none small"></div>
+				<div id="cockpitRecentBody">
+					<?php $this->load->view('cockpit/recent_qsos', array('recent_qsos' => $recent_qsos)); ?>
+				</div>
+			</div>
+			<div class="tab-pane fade p-3 small" id="cockpitPaneCallbook" role="tabpanel">
+				<div id="cockpitCallbookContent" class="text-muted">Enter a callsign to load callbook details.</div>
+			</div>
+			<div class="tab-pane fade p-2 small" id="cockpitPaneDxcc" role="tabpanel">
+				<div id="cockpitDxccSummaryContent" class="text-muted p-2">Enter a callsign to view DXCC band/mode summary.</div>
+			</div>
 		</div>
 	</div>
 
@@ -707,7 +734,9 @@ window.cloudlogCockpitConfig = <?php echo json_encode(array(
 		'dxcWs' => 'wss://dxc.cloudlog.org',
 		'rotatorPoint' => site_url('rotator/point'),
 		'callLookupBase' => site_url('logbook/json'),
+		'dxccSummary' => site_url('lookup/search'),
 	),
+	'showProfileImage' => (bool) $this->session->userdata('user_show_profile_image'),
 )); ?>;
 </script>
 <script defer src="<?php echo base_url(); ?>assets/js/dxcluster-utils.js?v=<?php echo @filemtime(FCPATH . 'assets/js/dxcluster-utils.js'); ?>"></script>
