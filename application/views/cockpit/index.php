@@ -82,6 +82,51 @@
 	.cockpit-spot-row.is-selected > td {
 		background-color: rgba(var(--bs-primary-rgb, 13, 110, 253), 0.12) !important;
 	}
+	/* Compact Partial QSOs & DXCC Summary tables inside Cockpit */
+	#cockpitPartialView .table,
+	#cockpitDxccSummaryContent .table {
+		margin-bottom: 0;
+		font-size: 0.8125rem;
+	}
+	#cockpitPartialView .table th,
+	#cockpitPartialView .table td {
+		padding: 0.35rem 0.35rem;
+		vertical-align: middle;
+	}
+	#cockpitPartialView .table th {
+		white-space: nowrap;
+		font-size: 0.75rem;
+		color: var(--bs-secondary-color, #6c757d);
+	}
+	#cockpitPartialView .table th:first-child,
+	#cockpitPartialView .table td:first-child {
+		padding-left: 0.65rem;
+	}
+	#cockpitPartialView .table th:last-child,
+	#cockpitPartialView .table td:last-child {
+		padding-right: 0.65rem;
+	}
+	#cockpitPartialView .table .badge {
+		font-size: 0.7rem;
+	}
+	#cockpitPartialView .table-responsive,
+	#cockpitDxccSummaryContent .table-responsive {
+		margin-bottom: 0;
+	}
+	#cockpitDxccSummaryContent .table th,
+	#cockpitDxccSummaryContent .table td {
+		padding: 0.25rem 0.35rem;
+		text-align: center;
+	}
+	.cockpit-info-tabs .nav-link {
+		font-size: 0.85rem;
+		padding: 0.25rem 0.6rem;
+		color: var(--bs-secondary-color, #6c757d);
+	}
+	.cockpit-info-tabs .nav-link.active {
+		font-weight: 600;
+		color: var(--bs-body-color, inherit);
+	}
 	/* Embedded Bandmap Widget */
 	.cockpit-bm-display {
 		position: relative;
@@ -556,28 +601,28 @@
 
 	<!-- 4. Recent QSOs / Callbook / DXCC Summary Widget -->
 	<div class="card cockpit-widget" data-widget-id="session">
-		<div class="card-header py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-			<div class="d-flex align-items-center gap-2">
-				<span class="cockpit-drag-handle" title="Drag to reorder">⋮⋮</span>
-				<ul class="nav nav-pills nav-pills-sm gap-1 mb-0" id="cockpitInfoTabs" role="tablist">
+		<div class="card-header pt-2 pb-0 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<div class="d-flex align-items-center gap-1">
+				<span class="cockpit-drag-handle pb-2" title="Drag to reorder">⋮⋮</span>
+				<ul class="nav nav-tabs card-header-tabs cockpit-info-tabs mb-0" id="cockpitInfoTabs" role="tablist">
 					<li class="nav-item" role="presentation">
-						<button class="nav-link active py-0 px-2 small" id="cockpitTabRecentBtn" data-bs-toggle="tab" data-bs-target="#cockpitPaneRecent" type="button" role="tab">
-							Recent <span id="cockpitTimesWorkedBadge" class="badge text-bg-light text-body ms-1 d-none">0</span>
+						<button class="nav-link active" id="cockpitTabRecentBtn" data-bs-toggle="tab" data-bs-target="#cockpitPaneRecent" type="button" role="tab">
+							Recent <span id="cockpitTimesWorkedBadge" class="badge text-bg-secondary ms-1 d-none">0</span>
 						</button>
 					</li>
 					<li class="nav-item" role="presentation">
-						<button class="nav-link py-0 px-2 small" id="cockpitTabCallbookBtn" data-bs-toggle="tab" data-bs-target="#cockpitPaneCallbook" type="button" role="tab">
+						<button class="nav-link" id="cockpitTabCallbookBtn" data-bs-toggle="tab" data-bs-target="#cockpitPaneCallbook" type="button" role="tab">
 							Callbook
 						</button>
 					</li>
 					<li class="nav-item" role="presentation">
-						<button class="nav-link py-0 px-2 small" id="cockpitTabDxccBtn" data-bs-toggle="tab" data-bs-target="#cockpitPaneDxcc" type="button" role="tab">
+						<button class="nav-link" id="cockpitTabDxccBtn" data-bs-toggle="tab" data-bs-target="#cockpitPaneDxcc" type="button" role="tab">
 							DXCC Summary
 						</button>
 					</li>
 				</ul>
 			</div>
-			<div class="d-flex align-items-center gap-2">
+			<div class="d-flex align-items-center gap-2 pb-2">
 				<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" hx-get="<?php echo site_url('cockpit/recent_qsos'); ?>" hx-target="#cockpitRecentBody" hx-swap="innerHTML" title="Refresh recent QSOs">
 					<i class="fas fa-sync-alt fa-xs"></i>
 				</button>
@@ -586,7 +631,7 @@
 		</div>
 		<div class="tab-content">
 			<div class="tab-pane fade show active" id="cockpitPaneRecent" role="tabpanel">
-				<div id="cockpitPartialView" class="p-2 d-none small"></div>
+				<div id="cockpitPartialView" class="table-responsive d-none"></div>
 				<div id="cockpitRecentBody">
 					<?php $this->load->view('cockpit/recent_qsos', array('recent_qsos' => $recent_qsos)); ?>
 				</div>
@@ -594,8 +639,8 @@
 			<div class="tab-pane fade p-3 small" id="cockpitPaneCallbook" role="tabpanel">
 				<div id="cockpitCallbookContent" class="text-muted">Enter a callsign to load callbook details.</div>
 			</div>
-			<div class="tab-pane fade p-2 small" id="cockpitPaneDxcc" role="tabpanel">
-				<div id="cockpitDxccSummaryContent" class="text-muted p-2">Enter a callsign to view DXCC band/mode summary.</div>
+			<div class="tab-pane fade p-0 small" id="cockpitPaneDxcc" role="tabpanel">
+				<div id="cockpitDxccSummaryContent" class="table-responsive text-muted p-2">Enter a callsign to view DXCC band/mode summary.</div>
 			</div>
 		</div>
 	</div>
