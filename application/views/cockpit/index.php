@@ -260,7 +260,7 @@
 			<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
 				<div class="d-flex flex-wrap align-items-center gap-3 small">
 					<span class="fw-semibold text-muted">Widgets:</span>
-					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="cat" checked> <span class="form-check-label">Radio CAT</span></label>
+					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="cat" checked> <span class="form-check-label">Radio Control</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="rotator" checked> <span class="form-check-label">Rotator</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="qso" checked> <span class="form-check-label">QSO Entry</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="cw"> <span class="form-check-label">CW Keyer</span></label>
@@ -307,12 +307,12 @@
 <!-- Widget Bank (mounted dynamically into Left/Right columns) -->
 <div id="cockpitWidgetBank" class="d-none">
 
-	<!-- 1. Radio CAT Widget -->
+	<!-- 1. Radio Control Widget -->
 	<div class="card cockpit-widget" data-widget-id="cat">
 		<div class="card-header py-2 px-3 d-flex align-items-center justify-content-between gap-2">
 			<div class="d-flex align-items-center gap-1">
 				<span class="cockpit-drag-handle" title="Drag to reorder">⋮⋮</span>
-				<span class="fw-semibold">Radio CAT</span>
+				<span class="fw-semibold">Radio Control</span>
 			</div>
 			<div class="d-flex align-items-center gap-2">
 				<select id="cockpitRadioSelect" class="form-select form-select-sm radios" style="width: auto; max-width: 170px;">
