@@ -25,9 +25,16 @@
 	var customiseMode = false;
 	var draggedId = null;
 
-	var spotsData = [];
+	var apiSpots = [];
+	var dxcSpotsMap = new Map();
+	var dxcWorkedCache = {};
+	var dxcWs = null;
+	var dxcReconnectTimer = null;
+	var dxcRenderTimer = null;
+	var dxcCheckTimer = null;
 	var activeSource = 'all';
 	var neededOnly = false;
+	var hideRbn = false;
 	var bandFilter = 'all';
 	var selectedSpotId = null;
 
@@ -392,9 +399,222 @@
 		}
 	}
 
+	function formatRelativeAge(tsSec) {
+		var diffMin = Math.max(0, Math.floor((Date.now() / 1000 - tsSec) / 60));
+		if (diffMin < 1) return '<1m';
+		if (diffMin < 60) return diffMin + 'm';
+		return Math.floor(diffMin / 60) + 'h';
+	}
+
+	function detectDxcCatMode(spot, freqKhz) {
+		var comment = String(spot.comment || '').toUpperCase();
+		var detected = (typeof DXCluster !== 'undefined' && DXCluster.detectMode)
+			? DXCluster.detectMode(spot)
+			: 'ssb';
+		if (detected === 'cw') return 'CW';
+		if (detected === 'digi') {
+			if (comment.indexOf('FT4') !== -1) return 'FT4';
+			if (comment.indexOf('RTTY') !== -1) return 'RTTY';
+			if (comment.indexOf('JS8') !== -1) return 'JS8';
+			if (comment.indexOf('PSK') !== -1) return 'PSK31';
+			return 'FT8';
+		}
+		if (comment.indexOf('FM') !== -1) return 'FM';
+		if (comment.indexOf('AM') !== -1) return 'AM';
+		return freqKhz < 10000 ? 'LSB' : 'USB';
+	}
+
+	function updateDxcStatus(state, text) {
+		var el = document.getElementById('cockpitDxcStatus');
+		if (!el) return;
+		el.className = 'badge ' + (state === 'connected' ? 'text-bg-success' : (state === 'error' ? 'text-bg-danger' : 'text-bg-secondary'));
+		el.textContent = text;
+	}
+
+	function scheduleDxcRender() {
+		if (dxcRenderTimer) return;
+		dxcRenderTimer = setTimeout(function() {
+			dxcRenderTimer = null;
+			renderSpots();
+			scheduleDxcWorkedCheck();
+		}, 250);
+	}
+
+	function scheduleDxcWorkedCheck() {
+		clearTimeout(dxcCheckTimer);
+		dxcCheckTimer = setTimeout(checkDxcWorkedStatus, 500);
+	}
+
+	function checkDxcWorkedStatus() {
+		if (!cfg.urls || !cfg.urls.checkWorked) return;
+		var batch = [];
+		var seenCalls = {};
+		dxcSpotsMap.forEach(function(s) {
+			if (batch.length >= 35) return;
+			if (hideRbn && s.is_rbn) return;
+			var key = s.call + '|' + s.band;
+			if (dxcWorkedCache[key] || seenCalls[s.call]) return;
+			seenCalls[s.call] = true;
+			batch.push({ callsign: s.call, band: s.band });
+		});
+		if (batch.length === 0) return;
+
+		fetch(cfg.urls.checkWorked, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ callsigns: batch })
+		})
+		.then(function(r) { return r.json(); })
+		.then(function(data) {
+			if (!data || !data.success || !data.results) return;
+			Object.keys(data.results).forEach(function(call) {
+				var res = data.results[call];
+				var key = String(call).toUpperCase() + '|' + String(res.band || '');
+				dxcWorkedCache[key] = res;
+				var existing = dxcSpotsMap.get(key);
+				if (existing) {
+					applyWorkedStatusToDxcSpot(existing, res);
+				}
+			});
+			renderSpots();
+		})
+		.catch(function() {});
+	}
+
+	function applyWorkedStatusToDxcSpot(spot, status) {
+		if (!status) return;
+		spot.country = status.country || spot.country || '';
+		if (status.dxcc && !status.dxcc_worked_overall) {
+			spot.need = 'new_dxcc';
+			spot.need_label = 'New DXCC';
+		} else if (status.dxcc && !status.dxcc_worked_on_band) {
+			spot.need = 'new_slot';
+			spot.need_label = 'New ' + spot.band;
+		} else if (status.worked_on_band) {
+			spot.need = 'worked';
+			spot.need_label = 'Worked';
+		} else if (!status.worked_overall) {
+			spot.need = 'new_call';
+			spot.need_label = 'New Call';
+		} else {
+			spot.need = 'new_slot';
+			spot.need_label = 'New ' + spot.band;
+		}
+	}
+
+	function handleDxcSpotMessage(raw) {
+		var call = String(raw.dx || '').trim().toUpperCase();
+		var freqKhz = parseFloat(raw.frequency);
+		if (!call || isNaN(freqKhz) || freqKhz <= 0) return;
+
+		var band = (typeof DXCluster !== 'undefined' && DXCluster.getBandFromFrequency)
+			? DXCluster.getBandFromFrequency(freqKhz)
+			: 'unknown';
+		if (band === 'unknown') return;
+
+		var mode = detectDxcCatMode(raw, freqKhz);
+		var spotter = String(raw.spotter || '').trim().toUpperCase();
+		var isRbn = (typeof DXCluster !== 'undefined' && DXCluster.isRbnSpot)
+			? DXCluster.isRbnSpot(spotter)
+			: /\-#+$/.test(spotter);
+		var key = call + '|' + band;
+		var nowSec = Math.floor(Date.now() / 1000);
+
+		var spot = {
+			id: 'dx-' + key,
+			source: 'dx',
+			call: call,
+			freq_mhz: (freqKhz / 1000).toFixed(3),
+			band: band,
+			mode: mode,
+			grid: '',
+			ref: '',
+			name: '',
+			country: '',
+			comment: String(raw.comment || '').trim(),
+			spotter: spotter,
+			is_rbn: isRbn,
+			timestamp: nowSec,
+			lat: null,
+			lng: null,
+			distance: null,
+			unit: cfg.unitLabel || 'km',
+			bearing: null,
+			need: 'dx',
+			need_label: isRbn ? 'DX · RBN' : 'DX Cluster'
+		};
+
+		if (dxcWorkedCache[key]) {
+			applyWorkedStatusToDxcSpot(spot, dxcWorkedCache[key]);
+		}
+
+		// Re-insert so Map maintains newest-last order
+		dxcSpotsMap.delete(key);
+		dxcSpotsMap.set(key, spot);
+
+		// Cap at 120 live DX spots & trim older than 2 hours
+		var cutoff = nowSec - 7200;
+		dxcSpotsMap.forEach(function(val, k) {
+			if (val.timestamp < cutoff || dxcSpotsMap.size > 120) {
+				dxcSpotsMap.delete(k);
+			}
+		});
+
+		scheduleDxcRender();
+	}
+
+	function connectDxcWebSocket() {
+		var wsUrl = (cfg.urls && cfg.urls.dxcWs) ? cfg.urls.dxcWs : 'wss://dxc.cloudlog.org';
+		if (dxcReconnectTimer) {
+			clearTimeout(dxcReconnectTimer);
+			dxcReconnectTimer = null;
+		}
+		updateDxcStatus('connecting', 'DX: Connecting…');
+		try {
+			dxcWs = new WebSocket(wsUrl);
+		} catch (e) {
+			updateDxcStatus('error', 'DX: Offline');
+			return;
+		}
+
+		dxcWs.onopen = function() {
+			updateDxcStatus('connected', 'DX: Live');
+		};
+
+		dxcWs.onmessage = function(event) {
+			try {
+				var data = JSON.parse(event.data);
+				if (data && data.type === 'spot') {
+					handleDxcSpotMessage(data);
+				}
+			} catch (e) {}
+		};
+
+		dxcWs.onclose = function() {
+			updateDxcStatus('connecting', 'DX: Reconnecting…');
+			dxcReconnectTimer = setTimeout(connectDxcWebSocket, 3000);
+		};
+
+		dxcWs.onerror = function() {
+			updateDxcStatus('error', 'DX: Error');
+		};
+	}
+
+	function getCombinedSpots() {
+		var all = apiSpots.slice();
+		dxcSpotsMap.forEach(function(s) {
+			all.push(s);
+		});
+		all.sort(function(a, b) {
+			return (b.timestamp || 0) - (a.timestamp || 0);
+		});
+		return all;
+	}
+
 	function getFilteredSpots() {
-		return spotsData.filter(function(s) {
+		return getCombinedSpots().filter(function(s) {
 			if (activeSource !== 'all' && s.source !== activeSource) return false;
+			if (hideRbn && s.is_rbn) return false;
 			if (neededOnly && s.need === 'worked') return false;
 			if (bandFilter !== 'all' && s.band !== bandFilter) return false;
 			return true;
@@ -412,24 +632,25 @@
 		if (visible.length === 0) {
 			tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No spots match the current filter.</td></tr>';
 		} else {
-			tbody.innerHTML = visible.map(function(s) {
+			tbody.innerHTML = visible.slice(0, 80).map(function(s) {
 				var selCls = s.id === selectedSpotId ? ' is-selected' : '';
 				var badgeCls = 'text-bg-light border text-body';
-				if (s.need === 'new_call') badgeCls = 'text-bg-warning';
+				if (s.need === 'new_dxcc' || s.need === 'new_call') badgeCls = 'text-bg-warning';
 				else if (s.need === 'new_slot') badgeCls = 'text-bg-success';
 				else if (s.need === 'pota' || s.need === 'sota') badgeCls = 'text-bg-primary';
 				else if (s.need === 'worked') badgeCls = 'text-bg-secondary';
 
+				var ageStr = s.timestamp ? formatRelativeAge(s.timestamp) : (s.age || '0m');
 				var pathStr = (s.bearing !== null && s.distance !== null)
 					? (s.bearing + '° · ' + Number(s.distance).toLocaleString() + ' ' + s.unit)
-					: (s.grid || '—');
+					: (s.country || s.grid || (s.spotter ? 'de ' + s.spotter : '—'));
 
-				return '<tr class="cockpit-spot-row' + selCls + '" data-spot-id="' + s.id + '">' +
-					'<td class="ps-3 text-muted text-nowrap">' + escapeHtml(s.age) + '</td>' +
+				return '<tr class="cockpit-spot-row' + selCls + '" data-spot-id="' + escapeHtml(String(s.id)) + '">' +
+					'<td class="ps-3 text-muted text-nowrap">' + escapeHtml(ageStr) + '</td>' +
 					'<td class="text-nowrap"><div class="fw-bold text-primary">' + escapeHtml(slashZero(s.call)) + '</div>' + (s.comment ? '<div class="text-muted text-truncate" style="max-width:170px;">' + escapeHtml(s.comment) + '</div>' : '') + '</td>' +
 					'<td class="text-nowrap"><div class="fw-semibold">' + escapeHtml(s.freq_mhz) + '</div><div class="text-muted">' + escapeHtml(s.band + ' · ' + s.mode) + '</div></td>' +
 					'<td class="text-nowrap"><span class="badge ' + badgeCls + '">' + escapeHtml(s.need_label) + '</span></td>' +
-					'<td class="d-none d-md-table-cell text-muted text-nowrap">' + escapeHtml(pathStr) + '</td>' +
+					'<td class="d-none d-md-table-cell text-muted text-nowrap text-truncate" style="max-width:140px;">' + escapeHtml(pathStr) + '</td>' +
 					'<td class="pe-3 text-end text-nowrap"><button type="button" class="btn btn-sm btn-outline-primary py-0 px-2">Tune</button></td>' +
 				'</tr>';
 			}).join('');
@@ -440,7 +661,7 @@
 			spotMarkersLayer.clearLayers();
 			visible.forEach(function(s) {
 				if (s.lat === null || s.lng === null) return;
-				var fill = s.need === 'new_call' ? '#f59e0b' : (s.need === 'new_slot' ? '#198754' : ((s.source === 'pota' || s.source === 'sota') ? '#0d6efd' : '#6c757d'));
+				var fill = (s.need === 'new_dxcc' || s.need === 'new_call') ? '#f59e0b' : (s.need === 'new_slot' ? '#198754' : ((s.source === 'pota' || s.source === 'sota') ? '#0d6efd' : '#6c757d'));
 				var m = L.circleMarker([s.lat, s.lng], {
 					radius: 5, color: '#ffffff', fillColor: fill, fillOpacity: 0.9, weight: 1.5
 				}).addTo(spotMarkersLayer);
@@ -451,9 +672,9 @@
 	}
 
 	function selectSpot(spotId) {
-		var s = spotsData.find(function(x) { return x.id === spotId; });
+		var s = getCombinedSpots().find(function(x) { return String(x.id) === String(spotId); });
 		if (!s) return;
-		selectedSpotId = spotId;
+		selectedSpotId = s.id;
 		sendCatQsy(s.freq_mhz, s.band, s.mode);
 		$('#cockpitCallsign').val(s.call);
 		$('#cockpitName').val(s.name || '');
@@ -488,7 +709,7 @@
 		if (!cfg.urls || !cfg.urls.spots) return;
 		$.getJSON(cfg.urls.spots, function(res) {
 			if (res && res.ok && Array.isArray(res.spots)) {
-				spotsData = res.spots;
+				apiSpots = res.spots;
 				renderSpots();
 			}
 		});
@@ -540,6 +761,17 @@
 		setInterval(pollHardware, 3000);
 		fetchSpots();
 		setInterval(fetchSpots, 60000);
+		connectDxcWebSocket();
+		setInterval(function() {
+			if (dxcSpotsMap.size > 0 || apiSpots.length > 0) {
+				renderSpots();
+			}
+		}, 30000);
+		window.addEventListener('beforeunload', function() {
+			if (dxcWs) {
+				try { dxcWs.onclose = null; dxcWs.close(); } catch (e) {}
+			}
+		});
 
 		// Drag & Drop
 		document.addEventListener('dragstart', function(e) {
@@ -670,6 +902,11 @@
 			renderSpots();
 		});
 
+		$('#cockpitHideRbn').on('change', function() {
+			hideRbn = this.checked;
+			renderSpots();
+		});
+
 		$('#cockpitSpotBand').on('change', function() {
 			bandFilter = this.value;
 			renderSpots();
@@ -677,11 +914,11 @@
 
 		$('#cockpitRefreshSpotsBtn').on('click', function() {
 			fetchSpots();
-			toast('Refreshing live spots…', 'info');
+			toast('Refreshing POTA & SOTA spots…', 'info');
 		});
 
 		$(document).on('click', '.cockpit-spot-row', function() {
-			selectSpot(parseInt($(this).attr('data-spot-id'), 10));
+			selectSpot($(this).attr('data-spot-id'));
 		});
 
 		// Quick band buttons
@@ -726,12 +963,14 @@
 				success: function() {
 					$btn.prop('disabled', false);
 					toast('Logged ' + slashZero(call) + ' on ' + $('#cockpitBand').val() + ' ' + $('#cockpitMode').val(), 'success');
-					var matched = spotsData.find(function(s) { return s.call === call; });
-					if (matched) {
-						matched.need = 'worked';
-						matched.need_label = 'Worked';
-						renderSpots();
-					}
+					var loggedBand = $('#cockpitBand').val();
+					getCombinedSpots().forEach(function(s) {
+						if (s.call === call && s.band === loggedBand) {
+							s.need = 'worked';
+							s.need_label = 'Worked';
+						}
+					});
+					renderSpots();
 					if (typeof htmx !== 'undefined' && cfg.urls.recentQsos) {
 						htmx.ajax('GET', cfg.urls.recentQsos, { target: '#cockpitRecentBody', swap: 'innerHTML' });
 					}

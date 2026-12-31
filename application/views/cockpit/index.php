@@ -455,6 +455,7 @@
 			<div class="d-flex align-items-center gap-2">
 				<span class="cockpit-drag-handle" title="Drag to reorder">⋮⋮</span>
 				<span class="fw-semibold">Live Spots</span>
+				<span id="cockpitDxcStatus" class="badge text-bg-secondary" title="Live DX Cluster WebSocket status">DX: Connecting&hellip;</span>
 				<span id="cockpitSpotsMeta" class="small text-muted">Loading&hellip;</span>
 			</div>
 			<div class="d-flex flex-wrap align-items-center gap-2">
@@ -468,9 +469,15 @@
 					<input type="checkbox" id="cockpitNeededOnly" class="form-check-input">
 					<span class="form-check-label">Needed</span>
 				</label>
+				<label class="form-check form-check-inline mb-0 small">
+					<input type="checkbox" id="cockpitHideRbn" class="form-check-input">
+					<span class="form-check-label">Hide RBN</span>
+				</label>
 				<select id="cockpitSpotBand" class="form-select form-select-sm" style="width: auto;">
 					<option value="all">All Bands</option>
+					<option value="160m">160m</option>
 					<option value="80m">80m</option>
+					<option value="60m">60m</option>
 					<option value="40m">40m</option>
 					<option value="30m">30m</option>
 					<option value="20m">20m</option>
@@ -478,8 +485,10 @@
 					<option value="15m">15m</option>
 					<option value="12m">12m</option>
 					<option value="10m">10m</option>
+					<option value="6m">6m</option>
+					<option value="2m">2m</option>
 				</select>
-				<button type="button" id="cockpitRefreshSpotsBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Refresh spots">
+				<button type="button" id="cockpitRefreshSpotsBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Refresh POTA/SOTA spots">
 					<i class="fas fa-sync-alt fa-xs"></i>
 				</button>
 				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
@@ -493,12 +502,12 @@
 						<th>Callsign</th>
 						<th>Freq / Mode</th>
 						<th>Need / Ref</th>
-						<th class="d-none d-md-table-cell">Path</th>
+						<th class="d-none d-md-table-cell">Entity / Path</th>
 						<th class="pe-3 text-end">Action</th>
 					</tr>
 				</thead>
 				<tbody id="cockpitSpotsBody" class="small">
-					<tr><td colspan="6" class="text-center text-muted py-4">Loading live POTA, SOTA &amp; DX Cluster spots&hellip;</td></tr>
+					<tr><td colspan="6" class="text-center text-muted py-4">Connecting to DX Cluster &amp; loading POTA/SOTA spots&hellip;</td></tr>
 				</tbody>
 			</table>
 		</div>
@@ -524,9 +533,12 @@ window.cloudlogCockpitConfig = <?php echo json_encode(array(
 		'saveLayout' => site_url('cockpit/save_layout'),
 		'saveQso' => site_url('qso/saveqso'),
 		'qsy' => site_url('dxcluster/qsy'),
+		'checkWorked' => site_url('dxcluster/check_worked'),
+		'dxcWs' => 'wss://dxc.cloudlog.org',
 		'rotatorPoint' => site_url('rotator/point'),
 		'callLookupBase' => site_url('logbook/json'),
 	),
 )); ?>;
 </script>
+<script defer src="<?php echo base_url(); ?>assets/js/dxcluster-utils.js?v=<?php echo @filemtime(FCPATH . 'assets/js/dxcluster-utils.js'); ?>"></script>
 <script defer src="<?php echo base_url(); ?>assets/js/sections/cockpit.js?v=<?php echo @filemtime(FCPATH . 'assets/js/sections/cockpit.js'); ?>"></script>

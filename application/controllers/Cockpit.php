@@ -312,7 +312,11 @@ class Cockpit extends CI_Controller
 						$band = $this->freq_mhz_to_band($freq_mhz);
 						$mode = strtoupper(trim((string) ($s['mode'] ?? 'CW')));
 						$ref = trim(((string) ($s['associationCode'] ?? '')) . '/' . ((string) ($s['summitCode'] ?? '')));
-						$ts = !empty($s['timeStamp']) ? strtotime((string) $s['timeStamp']) : time();
+						$ts_raw = trim((string) ($s['timeStamp'] ?? ''));
+						if ($ts_raw !== '' && !preg_match('/(Z|UTC|[+\-]\d{2}:?\d{2})$/i', $ts_raw)) {
+							$ts_raw .= ' UTC';
+						}
+						$ts = $ts_raw !== '' ? strtotime($ts_raw) : time();
 						$raw_spots[] = array(
 							'source' => 'sota',
 							'call' => $call,
@@ -448,7 +452,7 @@ class Cockpit extends CI_Controller
 			}
 
 			$enriched[] = array(
-				'id' => $idx + 1,
+				'id' => 'api-' . ($idx + 1),
 				'source' => $sp['source'],
 				'call' => $sp['call'],
 				'freq_mhz' => $sp['freq_mhz'],
@@ -459,6 +463,7 @@ class Cockpit extends CI_Controller
 				'name' => $sp['name'],
 				'comment' => $sp['comment'],
 				'spotter' => $sp['spotter'],
+				'timestamp' => (int) $sp['timestamp'],
 				'age' => $age_str,
 				'lat' => $lat,
 				'lng' => $lng,
