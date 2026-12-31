@@ -528,7 +528,7 @@
 				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="notes"> <span class="form-check-label">Notes</span></label>
 			</div>
 		</div>
-		<form id="cockpitQsoForm" class="card-body py-3 px-3">
+		<form id="cockpitQsoForm" class="card-body py-3 px-3" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">
 			<input type="hidden" name="station_profile" id="cockpitStationProfile" value="<?php echo (int) $station_id; ?>">
 			<input type="hidden" name="start_date" id="cockpitStartDate" value="">
 			<input type="hidden" name="start_time" id="cockpitStartTime" value="">
@@ -541,7 +541,7 @@
 			<div class="row g-2 mb-2">
 				<div class="col-6">
 					<label for="cockpitCallsign" class="form-label small text-muted mb-1">Callsign</label>
-					<input type="text" class="form-control fw-bold text-uppercase" id="cockpitCallsign" name="callsign" autocomplete="off" placeholder="Enter callsign" required>
+					<input type="text" class="form-control fw-bold text-uppercase" id="cockpitCallsign" name="callsign" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true" placeholder="Enter callsign" required>
 				</div>
 				<div class="col-3">
 					<label for="cockpitRstS" class="form-label small text-muted mb-1">RST S</label>
@@ -615,11 +615,11 @@
 			<div class="row g-2 mb-2" id="cockpitOptionalFields">
 				<div class="col-sm-6 cockpit-opt-field" data-qso-field="name">
 					<label for="cockpitName" class="form-label small text-muted mb-1">Name</label>
-					<input type="text" class="form-control form-control-sm" id="cockpitName" name="name" placeholder="Operator">
+					<input type="text" class="form-control form-control-sm" id="cockpitName" name="name" placeholder="Operator" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">
 				</div>
 				<div class="col-sm-6 cockpit-opt-field d-none" data-qso-field="qth">
 					<label for="cockpitQth" class="form-label small text-muted mb-1">QTH</label>
-					<input type="text" class="form-control form-control-sm" id="cockpitQth" name="qth" placeholder="City / Location">
+					<input type="text" class="form-control form-control-sm" id="cockpitQth" name="qth" placeholder="City / Location" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">
 				</div>
 				<div class="col-sm-6 cockpit-opt-field" data-qso-field="locator">
 					<label for="cockpitGrid" class="form-label small text-muted mb-1">Gridsquare</label>
@@ -927,22 +927,22 @@
 							<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 						</div>
 						<div class="modal-body">
-							<form onsubmit="return false;">
+							<form onsubmit="return false;" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">
 								<div class="form-check form-switch mb-3">
 									<input class="form-check-input" type="checkbox" id="winkeyRelayEnabled">
 									<label class="form-check-label" for="winkeyRelayEnabled">Use Relay Server</label>
 								</div>
 								<div class="mb-3">
 									<label for="winkeyRelayUrl" class="form-label">Relay WebSocket URL</label>
-									<input type="text" class="form-control" id="winkeyRelayUrl" placeholder="wss://relay.cloudlog.org/">
+									<input type="text" class="form-control" id="winkeyRelayUrl" placeholder="wss://relay.cloudlog.org/" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">
 								</div>
 								<div class="mb-3">
 									<label for="winkeyRelayToken" class="form-label">Relay Token</label>
-									<input type="password" class="form-control" id="winkeyRelayToken" autocomplete="off" placeholder="Shared secret (min 8 chars)">
+									<input type="text" class="form-control" id="winkeyRelayToken" style="-webkit-text-security: disc;" autocomplete="off" spellcheck="false" data-bwignore="true" data-1p-ignore="true" data-lpignore="true" placeholder="Shared secret (min 8 chars)">
 								</div>
 								<div class="mb-2">
 									<label for="winkeyRelayRoom" class="form-label">Relay Room</label>
-									<input type="text" class="form-control" id="winkeyRelayRoom" placeholder="cw_room">
+									<input type="text" class="form-control" id="winkeyRelayRoom" placeholder="cw_room" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">
 								</div>
 								<small class="text-muted">Relay settings are stored in your user account and follow your login across devices.</small>
 							</form>
@@ -1008,7 +1008,7 @@
 				</div>
 
 				<div class="input-group input-group-sm">
-					<input id="sendText" type="text" class="form-control" placeholder="Type CW message to send..." aria-label="CW Message">
+					<input id="sendText" type="text" class="form-control" placeholder="Type CW message to send..." aria-label="CW Message" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">
 					<button onclick="<?php echo $cw_ws_on ? 'window.sendMyMessage()' : 'sendMyMessage()'; ?>" id="sendButton" type="button" class="btn btn-success">Send</button>
 				</div>
 
