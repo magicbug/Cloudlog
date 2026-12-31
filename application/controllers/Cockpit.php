@@ -197,12 +197,23 @@ class Cockpit extends CI_Controller
 			return $out;
 		};
 
+		$allowed_fields = array('name', 'qth', 'locator', 'pota', 'sota', 'iota', 'wwff', 'tx_pwr', 'prop_mode', 'sat', 'freq_rx', 'comment', 'notes');
+		$qso_fields = array();
+		if (isset($decoded['qsoFields']) && is_array($decoded['qsoFields'])) {
+			foreach ($decoded['qsoFields'] as $f) {
+				if (in_array($f, $allowed_fields, true) && !in_array($f, $qso_fields, true)) {
+					$qso_fields[] = $f;
+				}
+			}
+		}
+
 		$split = in_array($decoded['split'] ?? '5-7', array('5-7', '6-6', '7-5'), true) ? $decoded['split'] : '5-7';
 		$clean = array(
 			'left' => $clean_list($decoded['left']),
 			'right' => $clean_list($decoded['right']),
 			'hidden' => $clean_list($decoded['hidden'] ?? array()),
 			'split' => $split,
+			'qsoFields' => $qso_fields,
 		);
 
 		$this->user_options_model->set_option('cockpit', 'layout', array('value' => json_encode($clean)));

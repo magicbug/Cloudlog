@@ -6,11 +6,19 @@
 
 	var cfg = window.cloudlogCockpitConfig || {};
 	var STORAGE_KEY = 'cloudlog.cockpit.layout.v1';
+	var DEFAULT_QSO_FIELDS = ['name', 'locator', 'pota', 'comment'];
+	var FIELD_PRESETS = {
+		minimal: [],
+		hf: ['name', 'qth', 'locator', 'tx_pwr', 'iota', 'comment'],
+		pota: ['name', 'locator', 'pota', 'sota', 'wwff', 'comment'],
+		sat: ['name', 'locator', 'prop_mode', 'sat', 'freq_rx', 'comment']
+	};
 	var DEFAULT_LAYOUT = {
 		left: ['cat', 'rotator', 'qso', 'session'],
 		right: ['map', 'spots'],
 		hidden: [],
-		split: '5-7'
+		split: '5-7',
+		qsoFields: DEFAULT_QSO_FIELDS.slice()
 	};
 
 	var layout = null;
@@ -54,7 +62,8 @@
 				left: cfg.savedLayout.left.slice(),
 				right: cfg.savedLayout.right.slice(),
 				hidden: Array.isArray(cfg.savedLayout.hidden) ? cfg.savedLayout.hidden.slice() : [],
-				split: cfg.savedLayout.split || '5-7'
+				split: cfg.savedLayout.split || '5-7',
+				qsoFields: Array.isArray(cfg.savedLayout.qsoFields) ? cfg.savedLayout.qsoFields.slice() : DEFAULT_QSO_FIELDS.slice()
 			};
 		}
 		try {
@@ -66,12 +75,25 @@
 						left: parsed.left,
 						right: parsed.right,
 						hidden: Array.isArray(parsed.hidden) ? parsed.hidden : [],
-						split: parsed.split || '5-7'
+						split: parsed.split || '5-7',
+						qsoFields: Array.isArray(parsed.qsoFields) ? parsed.qsoFields : DEFAULT_QSO_FIELDS.slice()
 					};
 				}
 			}
 		} catch (e) {}
 		return JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+	}
+
+	function applyQsoFields() {
+		var enabled = Array.isArray(layout.qsoFields) ? layout.qsoFields : DEFAULT_QSO_FIELDS;
+		document.querySelectorAll('.cockpit-opt-field').forEach(function(el) {
+			var key = el.getAttribute('data-qso-field');
+			var show = enabled.indexOf(key) !== -1;
+			el.classList.toggle('d-none', !show);
+		});
+		document.querySelectorAll('.cockpit-qso-field-toggle').forEach(function(cb) {
+			cb.checked = enabled.indexOf(cb.getAttribute('data-field')) !== -1;
+		});
 	}
 
 	function persistLayout() {
@@ -136,6 +158,8 @@
 				try { mapInst.invalidateSize(); } catch (e) {}
 			}, 120);
 		}
+
+		applyQsoFields();
 
 		if (shouldSave) {
 			persistLayout();
@@ -499,11 +523,7 @@
 
 	function resetQsoForm() {
 		$('#cockpitCallsign').val('');
-		$('#cockpitName').val('');
-		$('#cockpitGrid').val('');
-		$('#cockpitPota').val('');
-		$('#cockpitSota').val('');
-		$('#cockpitComment').val('');
+		$('#cockpitName, #cockpitQth, #cockpitGrid, #cockpitPota, #cockpitSota, #cockpitIota, #cockpitWwff, #cockpitComment, #cockpitNotes').val('');
 		$('#cockpitCountry, #cockpitDxccId, #cockpitCqz, #cockpitItuz, #cockpitContinent').val('');
 		$('#cockpitCallBadge').html('');
 		$('#cockpitCallsign').focus();
@@ -604,6 +624,37 @@
 			layout = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
 			applyLayout(true);
 			toast('Reset cockpit to default layout', 'info');
+		});
+
+		// QSO Entry custom field picker & presets
+		$('#cockpitFieldsBtn').on('click', function() {
+			$('#cockpitFieldsPanel').toggleClass('d-none');
+		});
+
+		$('.cockpit-qso-field-toggle').on('change', function() {
+			var fieldKey = $(this).attr('data-field');
+			if (!Array.isArray(layout.qsoFields)) {
+				layout.qsoFields = DEFAULT_QSO_FIELDS.slice();
+			}
+			if (this.checked) {
+				if (layout.qsoFields.indexOf(fieldKey) === -1) {
+					layout.qsoFields.push(fieldKey);
+				}
+			} else {
+				layout.qsoFields = layout.qsoFields.filter(function(f) { return f !== fieldKey; });
+			}
+			applyQsoFields();
+			persistLayout();
+		});
+
+		$('.cockpit-field-preset').on('click', function() {
+			var preset = $(this).attr('data-preset');
+			if (FIELD_PRESETS.hasOwnProperty(preset)) {
+				layout.qsoFields = FIELD_PRESETS[preset].slice();
+				applyQsoFields();
+				persistLayout();
+				toast('Applied "' + $(this).text() + '" QSO fields', 'info');
+			}
 		});
 
 		// Spot filters & click

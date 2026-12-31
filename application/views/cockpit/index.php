@@ -219,7 +219,38 @@
 			</div>
 			<div class="d-flex align-items-center gap-2">
 				<span id="cockpitCallBadge" class="small text-muted"></span>
+				<button type="button" id="cockpitFieldsBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Choose QSO entry fields">
+					<i class="fas fa-list-check me-1 fa-xs"></i>Fields
+				</button>
 				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
+			</div>
+		</div>
+
+		<!-- Collapsible QSO Field Picker -->
+		<div id="cockpitFieldsPanel" class="border-bottom px-3 py-2 bg-body-tertiary d-none">
+			<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+				<span class="small fw-semibold text-muted">Optional QSO Fields</span>
+				<div class="btn-group btn-group-sm" role="group" aria-label="Field presets">
+					<button type="button" class="btn btn-outline-secondary py-0 px-2 cockpit-field-preset" data-preset="minimal">Minimal</button>
+					<button type="button" class="btn btn-outline-secondary py-0 px-2 cockpit-field-preset" data-preset="hf">HF / DX</button>
+					<button type="button" class="btn btn-outline-secondary py-0 px-2 cockpit-field-preset" data-preset="pota">POTA / SOTA</button>
+					<button type="button" class="btn btn-outline-secondary py-0 px-2 cockpit-field-preset" data-preset="sat">Satellite</button>
+				</div>
+			</div>
+			<div class="d-flex flex-wrap gap-2 small">
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="name"> <span class="form-check-label">Name</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="qth"> <span class="form-check-label">QTH</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="locator"> <span class="form-check-label">Gridsquare</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="pota"> <span class="form-check-label">POTA</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="sota"> <span class="form-check-label">SOTA</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="iota"> <span class="form-check-label">IOTA</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="wwff"> <span class="form-check-label">WWFF</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="tx_pwr"> <span class="form-check-label">TX Power</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="prop_mode"> <span class="form-check-label">Prop Mode</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="sat"> <span class="form-check-label">Satellite</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="freq_rx"> <span class="form-check-label">RX Freq</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="comment"> <span class="form-check-label">Comment</span></label>
+				<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-qso-field-toggle" type="checkbox" data-field="notes"> <span class="form-check-label">Notes</span></label>
 			</div>
 		</div>
 		<form id="cockpitQsoForm" class="card-body py-3 px-3">
@@ -305,25 +336,74 @@
 				</div>
 			</div>
 
-			<div class="row g-2 mb-2">
-				<div class="col-sm-4">
+			<!-- User-Selectable Optional Fields -->
+			<div class="row g-2 mb-2" id="cockpitOptionalFields">
+				<div class="col-sm-6 cockpit-opt-field" data-qso-field="name">
 					<label for="cockpitName" class="form-label small text-muted mb-1">Name</label>
 					<input type="text" class="form-control form-control-sm" id="cockpitName" name="name" placeholder="Operator">
 				</div>
-				<div class="col-sm-4">
+				<div class="col-sm-6 cockpit-opt-field d-none" data-qso-field="qth">
+					<label for="cockpitQth" class="form-label small text-muted mb-1">QTH</label>
+					<input type="text" class="form-control form-control-sm" id="cockpitQth" name="qth" placeholder="City / Location">
+				</div>
+				<div class="col-sm-6 cockpit-opt-field" data-qso-field="locator">
 					<label for="cockpitGrid" class="form-label small text-muted mb-1">Gridsquare</label>
 					<input type="text" class="form-control form-control-sm text-uppercase" id="cockpitGrid" name="locator" placeholder="e.g. IO90LV">
 				</div>
-				<div class="col-sm-4">
-					<label for="cockpitPota" class="form-label small text-muted mb-1">POTA / SOTA</label>
-					<input type="text" class="form-control form-control-sm text-uppercase" id="cockpitPota" name="pota_ref" placeholder="Optional ref">
-					<input type="hidden" id="cockpitSota" name="sota_ref" value="">
+				<div class="col-sm-6 cockpit-opt-field" data-qso-field="pota">
+					<label for="cockpitPota" class="form-label small text-muted mb-1">POTA Ref</label>
+					<input type="text" class="form-control form-control-sm text-uppercase" id="cockpitPota" name="pota_ref" placeholder="e.g. US-2055">
 				</div>
-			</div>
-
-			<div class="mb-3">
-				<label for="cockpitComment" class="form-label small text-muted mb-1">Comment</label>
-				<input type="text" class="form-control form-control-sm" id="cockpitComment" name="comment" placeholder="Notes, QTH, rig...">
+				<div class="col-sm-6 cockpit-opt-field d-none" data-qso-field="sota">
+					<label for="cockpitSota" class="form-label small text-muted mb-1">SOTA Ref</label>
+					<input type="text" class="form-control form-control-sm text-uppercase" id="cockpitSota" name="sota_ref" placeholder="e.g. GM/SS-001">
+				</div>
+				<div class="col-sm-6 cockpit-opt-field d-none" data-qso-field="iota">
+					<label for="cockpitIota" class="form-label small text-muted mb-1">IOTA Ref</label>
+					<input type="text" class="form-control form-control-sm text-uppercase" id="cockpitIota" name="iota_ref" placeholder="e.g. EU-005">
+				</div>
+				<div class="col-sm-6 cockpit-opt-field d-none" data-qso-field="wwff">
+					<label for="cockpitWwff" class="form-label small text-muted mb-1">WWFF Ref</label>
+					<input type="text" class="form-control form-control-sm text-uppercase" id="cockpitWwff" name="wwff_ref" placeholder="e.g. GFF-0001">
+				</div>
+				<div class="col-sm-6 cockpit-opt-field d-none" data-qso-field="tx_pwr">
+					<label for="cockpitTxPwr" class="form-label small text-muted mb-1">TX Power (W)</label>
+					<input type="text" class="form-control form-control-sm" id="cockpitTxPwr" name="transmit_power" placeholder="e.g. 100">
+				</div>
+				<div class="col-sm-6 cockpit-opt-field d-none" data-qso-field="prop_mode">
+					<label for="cockpitPropMode" class="form-label small text-muted mb-1">Propagation Mode</label>
+					<select class="form-select form-select-sm" id="cockpitPropMode" name="prop_mode">
+						<option value=""></option>
+						<option value="SAT">SAT — Satellite</option>
+						<option value="EME">EME — Earth-Moon-Earth</option>
+						<option value="ES">ES — Sporadic E</option>
+						<option value="TR">TR — Tropospheric Ducting</option>
+						<option value="MS">MS — Meteor Scatter</option>
+						<option value="F2">F2 — F2 Reflection</option>
+						<option value="TEP">TEP — Trans-Equatorial</option>
+						<option value="RPT">RPT — Repeater</option>
+					</select>
+				</div>
+				<div class="col-sm-6 cockpit-opt-field d-none" data-qso-field="sat">
+					<label for="cockpitSatName" class="form-label small text-muted mb-1">Satellite Name</label>
+					<input type="text" class="form-control form-control-sm text-uppercase" id="cockpitSatName" name="sat_name" placeholder="e.g. RS-44, SO-50">
+				</div>
+				<div class="col-sm-6 cockpit-opt-field d-none" data-qso-field="sat">
+					<label for="cockpitSatMode" class="form-label small text-muted mb-1">Sat Mode</label>
+					<input type="text" class="form-control form-control-sm text-uppercase" id="cockpitSatMode" name="sat_mode" placeholder="e.g. VU, UV, SX">
+				</div>
+				<div class="col-sm-6 cockpit-opt-field d-none" data-qso-field="freq_rx">
+					<label for="cockpitFreqRx" class="form-label small text-muted mb-1">RX Freq (Hz)</label>
+					<input type="text" class="form-control form-control-sm" id="cockpitFreqRx" name="freq_display_rx" placeholder="Optional">
+				</div>
+				<div class="col-12 cockpit-opt-field" data-qso-field="comment">
+					<label for="cockpitComment" class="form-label small text-muted mb-1">Comment</label>
+					<input type="text" class="form-control form-control-sm" id="cockpitComment" name="comment" placeholder="Notes, QTH, rig...">
+				</div>
+				<div class="col-12 cockpit-opt-field d-none" data-qso-field="notes">
+					<label for="cockpitNotes" class="form-label small text-muted mb-1">Notes</label>
+					<textarea class="form-control form-control-sm" id="cockpitNotes" name="notes" rows="2" placeholder="Private QSO notes..."></textarea>
+				</div>
 			</div>
 
 			<div class="d-flex align-items-center justify-content-between gap-2">
