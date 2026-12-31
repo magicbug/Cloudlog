@@ -151,7 +151,7 @@ class Cockpit extends CI_Controller
 				foreach ($rot_q->result() as $rot) {
 					$rotators[] = array(
 						'id' => (int) $rot->id,
-						'name' => (string) $rot->name,
+						'name' => (string) ($rot->rotator ?? ($rot->name ?? '')),
 						'azimuth' => is_numeric($rot->azimuth) ? round((float) $rot->azimuth, 1) : 0,
 						'elevation' => isset($rot->elevation) && is_numeric($rot->elevation) ? round((float) $rot->elevation, 1) : null,
 						'timestamp' => (string) ($rot->timestamp ?? ''),

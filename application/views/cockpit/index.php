@@ -363,7 +363,7 @@
 				<select id="cockpitRotatorSelect" class="form-select form-select-sm" style="width: auto; max-width: 170px;">
 					<option value="0">None</option>
 					<?php foreach ($rotators as $rot) { ?>
-						<option value="<?php echo (int) $rot->id; ?>"><?php echo htmlspecialchars((string) $rot->name, ENT_QUOTES, 'UTF-8'); ?></option>
+						<option value="<?php echo (int) $rot->id; ?>"><?php echo htmlspecialchars((string) ($rot->rotator ?? ($rot->name ?? ('Rotator #' . (int) $rot->id))), ENT_QUOTES, 'UTF-8'); ?></option>
 					<?php } ?>
 				</select>
 				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
