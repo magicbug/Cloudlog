@@ -118,6 +118,78 @@
 		padding: 0.25rem 0.35rem;
 		text-align: center;
 	}
+	/* Redesigned Cockpit DXCC Summary Grid */
+	.cockpit-dxcc-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+		gap: 0.45rem;
+	}
+	.cockpit-dxcc-tile {
+		border: 1px solid var(--bs-border-color, rgba(128, 128, 128, 0.25));
+		border-radius: 0.4rem;
+		padding: 0.35rem 0.4rem;
+		background: var(--bs-body-bg, transparent);
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		min-height: 58px;
+		transition: border-color 120ms ease, background-color 120ms ease;
+	}
+	.cockpit-dxcc-tile.is-confirmed {
+		background: rgba(25, 135, 84, 0.09);
+		border-color: rgba(25, 135, 84, 0.38);
+	}
+	.cockpit-dxcc-tile.is-worked {
+		background: rgba(245, 158, 11, 0.1);
+		border-color: rgba(245, 158, 11, 0.42);
+	}
+	.cockpit-dxcc-tile.is-needed {
+		opacity: 0.72;
+	}
+	.cockpit-dxcc-tile.is-active-band {
+		box-shadow: 0 0 0 2px var(--bs-primary, #0d6efd);
+		opacity: 1;
+	}
+	.cockpit-dxcc-tile-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-size: 0.78rem;
+		font-weight: 700;
+		line-height: 1.1;
+	}
+	.cockpit-dxcc-modes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 3px;
+	}
+	.cockpit-dxcc-chip {
+		display: inline-block;
+		font-size: 0.68rem;
+		font-weight: 600;
+		line-height: 1.25;
+		padding: 1px 5px;
+		border-radius: 3px;
+		text-decoration: none;
+	}
+	.cockpit-dxcc-chip.is-c {
+		background: #198754;
+		color: #fff;
+	}
+	.cockpit-dxcc-chip.is-w {
+		background: #f59e0b;
+		color: #111;
+	}
+	.cockpit-dxcc-chip:hover {
+		filter: brightness(1.1);
+		color: inherit;
+	}
+	.cockpit-dxcc-chip.is-c:hover {
+		color: #fff;
+	}
+	.cockpit-dxcc-chip.is-w:hover {
+		color: #111;
+	}
 	.cockpit-info-tabs .nav-link {
 		font-size: 0.85rem;
 		padding: 0.25rem 0.6rem;

@@ -1056,12 +1056,145 @@
 			'</div>';
 	}
 
-	function loadDxccSummary(adif) {
+	function renderPrettyDxccSummary(rawHtml, entityName) {
+		var el = document.getElementById('cockpitDxccSummaryContent');
+		if (!el) return;
+
+		var tmp = document.createElement('div');
+		tmp.innerHTML = rawHtml || '';
+		var table = tmp.querySelector('table');
+		if (!table) {
+			el.innerHTML = rawHtml || '<div class="text-muted p-2">No DXCC summary available.</div>';
+			return;
+		}
+
+		// Parse bands from thead
+		var headerCells = Array.from(table.querySelectorAll('thead th'));
+		var bands = headerCells.slice(1).map(function(th) { return th.textContent.trim(); });
+		if (bands.length === 0) {
+			el.innerHTML = rawHtml;
+			return;
+		}
+
+		// Parse modes & statuses per band
+		var bandMap = {};
+		bands.forEach(function(b) {
+			bandMap[b] = { confirmed: [], worked: [], status: 'needed' };
+		});
+
+		table.querySelectorAll('tbody tr').forEach(function(tr) {
+			var cells = Array.from(tr.querySelectorAll('td'));
+			if (cells.length < 2) return;
+			var mode = cells[0].textContent.trim().toUpperCase();
+			for (var i = 1; i < cells.length && i - 1 < bands.length; i++) {
+				var band = bands[i - 1];
+				var td = cells[i];
+				var txt = td.textContent.trim().toUpperCase();
+				var a = td.querySelector('a');
+				var href = a ? a.getAttribute('href') : '';
+				if (txt === 'C') {
+					bandMap[band].confirmed.push({ mode: mode, href: href });
+					bandMap[band].status = 'confirmed';
+				} else if (txt === 'W') {
+					bandMap[band].worked.push({ mode: mode, href: href });
+					if (bandMap[band].status !== 'confirmed') {
+						bandMap[band].status = 'worked';
+					}
+				}
+			}
+		});
+
+		var activeBand = ($('#cockpitBand').val() || '').trim();
+		var activeModeRaw = ($('#cockpitMode').val() || '').trim().toUpperCase();
+		var activeMode = (activeModeRaw === 'USB' || activeModeRaw === 'LSB') ? 'SSB' : activeModeRaw;
+
+		var confirmedBands = 0;
+		var workedBands = 0;
+		var neededBands = 0;
+		bands.forEach(function(b) {
+			if (bandMap[b].status === 'confirmed') confirmedBands++;
+			else if (bandMap[b].status === 'worked') workedBands++;
+			else neededBands++;
+		});
+
+		// Determine current rig band+mode slot status
+		var slotBadgeHtml = '';
+		if (activeBand && bandMap[activeBand]) {
+			var bm = bandMap[activeBand];
+			var hasModeC = bm.confirmed.some(function(x) { return x.mode === activeMode; });
+			var hasModeW = bm.worked.some(function(x) { return x.mode === activeMode; });
+			if (hasModeC) {
+				slotBadgeHtml = '<span class="badge text-bg-success">' + escapeHtml(activeBand + ' ' + activeMode) + ': Confirmed</span>';
+			} else if (hasModeW) {
+				slotBadgeHtml = '<span class="badge text-bg-primary">' + escapeHtml(activeBand + ' ' + activeMode) + ': Worked</span>';
+			} else if (bm.status === 'confirmed' || bm.status === 'worked') {
+				slotBadgeHtml = '<span class="badge text-bg-warning">New Mode on ' + escapeHtml(activeBand) + '</span>';
+			} else {
+				slotBadgeHtml = '<span class="badge text-bg-warning">Needed on ' + escapeHtml(activeBand) + '</span>';
+			}
+		}
+
+		var tilesHtml = bands.map(function(b) {
+			var info = bandMap[b];
+			var isAct = activeBand && b.toLowerCase() === activeBand.toLowerCase();
+			var cls = 'cockpit-dxcc-tile is-' + info.status + (isAct ? ' is-active-band' : '');
+			var icon = info.status === 'confirmed'
+				? '<i class="fas fa-check text-success" title="Confirmed on ' + escapeHtml(b) + '"></i>'
+				: (info.status === 'worked'
+					? '<i class="fas fa-circle text-warning" style="font-size:0.55rem;" title="Worked on ' + escapeHtml(b) + '"></i>'
+					: '<span class="text-muted" style="font-size:0.7rem;">—</span>');
+
+			var chips = '';
+			info.confirmed.forEach(function(item) {
+				chips += item.href
+					? '<a href="' + escapeHtml(item.href) + '" class="cockpit-dxcc-chip is-c" title="' + escapeHtml(b + ' ' + item.mode + ' Confirmed — click to view QSOs') + '">' + escapeHtml(item.mode) + '</a>'
+					: '<span class="cockpit-dxcc-chip is-c">' + escapeHtml(item.mode) + '</span>';
+			});
+			info.worked.forEach(function(item) {
+				chips += item.href
+					? '<a href="' + escapeHtml(item.href) + '" class="cockpit-dxcc-chip is-w" title="' + escapeHtml(b + ' ' + item.mode + ' Worked — click to view QSOs') + '">' + escapeHtml(item.mode) + '</a>'
+					: '<span class="cockpit-dxcc-chip is-w">' + escapeHtml(item.mode) + '</span>';
+			});
+			if (!chips) {
+				chips = '<span class="text-muted" style="font-size:0.7rem;">Needed</span>';
+			}
+
+			return '<div class="' + cls + '">' +
+				'<div class="cockpit-dxcc-tile-head"><span>' + escapeHtml(b) + '</span>' + icon + '</div>' +
+				'<div class="cockpit-dxcc-modes">' + chips + '</div>' +
+			'</div>';
+		}).join('');
+
+		el.innerHTML =
+			'<div class="p-2">' +
+				'<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">' +
+					'<div class="d-flex flex-wrap align-items-center gap-2">' +
+						(entityName ? '<span class="fw-bold text-body">' + escapeHtml(entityName) + '</span>' : '') +
+						slotBadgeHtml +
+					'</div>' +
+					'<div class="d-flex align-items-center gap-2 small text-muted">' +
+						'<span><strong class="text-success">' + confirmedBands + '</strong> Cfm</span>' +
+						'<span><strong class="text-warning">' + workedBands + '</strong> Wkd</span>' +
+						'<span><strong>' + neededBands + '</strong> Need</span>' +
+					'</div>' +
+				'</div>' +
+				'<div class="cockpit-dxcc-grid">' + tilesHtml + '</div>' +
+				'<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 pt-1 border-top text-muted" style="font-size:0.74rem;">' +
+					'<div class="d-flex align-items-center gap-2">' +
+						'<span><span class="cockpit-dxcc-chip is-c">Mode</span> Confirmed</span>' +
+						'<span><span class="cockpit-dxcc-chip is-w">Mode</span> Worked</span>' +
+					'</div>' +
+					'<span>Click any mode pill to view QSOs</span>' +
+				'</div>' +
+			'</div>';
+	}
+
+	function loadDxccSummary(adif, entityName) {
 		var el = document.getElementById('cockpitDxccSummaryContent');
 		if (!el || !adif || !cfg.urls || !cfg.urls.dxccSummary) return;
 		el.innerHTML = '<div class="text-muted p-2">Loading DXCC summary&hellip;</div>';
 		$.post(cfg.urls.dxccSummary, { type: 'dxcc', dxcc: adif }, function(html) {
-			el.innerHTML = html || '<div class="text-muted p-2">No DXCC summary available.</div>';
+			renderPrettyDxccSummary(html, entityName);
 		}).fail(function() {
 			el.innerHTML = '<div class="text-muted p-2">Could not load DXCC summary.</div>';
 		});
@@ -1108,7 +1241,7 @@
 
 				// Load Cloudlog's native DXCC Summary matrix
 				if (res.dxcc.adif) {
-					loadDxccSummary(res.dxcc.adif);
+					loadDxccSummary(res.dxcc.adif, res.dxcc.entity);
 				}
 			}
 			$('#cockpitCallBadge').html(badgeParts.join(' '));
