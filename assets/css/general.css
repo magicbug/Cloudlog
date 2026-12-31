@@ -66,6 +66,7 @@ div.dataTables_scrollBody > table > thead > tr > th {
 	width: 100%;
 	border-color: var(--bs-border-color, #dee2e6);
 	background-color: var(--bs-body-bg, #fff);
+	overflow: visible;
 }
 
 .notes .note-toolbar {
@@ -75,11 +76,17 @@ div.dataTables_scrollBody > table > thead > tr > th {
 
 .notes .note-editing-area .note-editable {
 	min-height: 55vh;
+	height: auto;
+	overflow: visible;
 	padding: 1.5rem;
 	font-size: 1rem;
 	line-height: 1.6;
 	background-color: var(--bs-body-bg, #fff);
 	color: var(--bs-body-color, inherit);
+}
+
+.notes .note-editor .note-codable {
+	min-height: 55vh;
 }
 
 .notes .note-editing-area .note-editable table,
@@ -2036,13 +2043,19 @@ tr.htmx-swapping td {
 .notes-topbar,
 .notes-filter-card,
 .notes-list-card,
-.notes-editor-card,
 .notes-side-card,
 .notes-article-card {
 	border: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.12));
 	border-radius: 0.75rem;
 	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 	overflow: hidden;
+}
+
+.notes-editor-card {
+	border: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.12));
+	border-radius: 0.75rem;
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+	overflow: visible;
 }
 
 .notes-brand-icon {
