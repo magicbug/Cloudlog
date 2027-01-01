@@ -708,12 +708,17 @@ class eqsl extends CI_Controller
 
 	function image($id)
 	{
+		$this->load->model('user_model');
+		$this->load->model('logbook_model');
+		$id = (int) $id;
+		if (!$this->user_model->authorize(2) || !$this->logbook_model->check_qso_is_accessible($id)) {
+			show_404();
+		}
+
 		$this->load->library('electronicqsl');
 		$this->load->model('Eqsl_images');
 
 		if ($this->Eqsl_images->get_image($id) == "No Image") {
-			$this->load->model('logbook_model');
-			$this->load->model('user_model');
 			$qso_query = $this->logbook_model->get_qso($id);
 			$qso = $qso_query->row();
 			$qso_timestamp = strtotime($qso->COL_TIME_ON);
