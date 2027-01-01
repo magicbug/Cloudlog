@@ -263,7 +263,7 @@ class Cockpit extends CI_Controller
 		$unit_label = ($measurement_base === 'M') ? 'mi' : (($measurement_base === 'N') ? 'nmi' : 'km');
 
 		// Cached upstream spot fetch (45s TTL)
-		$raw_spots = $this->cache->get('cockpit_live_spots_v1');
+		$raw_spots = $this->cache->get('cockpit_live_spots_v2');
 		if (!is_array($raw_spots)) {
 			$raw_spots = array();
 
@@ -305,12 +305,15 @@ class Cockpit extends CI_Controller
 				}
 			}
 
-			// 2. SOTA Live Spots
-			$sota_json = $this->fetch_url_fast('https://api2.sota.org.uk/api/spots/25/all');
+			// 2. SOTA Live Spots (api-db2.sota.org.uk)
+			$sota_json = $this->fetch_url_fast('https://api-db2.sota.org.uk/api/spots/25/all/all');
 			if ($sota_json !== null) {
 				$sota_rows = json_decode($sota_json, true);
 				if (is_array($sota_rows)) {
 					foreach (array_slice($sota_rows, 0, 25) as $s) {
+						if (strtoupper((string) ($s['type'] ?? '')) === 'QRT') {
+							continue;
+						}
 						$call = strtoupper(trim((string) ($s['activatorCallsign'] ?? '')));
 						$freq_mhz = is_numeric($s['frequency'] ?? null) ? (float) $s['frequency'] : 0;
 						if ($call === '' || $freq_mhz <= 0) {
@@ -318,12 +321,21 @@ class Cockpit extends CI_Controller
 						}
 						$band = $this->freq_mhz_to_band($freq_mhz);
 						$mode = strtoupper(trim((string) ($s['mode'] ?? 'CW')));
-						$ref = trim(((string) ($s['associationCode'] ?? '')) . '/' . ((string) ($s['summitCode'] ?? '')));
+						$summit_code = trim((string) ($s['summitCode'] ?? ''));
+						$assoc_code = trim((string) ($s['associationCode'] ?? ''));
+						$ref = (strpos($summit_code, '/') !== false || $assoc_code === '')
+							? $summit_code
+							: ($assoc_code . '/' . $summit_code);
 						$ts_raw = trim((string) ($s['timeStamp'] ?? ''));
 						if ($ts_raw !== '' && !preg_match('/(Z|UTC|[+\-]\d{2}:?\d{2})$/i', $ts_raw)) {
 							$ts_raw .= ' UTC';
 						}
 						$ts = $ts_raw !== '' ? strtotime($ts_raw) : time();
+						$sota_comment = trim((string) ($s['comments'] ?? ''));
+						$summit_name = trim((string) ($s['summitName'] ?? ($s['summitDetails'] ?? '')));
+						if ($sota_comment === '' && $summit_name !== '') {
+							$sota_comment = $summit_name;
+						}
 						$raw_spots[] = array(
 							'source' => 'sota',
 							'call' => $call,
@@ -331,9 +343,11 @@ class Cockpit extends CI_Controller
 							'band' => $band,
 							'mode' => $mode,
 							'grid' => '',
+							'lat' => is_numeric($s['latitude'] ?? null) ? (float) $s['latitude'] : null,
+							'lng' => is_numeric($s['longitude'] ?? null) ? (float) $s['longitude'] : null,
 							'ref' => $ref !== '/' ? $ref : '',
 							'name' => trim((string) ($s['activatorName'] ?? '')),
-							'comment' => trim((string) ($s['summitDetails'] ?? ($s['comments'] ?? ''))),
+							'comment' => $sota_comment,
 							'spotter' => strtoupper(trim((string) ($s['callsign'] ?? ''))),
 							'timestamp' => $ts ?: time(),
 						);
@@ -383,7 +397,7 @@ class Cockpit extends CI_Controller
 				return ((int) $b['timestamp']) - ((int) $a['timestamp']);
 			});
 
-			$this->cache->save('cockpit_live_spots_v1', $raw_spots, 45);
+			$this->cache->save('cockpit_live_spots_v2', $raw_spots, 45);
 		}
 
 		// Cross-check worked callsigns & band slots against active logbook
@@ -415,24 +429,31 @@ class Cockpit extends CI_Controller
 			$age_min = max(0, (int) floor(($now - (int) $sp['timestamp']) / 60));
 			$age_str = ($age_min < 60) ? ($age_min . 'm') : (floor($age_min / 60) . 'h');
 
-			$lat = null;
-			$lng = null;
+			$lat = isset($sp['lat']) && is_numeric($sp['lat']) ? (float) $sp['lat'] : null;
+			$lng = isset($sp['lng']) && is_numeric($sp['lng']) ? (float) $sp['lng'] : null;
 			$dist = null;
 			$bearing = null;
-			if (!empty($sp['grid']) && strlen($sp['grid']) >= 4) {
+			if ($lat === null && !empty($sp['grid']) && strlen($sp['grid']) >= 4) {
 				$gloc = $this->qra->qra2latlong($sp['grid']);
 				if (is_array($gloc) && count($gloc) >= 2 && ($gloc[0] != 0 || $gloc[1] != 0)) {
 					$lat = (float) $gloc[0];
 					$lng = (float) $gloc[1];
-					if ($station_grid !== '' && strlen($station_grid) >= 4) {
-						$d = $this->qra->distance($station_grid, $sp['grid'], $measurement_base);
-						if (is_numeric($d) && (float) $d > 0) {
-							$dist = round((float) $d, 0);
-						}
+				}
+			}
+			if ($lat !== null && $lng !== null) {
+				if (!empty($sp['grid']) && $station_grid !== '' && strlen($station_grid) >= 4) {
+					$d = $this->qra->distance($station_grid, $sp['grid'], $measurement_base);
+					if (is_numeric($d) && (float) $d > 0) {
+						$dist = round((float) $d, 0);
 					}
-					if ($home_lat !== null && $home_lng !== null && function_exists('get_bearing')) {
-						$bearing = get_bearing($home_lat, $home_lng, $lat, $lng);
+				} elseif ($home_lat !== null && $home_lng !== null && function_exists('distance')) {
+					$d = distance($home_lat, $home_lng, $lat, $lng, $measurement_base);
+					if (is_numeric($d) && (float) $d > 0) {
+						$dist = round((float) $d, 0);
 					}
+				}
+				if ($home_lat !== null && $home_lng !== null && function_exists('get_bearing')) {
+					$bearing = get_bearing($home_lat, $home_lng, $lat, $lng);
 				}
 			}
 
