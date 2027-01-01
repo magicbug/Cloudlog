@@ -71,10 +71,16 @@ function addQsoToPrintQueue(id) {
 			line += '<td style=\'text-align: center\'>'+cellText(7)+'</td>';
 			line += '<td style=\'text-align: center\'><button onclick="mark_qsl_sent('+id+', \'B\')" class="btn btn-sm btn-success"><i class="fa fa-check"></i></button></td>';
 			line += '<td style=\'text-align: center\'><button onclick="deleteFromQslQueue('+id+')" class="btn btn-sm btn-danger"><i class="fas fa-trash-alt"></i></button></td></td>';
-			line += '<td style=\'text-align: center\'><button onclick="openQsoList('+JSON.stringify(callsignCell)+')" class="btn btn-sm btn-success"><i class="fas fa-search"></i></button></td>';
+			line += '<td style=\'text-align: center\' class="qsl-open-qso-list-cell"></td>';
 			line += '</tr>';
 			$('.table tr:last').after(line);
-			$("#qsolist_"+id).remove();''
+			var $searchBtn = $('<button type="button" class="btn btn-sm btn-success"><i class="fas fa-search"></i></button>');
+			$searchBtn.data('callsign', callsignCell);
+			$searchBtn.on('click', function () {
+				openQsoList($(this).data('callsign'));
+			});
+			$('#qslprint_' + id + ' .qsl-open-qso-list-cell').append($searchBtn);
+			$("#qsolist_"+id).remove();
 		}
 	});
 }
