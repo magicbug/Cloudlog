@@ -127,10 +127,14 @@ class Cockpit extends CI_Controller
 		$this->load->model('cat');
 
 		$radios = array();
-		$cat_q = $this->cat->recent_status();
+		$cat_q = $this->cat->status();
+		$now_utc = time();
 		if ($cat_q && $cat_q->num_rows() > 0) {
 			foreach ($cat_q->result() as $r) {
 				$freq_hz = is_numeric($r->frequency) ? (float) $r->frequency : 0;
+				$ts_str = (string) ($r->timestamp ?? '');
+				$ts_unix = $ts_str !== '' ? strtotime($ts_str . ' UTC') : 0;
+				$is_online = ($ts_unix > 0 && ($now_utc - $ts_unix) <= 900);
 				$radios[] = array(
 					'id' => (int) $r->id,
 					'name' => (string) $r->radio,
@@ -138,7 +142,8 @@ class Cockpit extends CI_Controller
 					'frequency_mhz' => $freq_hz > 0 ? number_format($freq_hz / 1000000, 3, '.', '') : '',
 					'mode' => strtoupper((string) ($r->mode ?? '')),
 					'power' => is_numeric($r->power) ? (float) $r->power : null,
-					'timestamp' => (string) ($r->timestamp ?? ''),
+					'timestamp' => $ts_str,
+					'online' => $is_online,
 				);
 			}
 		}

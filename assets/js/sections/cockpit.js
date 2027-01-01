@@ -56,6 +56,9 @@
 	var draggedId = null;
 
 	var currentVfoKhz = 14285;
+	var catQsyGraceUntil = 0;
+	var lastCatFreqHz = 0;
+	var lastCatMode = '';
 	var bmBand = '20m';
 	var bmZoom = 1;
 	var bmFollowRig = true;
@@ -501,6 +504,7 @@
 		var radioSel = document.getElementById('cockpitRadioSelect');
 		var radioId = radioSel ? parseInt(radioSel.value, 10) : 0;
 		if (radioId > 0 && cfg.urls && cfg.urls.qsy) {
+			catQsyGraceUntil = Date.now() + 4500;
 			$.ajax({
 				url: cfg.urls.qsy,
 				type: 'POST',
@@ -509,7 +513,12 @@
 				success: function(res) {
 					if (res && res.success) {
 						toast('QSY sent: ' + parseFloat(freqMhz).toFixed(3) + ' MHz ' + (mode || ''), 'success');
+					} else {
+						toast((res && res.message) ? ('CAT QSY failed: ' + res.message) : 'CAT QSY failed', 'danger');
 					}
+				},
+				error: function() {
+					toast('Could not send CAT QSY command', 'danger');
 				}
 			});
 		}
@@ -523,23 +532,43 @@
 
 			var catPill = document.getElementById('cockpitCatPill');
 			var radioSel = document.getElementById('cockpitRadioSelect');
-			if (Array.isArray(res.radios) && res.radios.length > 0) {
+			var allRadios = Array.isArray(res.radios) ? res.radios : [];
+			var onlineRadios = allRadios.filter(function(r) { return r.online; });
+
+			if (allRadios.length > 0) {
 				var activeId = radioSel ? parseInt(radioSel.value, 10) : 0;
-				if (activeId === 0 && radioSel && radioSel.options.length > 1) {
-					radioSel.value = String(res.radios[0].id);
-					activeId = res.radios[0].id;
+				// Auto-select first online radio if user hasn't explicitly chosen "None"
+				var savedRadioId = null;
+				try { savedRadioId = localStorage.getItem('cloudlog.cockpit.radioId'); } catch (e) {}
+				if (activeId === 0 && savedRadioId !== '0' && onlineRadios.length > 0 && radioSel) {
+					radioSel.value = String(onlineRadios[0].id);
+					activeId = onlineRadios[0].id;
 					$(radioSel).trigger('change');
 				}
-				var matchedRadio = res.radios.find(function(r) { return r.id === activeId; }) || res.radios[0];
+
+				var matchedRadio = activeId > 0 ? allRadios.find(function(r) { return r.id === activeId; }) : null;
 				if (matchedRadio) {
 					if (catPill) {
-						catPill.className = 'badge text-bg-success';
-						catPill.textContent = 'CAT: ' + matchedRadio.name;
+						if (matchedRadio.online) {
+							catPill.className = 'badge text-bg-success';
+							catPill.textContent = 'CAT: ' + matchedRadio.name;
+						} else {
+							catPill.className = 'badge text-bg-warning';
+							catPill.textContent = 'CAT: ' + matchedRadio.name + ' (stale)';
+						}
 					}
+
+					var inGrace = Date.now() < catQsyGraceUntil;
 					var rigBandDetected = '';
 					var rigModeDetected = '';
-					if (matchedRadio.frequency_mhz) {
+
+					if (!inGrace && matchedRadio.frequency_mhz) {
 						$('#cockpitVfoFreq').text(matchedRadio.frequency_mhz);
+						var freqHzInt = Math.round(matchedRadio.frequency_hz || (parseFloat(matchedRadio.frequency_mhz) * 1000000));
+						if (freqHzInt > 0 && freqHzInt !== lastCatFreqHz) {
+							lastCatFreqHz = freqHzInt;
+							$('#cockpitFreq').val(freqHzInt);
+						}
 						var vKhz = parseFloat(matchedRadio.frequency_mhz) * 1000;
 						if (!isNaN(vKhz) && vKhz > 0) {
 							currentVfoKhz = vKhz;
@@ -548,6 +577,9 @@
 								if (rigBand && rigBand !== 'unknown') {
 									rigBandDetected = rigBand;
 									$('#cockpitCatBand').text(rigBand);
+									if ($('#cockpitBand').val() !== rigBand) {
+										$('#cockpitBand').val(rigBand);
+									}
 									if (bmFollowRig && BAND_RANGES_KHZ[rigBand] && bmBand !== rigBand) {
 										bmBand = rigBand;
 										$('#cockpitBmBand').val(rigBand);
@@ -557,19 +589,38 @@
 							renderBandmap();
 						}
 					}
-					if (matchedRadio.mode) {
+
+					if (!inGrace && matchedRadio.mode) {
 						rigModeDetected = String(matchedRadio.mode).toUpperCase();
 						$('#cockpitCatMode').text(rigModeDetected);
+						var normQsoMode = (rigModeDetected === 'USB' || rigModeDetected === 'LSB') ? 'SSB' : rigModeDetected;
+						if (normQsoMode !== lastCatMode) {
+							lastCatMode = normQsoMode;
+							var modeSel = document.getElementById('cockpitMode');
+							if (modeSel && Array.from(modeSel.options).some(function(o) { return o.value.toUpperCase() === normQsoMode; })) {
+								$('#cockpitMode').val(normQsoMode);
+							}
+							var defRst = (normQsoMode === 'CW') ? '599' : ((normQsoMode === 'FT8' || normQsoMode === 'FT4') ? '-10' : '59');
+							$('#cockpitRstS').val(defRst);
+							$('#cockpitRstR').val(defRst);
+						}
 					}
-					if (spotsFollowRig && (rigBandDetected || rigModeDetected)) {
+
+					if (!inGrace && spotsFollowRig && (rigBandDetected || rigModeDetected)) {
 						syncSpotsFromRig(rigBandDetected, rigModeDetected);
 					}
-					if (rigBandDetected && lastSolarData && solarBandView !== 'none') {
+					if (!inGrace && rigBandDetected && lastSolarData && solarBandView !== 'none') {
 						renderSolarWidget(lastSolarData);
 					}
 					if (matchedRadio.power !== null) {
 						$('#cockpitCatPower').text(matchedRadio.power + ' W');
+						if (!$('#cockpitTxPwr').is(':focus')) {
+							$('#cockpitTxPwr').val(matchedRadio.power);
+						}
 					}
+				} else if (catPill) {
+					catPill.className = 'badge text-bg-secondary';
+					catPill.textContent = 'CAT: Manual';
 				}
 			} else if (catPill) {
 				catPill.className = 'badge text-bg-secondary';
@@ -1512,6 +1563,19 @@
 		renderContinentPresets();
 		updateCompassUI();
 		updateElevationUI();
+		// Restore saved Radio & Rotator selections before first hardware poll
+		try {
+			var savedRadioInit = localStorage.getItem('cloudlog.cockpit.radioId');
+			var radioElInit = document.getElementById('cockpitRadioSelect');
+			if (savedRadioInit !== null && radioElInit && Array.from(radioElInit.options).some(function(o) { return o.value === savedRadioInit; })) {
+				radioElInit.value = savedRadioInit;
+			}
+			var savedRotInit = localStorage.getItem('cloudlog.cockpit.rotatorId');
+			var rotElInit = document.getElementById('cockpitRotatorSelect');
+			if (savedRotInit !== null && rotElInit && Array.from(rotElInit.options).some(function(o) { return o.value === savedRotInit; })) {
+				rotElInit.value = savedRotInit;
+			}
+		} catch (e) {}
 		pollHardware();
 		setInterval(pollHardware, 3000);
 		fetchSpots();
@@ -1872,6 +1936,14 @@
 		});
 
 		$('#cockpitRadioSelect').on('change', function() {
+			try { localStorage.setItem('cloudlog.cockpit.radioId', this.value); } catch (e) {}
+			lastCatFreqHz = 0;
+			lastCatMode = '';
+			pollHardware();
+		});
+
+		$('#cockpitRotatorSelect').on('change', function() {
+			try { localStorage.setItem('cloudlog.cockpit.rotatorId', this.value); } catch (e) {}
 			pollHardware();
 		});
 
