@@ -24,7 +24,7 @@ if ($results) { ?>
                 echo '<tr class="tr'.($i & 1).'">'; ?>
             <td><?php $timestamp = strtotime($row->COL_TIME_ON); echo date($this->config->item('qso_date_format'), $timestamp); ?></td>
             <td>
-                <?php echo str_replace('0', '&Oslash;', html_escape(strtoupper($row->COL_CALL))); ?>
+                <?php echo qso_callsign_html($row->COL_CALL); ?>
             </td>
             <td>
                 <?php echo html_escape($row->COL_SUBMODE==null ? $row->COL_MODE : $row->COL_SUBMODE); ?>

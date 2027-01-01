@@ -7,6 +7,13 @@ if (!function_exists('qso_e')) {
 	}
 }
 
+if (!function_exists('qso_attr')) {
+	function qso_attr($value)
+	{
+		return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+	}
+}
+
 if (!function_exists('qso_contest_tooltip')) {
 	function qso_contest_tooltip($contest_id)
 	{
@@ -21,6 +28,16 @@ if (!function_exists('qso_js_json')) {
 	function qso_js_json($value)
 	{
 		return htmlspecialchars(json_encode($value), ENT_QUOTES, 'UTF-8');
+	}
+}
+
+if (!function_exists('qso_script_json')) {
+	/**
+	 * JSON literal embedded in a &lt;script&gt; block (do not HTML-escape).
+	 */
+	function qso_script_json($value)
+	{
+		return json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 	}
 }
 

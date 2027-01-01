@@ -36,7 +36,7 @@
 
         foreach ($sstvArray->result() as $sstvImage) {
             echo '<tr>';
-            echo '<td style=\'text-align: center\'>' . str_replace("0", "&Oslash;", $sstvImage->COL_CALL) . '</td>';
+            echo '<td style=\'text-align: center\'>' . qso_callsign_html($sstvImage->COL_CALL) . '</td>';
             echo '<td style=\'text-align: center\'>';
             echo $sstvImage->COL_SUBMODE == null ? $sstvImage->COL_MODE : $sstvImage->COL_SUBMODE;
             echo '</td>';

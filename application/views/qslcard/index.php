@@ -68,26 +68,26 @@ $qsl_count = count($qsl_rows);
 						</thead>
 						<tbody>
 							<?php foreach ($qsl_rows as $qsl) {
-								$call_display = str_replace("0", "&Oslash;", htmlspecialchars($qsl->COL_CALL));
-								$call_js = htmlspecialchars($qsl->COL_CALL, ENT_QUOTES);
-								$file_js = htmlspecialchars($qsl->filename, ENT_QUOTES);
+								$call_display = qso_callsign_html($qsl->COL_CALL);
+								$call_js_attr = qso_js_json($qsl->COL_CALL);
+								$file_js_attr = qso_js_json($qsl->filename);
 								$mode_display = $qsl->COL_SUBMODE == null ? $qsl->COL_MODE : $qsl->COL_SUBMODE;
 								$timestamp = strtotime($qsl->COL_TIME_ON);
 								$band_display = $qsl->COL_SAT_NAME != null ? $qsl->COL_SAT_NAME : strtolower($qsl->COL_BAND);
 							?>
 								<tr>
 									<td class="fw-bold font-monospace"><?php echo $call_display; ?></td>
-									<td><span class="badge text-bg-primary bg-opacity-75 font-monospace"><?php echo htmlspecialchars($band_display); ?></span></td>
-									<td><?php echo htmlspecialchars($mode_display); ?></td>
+									<td><span class="badge text-bg-primary bg-opacity-75 font-monospace"><?php echo qso_e($band_display); ?></span></td>
+									<td><?php echo qso_e($mode_display); ?></td>
 									<td class="font-monospace"><?php echo date($custom_date_format, $timestamp); ?></td>
 									<td class="font-monospace"><?php echo date('H:i', $timestamp); ?></td>
 									<td class="small text-body-secondary font-monospace"><?php echo htmlspecialchars($qsl->filename); ?></td>
 									<td id="<?php echo (int)$qsl->id; ?>" class="text-end text-nowrap">
 										<div class="btn-group btn-group-sm" role="group">
-											<button type="button" onclick="viewQsl('<?php echo $file_js; ?>', '<?php echo $call_js; ?>')" class="btn btn-outline-primary" title="View QSL Card">
+											<button type="button" onclick="viewQsl(<?php echo $file_js_attr; ?>, <?php echo $call_js_attr; ?>)" class="btn btn-outline-primary" title="View QSL Card">
 												<i class="fas fa-eye me-1"></i>View
 											</button>
-											<button type="button" onclick="addQsosToQsl('<?php echo $file_js; ?>')" class="btn btn-outline-success" title="Attach this card to more QSOs">
+											<button type="button" onclick="addQsosToQsl(<?php echo $file_js_attr; ?>)" class="btn btn-outline-success" title="Attach this card to more QSOs">
 												<i class="fas fa-link me-1"></i>Add QSOs
 											</button>
 											<button type="button" onclick="deleteQsl('<?php echo (int)$qsl->id; ?>')" class="btn btn-outline-danger" title="Delete QSL Card">
@@ -106,33 +106,33 @@ $qsl_count = count($qsl_rows);
 		<!-- Gallery Grid View -->
 		<div class="row g-3 d-none" id="qsl-grid-view">
 			<?php foreach ($qsl_rows as $qsl) {
-				$call_display = str_replace("0", "&Oslash;", htmlspecialchars($qsl->COL_CALL));
-				$call_js = htmlspecialchars($qsl->COL_CALL, ENT_QUOTES);
-				$file_js = htmlspecialchars($qsl->filename, ENT_QUOTES);
+				$call_display = qso_callsign_html($qsl->COL_CALL);
+				$call_js_attr = qso_js_json($qsl->COL_CALL);
+				$file_js_attr = qso_js_json($qsl->filename);
 				$mode_display = $qsl->COL_SUBMODE == null ? $qsl->COL_MODE : $qsl->COL_SUBMODE;
 				$timestamp = strtotime($qsl->COL_TIME_ON);
 				$band_display = $qsl->COL_SAT_NAME != null ? $qsl->COL_SAT_NAME : strtolower($qsl->COL_BAND);
 			?>
 				<div class="col-12 col-sm-6 col-lg-4 col-xl-3">
 					<div class="card qsl-gallery-card h-100">
-						<div class="qsl-thumb-wrap" onclick="viewQsl('<?php echo $file_js; ?>', '<?php echo $call_js; ?>')" role="button" tabindex="0">
-							<img src="<?php echo base_url('assets/qslcard/' . rawurlencode($qsl->filename)); ?>" alt="QSL card for <?php echo $call_js; ?>" class="qsl-thumb-img" loading="lazy">
+						<div class="qsl-thumb-wrap" onclick="viewQsl(<?php echo $file_js_attr; ?>, <?php echo $call_js_attr; ?>)" role="button" tabindex="0">
+							<img src="<?php echo base_url('assets/qslcard/' . rawurlencode($qsl->filename)); ?>" alt="QSL card for <?php echo qso_attr($qsl->COL_CALL); ?>" class="qsl-thumb-img" loading="lazy">
 						</div>
 						<div class="card-body py-2 px-3">
 							<div class="d-flex align-items-center justify-content-between gap-1">
 								<span class="fw-bold font-monospace"><?php echo $call_display; ?></span>
-								<span class="badge text-bg-primary bg-opacity-75 font-monospace"><?php echo htmlspecialchars($band_display); ?> &middot; <?php echo htmlspecialchars($mode_display); ?></span>
+								<span class="badge text-bg-primary bg-opacity-75 font-monospace"><?php echo qso_e($band_display); ?> &middot; <?php echo qso_e($mode_display); ?></span>
 							</div>
 							<div class="small text-body-secondary font-monospace mt-1">
 								<?php echo date($custom_date_format, $timestamp); ?> <?php echo date('H:i', $timestamp); ?> UTC
 							</div>
 						</div>
 						<div class="card-footer py-2 px-3 d-flex align-items-center justify-content-between gap-1">
-							<button type="button" onclick="viewQsl('<?php echo $file_js; ?>', '<?php echo $call_js; ?>')" class="btn btn-sm btn-outline-primary">
+							<button type="button" onclick="viewQsl(<?php echo $file_js_attr; ?>, <?php echo $call_js_attr; ?>)" class="btn btn-sm btn-outline-primary">
 								<i class="fas fa-eye me-1"></i>View
 							</button>
 							<div class="d-flex gap-1">
-								<button type="button" onclick="addQsosToQsl('<?php echo $file_js; ?>')" class="btn btn-sm btn-outline-success" title="Add QSOs">
+								<button type="button" onclick="addQsosToQsl(<?php echo $file_js_attr; ?>)" class="btn btn-sm btn-outline-success" title="Add QSOs">
 									<i class="fas fa-link"></i>
 								</button>
 								<button type="button" onclick="deleteQsl('<?php echo (int)$qsl->id; ?>')" class="btn btn-sm btn-outline-danger" title="Delete">

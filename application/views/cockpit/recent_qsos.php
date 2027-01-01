@@ -17,7 +17,7 @@ $rows = (!empty($recent_qsos) && is_object($recent_qsos) && $recent_qsos->num_ro
 						<td class="ps-3 text-muted text-nowrap"><?php echo $ts ? date('H:i', $ts) . 'Z' : '—'; ?></td>
 						<td class="text-nowrap">
 							<a href="javascript:displayQso(<?php echo (int) $row->COL_PRIMARY_KEY; ?>)" class="fw-bold text-decoration-none">
-								<?php echo str_replace('0', '&Oslash;', htmlspecialchars(strtoupper((string) $row->COL_CALL), ENT_QUOTES, 'UTF-8')); ?>
+								<?php echo qso_callsign_html($row->COL_CALL); ?>
 							</a>
 						</td>
 						<td class="text-nowrap"><span class="badge text-bg-light border text-body"><?php echo htmlspecialchars((string) $band_disp, ENT_QUOTES, 'UTF-8'); ?></span></td>

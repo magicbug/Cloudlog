@@ -434,7 +434,7 @@
 				<i class="fas fa-map-marker-alt text-primary"></i>
 				<span class="fw-semibold"><?php echo htmlspecialchars($station_profile_name, ENT_QUOTES, 'UTF-8'); ?></span>
 				<span class="text-muted">&middot;</span>
-				<span><?php echo str_replace('0', '&Oslash;', htmlspecialchars($station_callsign, ENT_QUOTES, 'UTF-8')); ?></span>
+				<span><?php echo qso_callsign_html($station_callsign); ?></span>
 				<?php if ($station_grid !== '') { ?>
 					<span class="text-muted">&middot;</span>
 					<span><?php echo htmlspecialchars($station_grid, ENT_QUOTES, 'UTF-8'); ?></span>
@@ -537,7 +537,7 @@
 							<div class="text-start">
 								<div class="fw-semibold"><?php echo htmlspecialchars($sp_name ?: $sp_call, ENT_QUOTES, 'UTF-8'); ?></div>
 								<div class="small text-muted">
-									<?php echo str_replace('0', '&Oslash;', htmlspecialchars($sp_call, ENT_QUOTES, 'UTF-8')); ?>
+									<?php echo qso_callsign_html($sp_call); ?>
 									<?php if ($sp_grid !== '') { ?> &middot; <?php echo htmlspecialchars($sp_grid, ENT_QUOTES, 'UTF-8'); ?><?php } ?>
 									<?php if ($sp_country !== '') { ?> &middot; <?php echo htmlspecialchars(ucwords(strtolower($sp_country)), ENT_QUOTES, 'UTF-8'); ?><?php } ?>
 								</div>

@@ -109,7 +109,7 @@ $format_dt = function ($val) {
 					<tbody class="small">
 						<?php foreach ($lotw_certs as $cert) { ?>
 							<tr>
-								<td class="ps-3 font-monospace fw-bold"><?php echo str_replace('0', '&Oslash;', htmlspecialchars($cert['callsign'], ENT_QUOTES, 'UTF-8')); ?></td>
+								<td class="ps-3 font-monospace fw-bold"><?php echo qso_callsign_html($cert['callsign']); ?></td>
 								<td><?php echo htmlspecialchars($cert['dxcc'], ENT_QUOTES, 'UTF-8'); ?></td>
 								<td class="font-monospace"><?php echo htmlspecialchars($cert['date_expires'] ?: '—', ENT_QUOTES, 'UTF-8'); ?></td>
 								<td class="text-muted"><?php echo $format_dt($cert['last_upload']); ?></td>

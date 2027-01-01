@@ -33,7 +33,7 @@ $status_labels = array(
 						<span class="badge text-bg-light border text-body py-2 px-2">
 							<strong><?php echo htmlspecialchars($sb['name'], ENT_QUOTES, 'UTF-8'); ?></strong>
 							<?php if ($sb['callsign'] !== '') { ?>
-								<span class="text-muted">(<?php echo str_replace('0', '&Oslash;', htmlspecialchars($sb['callsign'], ENT_QUOTES, 'UTF-8')); ?>)</span>
+								<span class="text-muted">(<?php echo qso_callsign_html($sb['callsign']); ?>)</span>
 							<?php } ?>
 							: <span class="text-warning fw-bold"><?php echo number_format((int) $sb['count']); ?></span>
 						</span>
@@ -76,7 +76,7 @@ $status_labels = array(
 							<td class="text-nowrap text-muted"><?php echo $ts ? date('Y-m-d H:i', $ts) : '—'; ?></td>
 							<td class="text-nowrap">
 								<a href="javascript:displayQso(<?php echo (int) $q->COL_PRIMARY_KEY; ?>)" class="fw-bold text-decoration-none">
-									<?php echo str_replace('0', '&Oslash;', htmlspecialchars(strtoupper((string) $q->COL_CALL), ENT_QUOTES, 'UTF-8')); ?>
+									<?php echo qso_callsign_html($q->COL_CALL); ?>
 								</a>
 							</td>
 							<td class="text-nowrap"><?php echo htmlspecialchars((string) $band_disp, ENT_QUOTES, 'UTF-8'); ?></td>
