@@ -44,5 +44,16 @@ RUN printf '%s\n' \
     'max_input_time = 300' \
     > /usr/local/etc/php/conf.d/uploads.ini
 
+# Deny dotfiles, compose files, and shell scripts at the web root
+RUN printf '%s\n' \
+    '<FilesMatch "^\.|^(Dockerfile.*|docker-compose.*|.*\.sh)$">' \
+    '    Require all denied' \
+    '</FilesMatch>' \
+    '<DirectoryMatch "/\.git">' \
+    '    Require all denied' \
+    '</DirectoryMatch>' \
+    > /etc/apache2/conf-available/cloudlog-private-files.conf \
+    && a2enconf cloudlog-private-files
+
 # Expose port 80
 EXPOSE 80

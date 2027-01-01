@@ -13,6 +13,12 @@ RewriteRule ^(.*)$ /index.php?/$1 "[L,QSA,B= ?,BNP]"
 
 RedirectMatch 404 ^/\.git
 
+<IfModule mod_authz_core.c>
+    <FilesMatch "^\.|^(Dockerfile.*|docker-compose.*|.*\.sh)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
 # Compress text, CSS, JS, JSON, GeoJSON, and SVG responses when mod_deflate is available
 <IfModule mod_deflate.c>
     AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css
