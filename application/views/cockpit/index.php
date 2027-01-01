@@ -12,6 +12,12 @@
 		opacity: 0.45;
 		border-style: dashed;
 	}
+	.cockpit-widget.cockpit-drop-before {
+		box-shadow: 0 -4px 0 0 var(--bs-primary, #0d6efd);
+	}
+	.cockpit-widget.cockpit-drop-after {
+		box-shadow: 0 4px 0 0 var(--bs-primary, #0d6efd);
+	}
 	.cockpit-drop-zone {
 		min-height: 220px;
 		transition: background-color 140ms ease, outline-color 140ms ease;

@@ -1528,11 +1528,42 @@
 			}
 		});
 
-		// Drag & Drop
+		// Drag & Drop with precise before/after visual insertion indicators
+		var currentDropTarget = null;
+
+		function clearDropIndicators() {
+			document.querySelectorAll('.cockpit-widget.cockpit-drop-before, .cockpit-widget.cockpit-drop-after').forEach(function(el) {
+				el.classList.remove('cockpit-drop-before', 'cockpit-drop-after');
+			});
+			document.querySelectorAll('.cockpit-drop-zone.is-over').forEach(function(el) {
+				el.classList.remove('is-over');
+			});
+		}
+
+		function computeDropTarget(zone, clientY) {
+			var col = zone.getAttribute('data-col');
+			var widgets = Array.from(zone.querySelectorAll(':scope > .cockpit-widget')).filter(function(el) {
+				return el.getAttribute('data-widget-id') !== draggedId;
+			});
+			if (widgets.length === 0) {
+				return { col: col, targetEl: null, targetId: null, position: 'end' };
+			}
+			for (var i = 0; i < widgets.length; i++) {
+				var rect = widgets[i].getBoundingClientRect();
+				var mid = rect.top + rect.height / 2;
+				if (clientY < mid) {
+					return { col: col, targetEl: widgets[i], targetId: widgets[i].getAttribute('data-widget-id'), position: 'before' };
+				}
+			}
+			var lastEl = widgets[widgets.length - 1];
+			return { col: col, targetEl: lastEl, targetId: lastEl.getAttribute('data-widget-id'), position: 'after' };
+		}
+
 		document.addEventListener('dragstart', function(e) {
 			var w = e.target.closest('.cockpit-widget');
 			if (!w) return;
 			draggedId = w.getAttribute('data-widget-id');
+			currentDropTarget = null;
 			w.classList.add('is-dragging');
 			document.body.classList.add('cockpit-is-dragging');
 			e.dataTransfer.effectAllowed = 'move';
@@ -1542,38 +1573,50 @@
 		document.addEventListener('dragend', function() {
 			document.body.classList.remove('cockpit-is-dragging');
 			document.querySelectorAll('.cockpit-widget.is-dragging').forEach(function(el) { el.classList.remove('is-dragging'); });
-			document.querySelectorAll('.cockpit-drop-zone.is-over').forEach(function(el) { el.classList.remove('is-over'); });
+			clearDropIndicators();
 			draggedId = null;
+			currentDropTarget = null;
 		});
 
 		document.querySelectorAll('.cockpit-drop-zone').forEach(function(zone) {
 			zone.addEventListener('dragover', function(e) {
 				if (!draggedId) return;
 				e.preventDefault();
+				clearDropIndicators();
 				zone.classList.add('is-over');
+				currentDropTarget = computeDropTarget(zone, e.clientY);
+				if (currentDropTarget.targetEl) {
+					currentDropTarget.targetEl.classList.add(
+						currentDropTarget.position === 'before' ? 'cockpit-drop-before' : 'cockpit-drop-after'
+					);
+				}
 			});
 			zone.addEventListener('dragleave', function(e) {
 				if (!zone.contains(e.relatedTarget)) {
 					zone.classList.remove('is-over');
+					zone.querySelectorAll('.cockpit-drop-before, .cockpit-drop-after').forEach(function(el) {
+						el.classList.remove('cockpit-drop-before', 'cockpit-drop-after');
+					});
 				}
 			});
 			zone.addEventListener('drop', function(e) {
 				e.preventDefault();
-				zone.classList.remove('is-over');
 				if (!draggedId) return;
-				var col = zone.getAttribute('data-col');
-				var overWidget = e.target.closest('.cockpit-widget');
-				var overId = overWidget ? overWidget.getAttribute('data-widget-id') : null;
+				var target = computeDropTarget(zone, e.clientY);
+				clearDropIndicators();
 
 				layout.left = layout.left.filter(function(id) { return id !== draggedId; });
 				layout.middle = layout.middle.filter(function(id) { return id !== draggedId; });
 				layout.right = layout.right.filter(function(id) { return id !== draggedId; });
-				var dest = (col === 'left') ? layout.left : ((col === 'middle') ? layout.middle : layout.right);
-				if (overId && overId !== draggedId && dest.indexOf(overId) !== -1) {
-					dest.splice(dest.indexOf(overId), 0, draggedId);
+
+				var dest = (target.col === 'left') ? layout.left : ((target.col === 'middle') ? layout.middle : layout.right);
+				if (target.targetId && dest.indexOf(target.targetId) !== -1) {
+					var idx = dest.indexOf(target.targetId);
+					dest.splice(target.position === 'after' ? idx + 1 : idx, 0, draggedId);
 				} else {
 					dest.push(draggedId);
 				}
+				currentDropTarget = null;
 				applyLayout(true);
 				toast('Cockpit layout saved', 'success');
 			});
