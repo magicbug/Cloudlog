@@ -491,7 +491,7 @@ class Backup extends CI_Controller {
 
 		$data['qsos'] = $this->adif_data->export_all($key);
 
-		$data['filename'] = 'backup/logbook'. date('_Y_m_d_H_i_s') .'.adi';
+		$data['filename'] = 'backup/logbook'. date('_Y_m_d_H_i_s') . '_' . bin2hex(random_bytes(16)) . '.adi';
 		
 		if ( ! write_file($data['filename'], $this->load->view('backup/exportall', $data, true)))
 		{
