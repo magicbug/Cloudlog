@@ -61,6 +61,8 @@
 	var lastCatMode = '';
 	var lastHardwareRadios = [];
 	var lastHardwareRotators = [];
+	var autoSelectedRadioOnce = false;
+	var autoSelectedRotatorOnce = false;
 	var bmBand = '20m';
 	var bmZoom = 1;
 	var bmFollowRig = true;
@@ -535,7 +537,8 @@
 			var activeId = radioSel ? parseInt(radioSel.value, 10) : 0;
 			var savedRadioId = null;
 			try { savedRadioId = localStorage.getItem('cloudlog.cockpit.radioId'); } catch (e) {}
-			if (activeId === 0 && savedRadioId !== '0' && onlineRadios.length > 0 && radioSel) {
+			if (!autoSelectedRadioOnce && activeId === 0 && savedRadioId === null && onlineRadios.length > 0 && radioSel) {
+				autoSelectedRadioOnce = true;
 				radioSel.value = String(onlineRadios[0].id);
 				activeId = onlineRadios[0].id;
 				$(radioSel).trigger('change');
@@ -627,7 +630,8 @@
 			var rotId = rotSel ? parseInt(rotSel.value, 10) : 0;
 			var savedRotId = null;
 			try { savedRotId = localStorage.getItem('cloudlog.cockpit.rotatorId'); } catch (e) {}
-			if (rotId === 0 && savedRotId !== '0' && rotSel && rotSel.options.length > 1) {
+			if (!autoSelectedRotatorOnce && rotId === 0 && savedRotId === null && rotSel && rotSel.options.length > 1) {
+				autoSelectedRotatorOnce = true;
 				rotSel.value = String(allRotators[0].id);
 				rotId = allRotators[0].id;
 			}
@@ -1943,6 +1947,7 @@
 		});
 
 		$('#cockpitRadioSelect').on('change', function() {
+			autoSelectedRadioOnce = true;
 			try { localStorage.setItem('cloudlog.cockpit.radioId', this.value); } catch (e) {}
 			catQsyGraceUntil = 0;
 			lastCatFreqHz = 0;
@@ -1954,6 +1959,7 @@
 		});
 
 		$('#cockpitRotatorSelect').on('change', function() {
+			autoSelectedRotatorOnce = true;
 			try { localStorage.setItem('cloudlog.cockpit.rotatorId', this.value); } catch (e) {}
 			if (lastHardwareRotators.length > 0) {
 				applyHardwareState(lastHardwareRadios, lastHardwareRotators);
