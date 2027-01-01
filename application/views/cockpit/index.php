@@ -311,6 +311,103 @@
 		vertical-align: -1px;
 		border: 1px solid rgba(255, 255, 255, 0.28);
 	}
+	/* Solar & Propagation Widget */
+	.cockpit-solar-strip {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		border: 1px solid var(--bs-border-color, rgba(128, 128, 128, 0.25));
+		border-radius: 0.45rem;
+		overflow: hidden;
+		background: var(--bs-tertiary-bg, rgba(128, 128, 128, 0.06));
+	}
+	.cockpit-solar-stat {
+		padding: 0.45rem 0.25rem;
+		text-align: center;
+		border-right: 1px solid var(--bs-border-color, rgba(128, 128, 128, 0.2));
+	}
+	.cockpit-solar-stat:last-child {
+		border-right: 0;
+	}
+	.cockpit-solar-stat-label {
+		font-size: 0.7rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+		color: var(--bs-secondary-color, #6c757d);
+		line-height: 1.1;
+	}
+	.cockpit-solar-stat-val {
+		font-size: 1.15rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+		line-height: 1.25;
+		margin-top: 2px;
+	}
+	.cockpit-solar-matrix {
+		width: 100%;
+		border-collapse: separate;
+		border-spacing: 3px;
+		table-layout: fixed;
+	}
+	.cockpit-solar-matrix th {
+		font-size: 0.75rem;
+		font-weight: 700;
+		text-align: center;
+		padding: 0.2rem 0.1rem;
+		color: var(--bs-secondary-color, #6c757d);
+	}
+	.cockpit-solar-matrix th.is-active-band {
+		color: var(--bs-primary, #0d6efd);
+		border-bottom: 2px solid var(--bs-primary, #0d6efd);
+	}
+	.cockpit-solar-matrix td.cockpit-solar-rowlbl {
+		font-size: 0.74rem;
+		font-weight: 600;
+		white-space: nowrap;
+		padding: 0.25rem 0.35rem 0.25rem 0;
+		color: var(--bs-secondary-color, #6c757d);
+		width: 52px;
+	}
+	.cockpit-solar-matrix tr.is-now-row td.cockpit-solar-rowlbl {
+		color: var(--bs-body-color, inherit);
+		font-weight: 700;
+	}
+	.cockpit-solar-cell {
+		text-align: center;
+		border-radius: 0.3rem;
+		padding: 0.28rem 0.1rem;
+		font-size: 0.72rem;
+		font-weight: 700;
+		line-height: 1.1;
+		opacity: 0.58;
+	}
+	.cockpit-solar-matrix tr.is-now-row .cockpit-solar-cell {
+		opacity: 1;
+	}
+	.cockpit-solar-cell.is-good {
+		background: rgba(25, 135, 84, 0.22);
+		color: #20c997;
+		border: 1px solid rgba(25, 135, 84, 0.45);
+	}
+	.cockpit-solar-cell.is-fair {
+		background: rgba(245, 158, 11, 0.2);
+		color: #f59e0b;
+		border: 1px solid rgba(245, 158, 11, 0.42);
+	}
+	.cockpit-solar-cell.is-poor {
+		background: rgba(220, 53, 69, 0.16);
+		color: #e35d6a;
+		border: 1px solid rgba(220, 53, 69, 0.35);
+	}
+	.cockpit-solar-cell.is-active-band {
+		box-shadow: 0 0 0 1.5px var(--bs-primary, #0d6efd);
+		opacity: 1;
+	}
+	@media (prefers-color-scheme: light) {
+		.cockpit-solar-cell.is-good { color: #146c43; }
+		.cockpit-solar-cell.is-fair { color: #996500; }
+		.cockpit-solar-cell.is-poor { color: #b02a37; }
+	}
 </style>
 
 <div class="container-fluid px-3 px-lg-4 cockpit-page" id="cockpitRoot">
@@ -348,6 +445,7 @@
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="session" checked> <span class="form-check-label">Recent QSOs</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="map" checked> <span class="form-check-label">Greyline Map</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="spots" checked> <span class="form-check-label">Live Spots</span></label>
+					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="solar" checked> <span class="form-check-label">Solar</span></label>
 					<label class="form-check form-check-inline mb-0"><input class="form-check-input cockpit-widget-toggle" type="checkbox" data-widget="bandmap"> <span class="form-check-label">Bandmap</span></label>
 				</div>
 
@@ -1117,6 +1215,27 @@
 		<?php } ?>
 	</div>
 
+	<!-- 10. Solar & Propagation Widget -->
+	<div class="card cockpit-widget" data-widget-id="solar">
+		<div class="card-header py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<div class="d-flex align-items-center gap-2">
+				<span class="cockpit-drag-handle" title="Drag to reorder">⋮⋮</span>
+				<span class="fw-semibold">Solar &amp; Propagation</span>
+				<span id="cockpitSolarDayBadge" class="badge text-bg-light border text-body d-none"></span>
+			</div>
+			<div class="d-flex align-items-center gap-2">
+				<span id="cockpitSolarGrid" class="small text-muted"><?php echo htmlspecialchars($station_grid ?: 'IO91', ENT_QUOTES, 'UTF-8'); ?></span>
+				<button type="button" id="cockpitRefreshSolarBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Refresh solar &amp; band conditions">
+					<i class="fas fa-sync-alt fa-xs"></i>
+				</button>
+				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
+			</div>
+		</div>
+		<div id="cockpitSolarBody" class="card-body py-2 px-3 small">
+			<div class="text-muted py-2 text-center">Loading solar indices &amp; HF band conditions&hellip;</div>
+		</div>
+	</div>
+
 </div>
 
 <script>
@@ -1137,6 +1256,7 @@ window.cloudlogCockpitConfig = <?php echo json_encode(array(
 	'urls' => array(
 		'hardware' => site_url('cockpit/hardware_json'),
 		'spots' => site_url('cockpit/spots_json'),
+		'solar' => site_url('cockpit/solar_json'),
 		'recentQsos' => site_url('cockpit/recent_qsos'),
 		'saveLayout' => site_url('cockpit/save_layout'),
 		'saveQso' => site_url('qso/saveqso'),

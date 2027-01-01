@@ -13,7 +13,7 @@
 		pota: ['name', 'locator', 'pota', 'sota', 'wwff', 'comment'],
 		sat: ['name', 'locator', 'prop_mode', 'sat', 'freq_rx', 'comment']
 	};
-	var ALL_WIDGET_IDS = ['cat', 'rotator', 'qso', 'cw', 'remote_audio', 'session', 'map', 'spots', 'bandmap'];
+	var ALL_WIDGET_IDS = ['cat', 'rotator', 'qso', 'cw', 'remote_audio', 'session', 'map', 'spots', 'solar', 'bandmap'];
 	var defaultHidden = ['bandmap'];
 	if (!cfg.isWinkeyEnabled) defaultHidden.push('cw');
 	if (!cfg.isRemoteOperationEnabled) defaultHidden.push('remote_audio');
@@ -24,7 +24,7 @@
 	var DEFAULT_LAYOUT = {
 		left: ['cat', 'rotator', 'qso', 'cw', 'remote_audio', 'session'],
 		middle: [],
-		right: ['map', 'spots', 'bandmap'],
+		right: ['solar', 'map', 'spots', 'bandmap'],
 		hidden: defaultHidden,
 		split: '5-7',
 		qsoFields: DEFAULT_QSO_FIELDS.slice()
@@ -32,7 +32,7 @@
 	var THREE_COL_BANDMAP_LAYOUT = {
 		left: ['bandmap'],
 		middle: ['cat', 'rotator', 'qso', 'cw', 'remote_audio', 'session'],
-		right: ['map', 'spots'],
+		right: ['solar', 'map', 'spots'],
 		hidden: threeColHidden,
 		split: '3-4-5'
 	};
@@ -1052,6 +1052,121 @@
 		});
 	}
 
+	var lastSolarData = null;
+
+	function solarCellClass(cond) {
+		var c = String(cond || '').toLowerCase();
+		if (c === 'good') return 'is-good';
+		if (c === 'fair') return 'is-fair';
+		return 'is-poor';
+	}
+
+	function renderSolarWidget(solar) {
+		var body = document.getElementById('cockpitSolarBody');
+		var dayBadge = document.getElementById('cockpitSolarDayBadge');
+		var gridEl = document.getElementById('cockpitSolarGrid');
+		if (!body) return;
+		if (!solar) {
+			body.innerHTML = '<div class="text-muted py-2 text-center">Solar data currently unavailable.</div>';
+			return;
+		}
+		lastSolarData = solar;
+
+		var sfi = solar.solarflux !== undefined ? String(solar.solarflux) : '—';
+		var ssn = solar.sunspots !== undefined ? String(solar.sunspots) : '—';
+		var kVal = solar.kindex !== undefined ? parseFloat(solar.kindex) : NaN;
+		var aVal = solar.aindex !== undefined ? parseFloat(solar.aindex) : NaN;
+		var xray = solar.xray ? String(solar.xray) : '—';
+		var kCls = isNaN(kVal) ? '' : (kVal <= 2 ? 'text-success' : (kVal <= 4 ? 'text-warning' : 'text-danger'));
+		var aCls = isNaN(aVal) ? '' : (aVal < 15 ? 'text-success' : (aVal < 30 ? 'text-warning' : 'text-danger'));
+		var xChar = xray.charAt(0).toUpperCase();
+		var xCls = (xChar === 'A' || xChar === 'B') ? 'text-success' : (xChar === 'C' ? 'text-warning' : ((xChar === 'M' || xChar === 'X') ? 'text-danger' : ''));
+
+		var localIsDay = solar.meta && typeof solar.meta.local_is_day === 'boolean' ? solar.meta.local_is_day : null;
+		if (dayBadge) {
+			if (localIsDay !== null) {
+				dayBadge.classList.remove('d-none');
+				dayBadge.innerHTML = localIsDay ? '<i class="fas fa-sun text-warning me-1"></i>Day' : '<i class="fas fa-moon text-info me-1"></i>Night';
+			} else {
+				dayBadge.classList.add('d-none');
+			}
+		}
+		if (gridEl && solar.grid) {
+			gridEl.textContent = solar.grid;
+		}
+
+		// Deduplicate band_conditions: prefer individual bands over grouped ranges (e.g. 80m over 80m-40m)
+		var rawConds = Array.isArray(solar.band_conditions) ? solar.band_conditions : [];
+		var hasSingleBands = rawConds.some(function(c) { return c && c.name && c.name.indexOf('-') === -1 && c.name !== '160m'; });
+		var bandOrder = [];
+		var byBand = {};
+		rawConds.forEach(function(c) {
+			if (!c || !c.name) return;
+			if (hasSingleBands && c.name.indexOf('-') !== -1) return;
+			var b = String(c.name).trim();
+			var t = String(c.time || '').toLowerCase();
+			if (!byBand[b]) {
+				byBand[b] = { day: '—', night: '—' };
+				bandOrder.push(b);
+			}
+			if (t === 'day') byBand[b].day = c.condition || '—';
+			else if (t === 'night') byBand[b].night = c.condition || '—';
+		});
+
+		var activeBand = ($('#cockpitBand').val() || '').trim().toLowerCase();
+		var matrixHtml = '';
+		if (bandOrder.length > 0) {
+			var ths = '<th style="width:52px;"></th>' + bandOrder.map(function(b) {
+				var isAct = activeBand && b.toLowerCase() === activeBand;
+				return '<th class="' + (isAct ? 'is-active-band' : '') + '">' + escapeHtml(b.replace(/m$/, '')) + '</th>';
+			}).join('');
+
+			var buildRow = function(labelHtml, key, isNow) {
+				var cells = bandOrder.map(function(b) {
+					var cond = byBand[b][key];
+					var isAct = activeBand && b.toLowerCase() === activeBand;
+					return '<td><div class="cockpit-solar-cell ' + solarCellClass(cond) + (isAct ? ' is-active-band' : '') + '" title="' + escapeHtml(b + ' ' + key + ': ' + cond) + '">' + escapeHtml(cond) + '</div></td>';
+				}).join('');
+				return '<tr class="' + (isNow ? 'is-now-row' : '') + '"><td class="cockpit-solar-rowlbl">' + labelHtml + '</td>' + cells + '</tr>';
+			};
+
+			matrixHtml =
+				'<table class="cockpit-solar-matrix">' +
+					'<thead><tr>' + ths + '</tr></thead>' +
+					'<tbody>' +
+						buildRow('<i class="fas fa-sun text-warning me-1"></i>Day', 'day', localIsDay === true || localIsDay === null) +
+						buildRow('<i class="fas fa-moon text-info me-1"></i>Night', 'night', localIsDay === false) +
+					'</tbody>' +
+				'</table>';
+		}
+
+		var updatedTxt = solar.updated ? String(solar.updated).trim() : '';
+		body.innerHTML =
+			'<div class="cockpit-solar-strip mb-2">' +
+				'<div class="cockpit-solar-stat"><div class="cockpit-solar-stat-label">SFI</div><div class="cockpit-solar-stat-val">' + escapeHtml(sfi) + '</div></div>' +
+				'<div class="cockpit-solar-stat"><div class="cockpit-solar-stat-label">SSN</div><div class="cockpit-solar-stat-val">' + escapeHtml(ssn) + '</div></div>' +
+				'<div class="cockpit-solar-stat"><div class="cockpit-solar-stat-label">K-Idx</div><div class="cockpit-solar-stat-val ' + kCls + '">' + escapeHtml(isNaN(kVal) ? '—' : String(solar.kindex)) + '</div></div>' +
+				'<div class="cockpit-solar-stat"><div class="cockpit-solar-stat-label">A-Idx</div><div class="cockpit-solar-stat-val ' + aCls + '">' + escapeHtml(isNaN(aVal) ? '—' : String(solar.aindex)) + '</div></div>' +
+				'<div class="cockpit-solar-stat"><div class="cockpit-solar-stat-label">X-Ray</div><div class="cockpit-solar-stat-val ' + xCls + '">' + escapeHtml(xray) + '</div></div>' +
+			'</div>' +
+			matrixHtml +
+			(updatedTxt ? '<div class="text-muted mt-2 pt-1 border-top d-flex justify-content-between" style="font-size:0.72rem;"><span>DXChronos HF Conditions</span><span>Updated ' + escapeHtml(updatedTxt) + '</span></div>' : '');
+	}
+
+	function fetchSolar(force) {
+		if (!cfg.urls || !cfg.urls.solar) return;
+		var url = cfg.urls.solar + (force ? '?refresh=1' : '');
+		$.getJSON(url, function(res) {
+			if (res && res.ok && res.solar) {
+				renderSolarWidget(res.solar);
+			} else {
+				renderSolarWidget(null);
+			}
+		}).fail(function() {
+			renderSolarWidget(null);
+		});
+	}
+
 	function resetCallbookAndDxcc() {
 		lastLookedUpCall = '';
 		$('#cockpitPartialView').html('').addClass('d-none');
@@ -1374,6 +1489,8 @@
 		setInterval(pollHardware, 3000);
 		fetchSpots();
 		setInterval(fetchSpots, 60000);
+		fetchSolar(false);
+		setInterval(function() { fetchSolar(false); }, 300000);
 		connectDxcWebSocket();
 		setInterval(function() {
 			if (dxcSpotsMap.size > 0 || apiSpots.length > 0) {
@@ -1656,6 +1773,11 @@
 		$('#cockpitRefreshSpotsBtn').on('click', function() {
 			fetchSpots();
 			toast('Refreshing POTA & SOTA spots…', 'info');
+		});
+
+		$('#cockpitRefreshSolarBtn').on('click', function() {
+			fetchSolar(true);
+			toast('Refreshing solar & propagation data…', 'info');
 		});
 
 		$(document).on('click', '.cockpit-spot-row', function() {

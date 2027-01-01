@@ -184,7 +184,7 @@ class Cockpit extends CI_Controller
 			return;
 		}
 
-		$allowed_widgets = array('cat', 'rotator', 'qso', 'cw', 'remote_audio', 'session', 'map', 'spots', 'bandmap');
+		$allowed_widgets = array('cat', 'rotator', 'qso', 'cw', 'remote_audio', 'session', 'map', 'spots', 'bandmap', 'solar');
 		$clean_list = function ($arr) use ($allowed_widgets) {
 			$out = array();
 			if (is_array($arr)) {
@@ -483,6 +483,66 @@ class Cockpit extends CI_Controller
 				'ok' => true,
 				'spots' => $enriched,
 				'updated_at' => gmdate('H:i:s') . ' UTC',
+			)));
+	}
+
+	public function solar_json()
+	{
+		$this->load->model('stations');
+		$this->load->driver('cache', array('adapter' => 'file', 'backup' => 'file'));
+
+		$active_station_id = (int) $this->stations->find_active();
+		$station_grid = '';
+		if ($active_station_id > 0) {
+			$sp_q = $this->stations->profile($active_station_id);
+			if ($sp_q && $sp_q->num_rows() > 0) {
+				$station_grid = strtoupper(trim((string) ($sp_q->row()->station_gridsquare ?? '')));
+			}
+		}
+		if ($station_grid === '') {
+			$station_grid = strtoupper(trim((string) $this->session->userdata('user_locator')));
+		}
+		$grid_clean = preg_replace('/[^A-Z0-9]/', '', $station_grid);
+		if (strlen($grid_clean) > 6) {
+			$grid_clean = substr($grid_clean, 0, 6);
+		}
+		if (strlen($grid_clean) < 4) {
+			$grid_clean = 'IO91';
+		}
+
+		$force = (string) $this->input->get('refresh') === '1';
+		$cache_key = 'cockpit_solar_dxchronos_' . strtolower($grid_clean);
+		$solar = $force ? false : $this->cache->get($cache_key);
+
+		if (!is_array($solar)) {
+			$url = 'http://37.27.191.168:8090/v1/solar?grid=' . rawurlencode($grid_clean);
+			$raw = $this->fetch_url_fast($url);
+			if ($raw !== null) {
+				$decoded = json_decode($raw, true);
+				if (is_array($decoded) && (isset($decoded['solarflux']) || isset($decoded['band_conditions']))) {
+					$solar = $decoded;
+					$this->cache->save($cache_key, $solar, 300);
+				}
+			}
+		}
+
+		if (!is_array($solar)) {
+			$this->output
+				->set_content_type('application/json')
+				->set_output(json_encode(array(
+					'ok' => false,
+					'grid' => $grid_clean,
+					'error' => 'Solar feed temporarily unavailable',
+				)));
+			return;
+		}
+
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode(array(
+				'ok' => true,
+				'grid' => $grid_clean,
+				'solar' => $solar,
 			)));
 	}
 
