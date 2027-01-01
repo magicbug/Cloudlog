@@ -226,8 +226,8 @@ $wwff = 0;
 					<th title="CW Operating Frequency">CW</th>
 					<?php if($this->session->userdata('user_type') == '99') { ?>
                     <th></th>
-                    <th></th>
 					<?php } ?>
+					<th></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -254,10 +254,10 @@ $wwff = 0;
 					<td>
 						<a href="javascript:editBandDialog('<?php echo $band->bandid ?>');" class="btn btn-outline-primary btn-sm" title="Edit"><i class="fas fa-edit"></i></a>
 					</td>
+					<?php } ?>
 					<td>
 						<a href="javascript:deleteBand('<?php echo $band->id . '\',\'' . $band->band ?>');" class="btn btn-danger btn-sm" title="Delete"><i class="fas fa-trash-alt"></i></a>
                     </td>
-					<?php } ?>
 				</tr>
 
 				<?php } ?>
@@ -287,12 +287,14 @@ $wwff = 0;
 	</div>
   <br/>
   <p>
+		<script>
+			var lang_options_bands_delete_warning = '<?php echo lang('options_bands_delete_warning'); ?>';
+		</script>
 		<?php if($this->session->userdata('user_type') == '99') { ?>
 		<script>
 			var lang_options_bands_edit = '<?php echo lang('options_bands_edit'); ?>';
 			var lang_options_bands_create = '<?php echo lang('options_bands_create'); ?>';
 			var lang_admin_close = '<?php echo lang('admin_close'); ?>';
-			var lang_options_bands_delete_warning = '<?php echo lang('options_bands_delete_warning'); ?>';
 			var lang_options_bands_activateall_warning = '<?php echo lang('options_bands_activateall_warning'); ?>';
 			var lang_options_bands_deactivateall_warning = '<?php echo lang('options_bands_deactivateall_warning'); ?>';
 		</script>

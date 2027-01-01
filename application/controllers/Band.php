@@ -80,7 +80,6 @@ class Band extends CI_Controller {
 	}
 
 	public function delete() {
-		if(!$this->user_model->authorize(99)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
 	    $id = $this->input->post('id');
 		$this->load->model('bands');
 		$this->bands->delete($id);
