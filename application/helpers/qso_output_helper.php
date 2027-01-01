@@ -31,6 +31,16 @@ if (!function_exists('qso_js_json')) {
 	}
 }
 
+if (!function_exists('qso_script_json')) {
+	/**
+	 * JSON literal embedded in a &lt;script&gt; block (do not HTML-escape).
+	 */
+	function qso_script_json($value)
+	{
+		return json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+	}
+}
+
 if (!function_exists('qso_callsign_html')) {
 	function qso_callsign_html($call)
 	{

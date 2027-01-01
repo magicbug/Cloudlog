@@ -750,7 +750,7 @@
 <script>
 var lat = <?php echo $lat; ?>;
 var long = <?php echo $lng; ?>;
-var callsign = <?php echo qso_js_json($row->COL_CALL); ?>;
+var callsign = <?php echo qso_script_json($row->COL_CALL); ?>;
 </script>
 	<div hidden id='lat'><?php echo $lat; ?></div>
 	<div hidden id='long'><?php echo $lng; ?></div>
