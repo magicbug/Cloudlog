@@ -47,7 +47,7 @@ $rows = (!empty($last_five_qsos) && $last_five_qsos->num_rows() > 0) ? $last_fiv
 							<td class="text-muted"><?php echo date('H:i', $timestamp); ?></td>
 						<?php } ?>
 						<td>
-							<a id="edit_qso" class="qso-callsign-link" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo str_replace("0", "&Oslash;", strtoupper($row->COL_CALL)); ?></a>
+							<a id="edit_qso" class="qso-callsign-link" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo qso_callsign_html($row->COL_CALL); ?></a>
 						</td>
 						<?php
 						echo_table_col($row, $col1);
