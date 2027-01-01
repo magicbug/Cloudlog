@@ -432,6 +432,7 @@ class Cockpit extends CI_Controller
 			$lat = isset($sp['lat']) && is_numeric($sp['lat']) ? (float) $sp['lat'] : null;
 			$lng = isset($sp['lng']) && is_numeric($sp['lng']) ? (float) $sp['lng'] : null;
 			$dist = null;
+			$dist_km = null;
 			$bearing = null;
 			if ($lat === null && !empty($sp['grid']) && strlen($sp['grid']) >= 4) {
 				$gloc = $this->qra->qra2latlong($sp['grid']);
@@ -446,10 +447,18 @@ class Cockpit extends CI_Controller
 					if (is_numeric($d) && (float) $d > 0) {
 						$dist = round((float) $d, 0);
 					}
+					$dk = $this->qra->distance($station_grid, $sp['grid'], 'K');
+					if (is_numeric($dk) && (float) $dk > 0) {
+						$dist_km = round((float) $dk, 0);
+					}
 				} elseif ($home_lat !== null && $home_lng !== null && function_exists('distance')) {
 					$d = distance($home_lat, $home_lng, $lat, $lng, $measurement_base);
 					if (is_numeric($d) && (float) $d > 0) {
 						$dist = round((float) $d, 0);
+					}
+					$dk = distance($home_lat, $home_lng, $lat, $lng, 'K');
+					if (is_numeric($dk) && (float) $dk > 0) {
+						$dist_km = round((float) $dk, 0);
 					}
 				}
 				if ($home_lat !== null && $home_lng !== null && function_exists('get_bearing')) {
@@ -490,6 +499,7 @@ class Cockpit extends CI_Controller
 				'lat' => $lat,
 				'lng' => $lng,
 				'distance' => $dist,
+				'distance_km' => $dist_km,
 				'unit' => $unit_label,
 				'bearing' => $bearing,
 				'need' => $need,

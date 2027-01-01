@@ -910,12 +910,23 @@
 		return all;
 	}
 
+	var SOTA_VHF_MAX_KM = 350;
+	var SOTA_VHF_BANDS = ['2m', '70cm', '23cm', '13cm', 'ghz'];
+
+	function isDistantVhfSota(s) {
+		if (!s || s.source !== 'sota') return false;
+		if (SOTA_VHF_BANDS.indexOf(String(s.band || '').toLowerCase()) === -1) return false;
+		if (s.distance_km === null || s.distance_km === undefined || isNaN(s.distance_km)) return false;
+		return s.distance_km > SOTA_VHF_MAX_KM;
+	}
+
 	function isSpotNeeded(s) {
 		return s.need === 'new_dxcc' || s.need === 'new_slot' || s.need === 'pota' || s.need === 'sota';
 	}
 
 	function getFilteredSpots() {
 		return getCombinedSpots().filter(function(s) {
+			if (isDistantVhfSota(s)) return false;
 			if (activeSource !== 'all' && s.source !== activeSource) return false;
 			if (hideRbn && s.is_rbn) return false;
 			if (neededOnly && !isSpotNeeded(s)) return false;
@@ -1018,6 +1029,7 @@
 
 		// Filter spots for this band & visible frequency window
 		var bmSpots = getCombinedSpots().filter(function(s) {
+			if (isDistantVhfSota(s)) return false;
 			if (s.band !== bmBand) return false;
 			if (hideRbn && s.is_rbn) return false;
 			if (neededOnly && !isSpotNeeded(s)) return false;
