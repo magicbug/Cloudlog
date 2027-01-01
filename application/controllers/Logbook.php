@@ -237,6 +237,7 @@ class Logbook extends CI_Controller
 			$return['bearing'] = $this->bearing($return['callsign_qra'], $measurement_base, $station_id);
 		}
 
+		header('Content-Type: application/json');
 		echo json_encode($return, JSON_PRETTY_PRINT);
 
 		return;

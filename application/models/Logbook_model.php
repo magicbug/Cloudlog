@@ -5969,6 +5969,23 @@ class Logbook_model extends CI_Model
     return $my_error;
   }
 
+  private function dcl_dok_cell_html($dok)
+  {
+    $dok = (string) $dok;
+    if ($dok === '') {
+      return 'n/a';
+    }
+    if (preg_match('/^[A-Y]\d{2}$/', $dok)) {
+      $safe = htmlspecialchars($dok, ENT_QUOTES, 'UTF-8');
+      return '<a href="https://www.darc.de/' . $safe . '" target="_blank">' . $safe . '</a>';
+    }
+    if (preg_match('/^Z\d{2}$/', $dok)) {
+      $safe = htmlspecialchars($dok, ENT_QUOTES, 'UTF-8');
+      return '<a href="https://' . $safe . '.vfdb.org" target="_blank">' . $safe . '</a>';
+    }
+    return htmlspecialchars($dok, ENT_QUOTES, 'UTF-8');
+  }
+
   function update_dok($record, $ignoreAmbiguous, $onlyConfirmed, $overwriteDok)
   {
     $this->load->model('logbooks_model');
@@ -6019,7 +6036,7 @@ class Logbook_model extends CI_Model
         if ($ignoreAmbiguous == '1') {
           return array();
         } else {
-          return array(2, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td>" . qso_callsign_html($call) . "</td><td>" . $band . "</td><td>" . $mode . "</td><td></td><td>" . (preg_match('/^[A-Y]\d{2}$/', $darc_dok) ? '<a href="https://www.darc.de/' . $darc_dok . '" target="_blank">' . $darc_dok . '</a>' : (preg_match('/^Z\d{2}$/', $darc_dok) ? '<a href="https://' . $darc_dok . '.vfdb.org" target="_blank">' . $darc_dok . '</a>' : $darc_dok)) . "</td><td>" . lang('dcl_no_match') . "</td></tr>");
+          return array(2, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td>" . qso_callsign_html($call) . "</td><td>" . html_escape((string) ($band ?? '')) . "</td><td>" . html_escape((string) $mode) . "</td><td></td><td>" . $this->dcl_dok_cell_html($darc_dok) . "</td><td>" . lang('dcl_no_match') . "</td></tr>");
         }
       } else {
         $dcl_qsl_status = '';
@@ -6053,17 +6070,17 @@ class Logbook_model extends CI_Model
                 $this->set_dok($check->row()->COL_PRIMARY_KEY, $darc_dok);
                 return array(0, '');
               } else {
-                return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . qso_callsign_html($call) . "</a></td><td>" . $band . "</td><td>" . $mode . "</td><td>" . ($check->row()->COL_DARC_DOK == '' ? 'n/a' : (preg_match('/^[A-Y]\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://www.darc.de/' . $check->row()->COL_DARC_DOK . '" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : (preg_match('/^Z\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://' . $check->row()->COL_DARC_DOK . '.vfdb.org" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : $check->row()->COL_DARC_DOK))) . "</td><td>" . (preg_match('/^[A-Y]\d{2}$/', $darc_dok) ? '<a href="https://www.darc.de/' . $darc_dok . '" target="_blank">' . $darc_dok . '</a>' : (preg_match('/^Z\d{2}$/', $darc_dok) ? '<a href="https://' . $darc_dok . '.vfdb.org" target="_blank">' . $darc_dok . '</a>' : $darc_dok)) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
+                return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . qso_callsign_html($call) . "</a></td><td>" . html_escape((string) ($band ?? '')) . "</td><td>" . html_escape((string) $mode) . "</td><td>" . $this->dcl_dok_cell_html($check->row()->COL_DARC_DOK) . "</td><td>" . $this->dcl_dok_cell_html($darc_dok) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
               }
             } else {
-              return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . qso_callsign_html($call) . "</a></td><td>" . $band . "</td><td>" . $mode . "</td><td>" . ($check->row()->COL_DARC_DOK == '' ? 'n/a' : (preg_match('/^[A-Y]\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://www.darc.de/' . $check->row()->COL_DARC_DOK . '" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : (preg_match('/^Z\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://' . $check->row()->COL_DARC_DOK . '.vfdb.org" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : $check->row()->COL_DARC_DOK))) . "</td><td>" . (preg_match('/^[A-Y]\d{2}$/', $darc_dok) ? '<a href="https://www.darc.de/' . $darc_dok . '" target="_blank">' . $darc_dok . '</a>' : (preg_match('/^Z\d{2}$/', $darc_dok) ? '<a href="https://' . $darc_dok . '.vfdb.org" target="_blank">' . $darc_dok . '</a>' : $darc_dok)) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
+              return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . qso_callsign_html($call) . "</a></td><td>" . html_escape((string) ($band ?? '')) . "</td><td>" . html_escape((string) $mode) . "</td><td>" . $this->dcl_dok_cell_html($check->row()->COL_DARC_DOK) . "</td><td>" . $this->dcl_dok_cell_html($darc_dok) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
             }
           } else {
             if ($check->row()->COL_DARC_DOK == '' || $overwriteDok == '1') {
               $this->set_dok($check->row()->COL_PRIMARY_KEY, $darc_dok);
               return array(0, '');
             } else {
-              return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . qso_callsign_html($call) . "</a></td><td>" . $band . "</td><td>" . $mode . "</td><td>" . ($check->row()->COL_DARC_DOK == '' ? 'n/a' : (preg_match('/^[A-Y]\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://www.darc.de/' . $check->row()->COL_DARC_DOK . '" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : (preg_match('/^Z\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://' . $check->row()->COL_DARC_DOK . '.vfdb.org" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : $check->row()->COL_DARC_DOK))) . "</td><td>" . (preg_match('/^[A-Y]\d{2}$/', $darc_dok) ? '<a href="https://www.darc.de/' . $darc_dok . '" target="_blank">' . $darc_dok . '</a>' : (preg_match('/^Z\d{2}$/', $darc_dok) ? '<a href="https://' . $darc_dok . '.vfdb.org" target="_blank">' . $darc_dok . '</a>' : $darc_dok)) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
+              return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . qso_callsign_html($call) . "</a></td><td>" . html_escape((string) ($band ?? '')) . "</td><td>" . html_escape((string) $mode) . "</td><td>" . $this->dcl_dok_cell_html($check->row()->COL_DARC_DOK) . "</td><td>" . $this->dcl_dok_cell_html($darc_dok) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
             }
           }
         }

@@ -1,7 +1,7 @@
 <div class="container">
     <h2><?php echo $page_title; ?></h2>
 
-    <h3><?php echo lang('general_word_filtering_on'); ?> <?php echo $filter ?></h3>
+    <h3><?php echo lang('general_word_filtering_on'); ?> <?php echo htmlspecialchars((string) $filter, ENT_QUOTES, 'UTF-8'); ?></h3>
     <?php
     $i = 1;
     if ($counties_array && !empty($counties_array['counties'])) {

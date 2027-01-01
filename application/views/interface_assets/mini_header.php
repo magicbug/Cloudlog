@@ -32,6 +32,6 @@
 
     <link rel="icon" href="<?php echo base_url(); ?>favicon.ico">
 
-    <title><?php if(isset($page_title)) { echo $page_title; } ?> - Cloudlog</title>
+    <title><?php if(isset($page_title)) { echo htmlspecialchars((string) $page_title, ENT_QUOTES, 'UTF-8'); } ?> - Cloudlog</title>
   </head>
   <body>
