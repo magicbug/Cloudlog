@@ -437,14 +437,20 @@ class Logbookadvanced_model extends CI_Model {
 		return ($direction === 'ASC') ? 'ASC' : 'DESC';
 	}
 
-	// authorize(2) only proves a user is logged in, but bulk actions here address QSOs by
-	// primary key, and a primary key says nothing about ownership. Scopes the pending query
-	// to the station profiles that user owns, reusing the owner rule the read side already
-	// applies in getQsosForAdif().
-	// shortcut: owner-only, matching the read side, so shared-logbook writes stay out of scope.
-	private function scopeQsosToUser($user_id)
+	/**
+	 * Bulk updates address QSOs by primary key; keep only rows the session may write.
+	 */
+	private function filterWritablePrimaryKeys(array $idList): array
 	{
-		$this->db->where("station_id IN (SELECT station_id FROM station_profile WHERE user_id = " . $this->db->escape($user_id) . ")", null, false);
+		$this->load->model('logbook_model');
+		$writable = array();
+		foreach ($idList as $id) {
+			if ($this->logbook_model->check_qso_is_writable($id)) {
+				$writable[] = $id;
+			}
+		}
+
+		return $writable;
 	}
 
 	public function updateQsl($ids, $user_id, $method, $sent) {
@@ -465,11 +471,10 @@ class Logbookadvanced_model extends CI_Model {
 					'COL_QSL_SENT' => $sent,
 				);
 			}
-			$idList = $this->normalisePrimaryKeyList($ids);
+			$idList = $this->filterWritablePrimaryKeys($this->normalisePrimaryKeyList($ids));
 			if (empty($idList)) {
 				return array('message' => 'OK');
 			}
-			$this->scopeQsosToUser($user_id);
 			$this->db->where_in('COL_PRIMARY_KEY', $idList);
 			$this->db->update($this->config->item('table_name'), $data);
 
@@ -488,11 +493,10 @@ class Logbookadvanced_model extends CI_Model {
                 'COL_QSL_RCVD' => $sent,
                 'COL_QSL_RCVD_VIA' => $method
             );
-			$idList = $this->normalisePrimaryKeyList($ids);
+			$idList = $this->filterWritablePrimaryKeys($this->normalisePrimaryKeyList($ids));
 			if (empty($idList)) {
 				return array('message' => 'OK');
 			}
-            $this->scopeQsosToUser($user_id);
             $this->db->where_in('COL_PRIMARY_KEY', $idList);
             $this->db->update($this->config->item('table_name'), $data);
 
@@ -515,11 +519,10 @@ class Logbookadvanced_model extends CI_Model {
 			$data = array(
 				'station_id' => $station_id
 			);
-			$idList = $this->normalisePrimaryKeyList($ids);
+			$idList = $this->filterWritablePrimaryKeys($this->normalisePrimaryKeyList($ids));
 			if (empty($idList)) {
 				return array('message' => 'OK');
 			}
-			$this->scopeQsosToUser($user_id);
 			$this->db->where_in('COL_PRIMARY_KEY', $idList);
 			$this->db->update($this->config->item('table_name'), $data);
 
@@ -556,11 +559,10 @@ class Logbookadvanced_model extends CI_Model {
 				'COL_PROP_MODE' => 'SAT'
 			);
 			
-			$idList = $this->normalisePrimaryKeyList($ids);
+			$idList = $this->filterWritablePrimaryKeys($this->normalisePrimaryKeyList($ids));
 			if (empty($idList)) {
 				return array('message' => 'OK');
 			}
-			$this->scopeQsosToUser($user_id);
 			$this->db->where_in('COL_PRIMARY_KEY', $idList);
 			$this->db->update($this->config->item('table_name'), $data);
 
@@ -569,6 +571,10 @@ class Logbookadvanced_model extends CI_Model {
 	}
 
 	public function updateQsoWithCallbookInfo($qsoID, $qso, $callbook) {
+		$this->load->model('logbook_model');
+		if (!$this->logbook_model->check_qso_is_writable($qsoID)) {
+			return false;
+		}
 		$updatedData = array();
 		if (!empty($callbook['name']) && empty($qso['COL_NAME'])) {
 			$updatedData['COL_NAME'] = $callbook['name'];

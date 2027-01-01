@@ -153,6 +153,12 @@ class Logbookadvanced extends CI_Controller {
 			return;
 		}
 
+		if (!$this->logbook_model->check_qso_is_writable($qsoID)) {
+			header("Content-Type: application/json");
+			echo json_encode([]);
+			return;
+		}
+
 		$callbook = $this->logbook_model->loadCallBook($qso['COL_CALL'], $this->config->item('use_fullname'));
 
 		if ($callbook['callsign'] ?? "" !== "") {

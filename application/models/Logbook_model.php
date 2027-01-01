@@ -2292,14 +2292,17 @@ class Logbook_model extends CI_Model
   /* QSL received */
   function qsl_rcvd()
   {
+    $qso_id = $this->input->post('id');
+    if (!$this->check_qso_is_writable($qso_id)) {
+      return;
+    }
 
     $data = array(
       'COL_QSLRDATE' => date('Y-m-d H:i:s'),
       'COL_QSL_RCVD' => "Y"
     );
 
-    $this->scopeQsosToUser($this->session->userdata('user_id'));
-    $this->db->where('COL_PRIMARY_KEY', $this->input->post('id'));
+    $this->db->where('COL_PRIMARY_KEY', $qso_id);
     $this->db->update($this->config->item('table_name'), $data);
   }
 
@@ -2700,7 +2703,6 @@ class Logbook_model extends CI_Model
   }
 
 
-  // Owner-only write scope; matches Logbookadvanced_model::scopeQsosToUser() and bulk QSL updates in #3477.
   private function scopeQsosToUser($user_id)
   {
     $this->db->where("station_id IN (SELECT station_id FROM station_profile WHERE user_id = " . $this->db->escape($user_id) . ")", null, false);
@@ -2709,13 +2711,16 @@ class Logbook_model extends CI_Model
   // Set Paper to received
   function paperqsl_update($qso_id, $method)
   {
+    if (!$this->check_qso_is_writable($qso_id)) {
+      return false;
+    }
+
     $data = array(
       'COL_QSLRDATE' => date('Y-m-d H:i:s'),
       'COL_QSL_RCVD' => 'Y',
       'COL_QSL_RCVD_VIA' => $method
     );
 
-    $this->scopeQsosToUser($this->session->userdata('user_id'));
     $this->db->where('COL_PRIMARY_KEY', $qso_id);
     $this->db->update($this->config->item('table_name'), $data);
 
@@ -2739,7 +2744,10 @@ class Logbook_model extends CI_Model
       );
     }
 
-    $this->scopeQsosToUser($this->session->userdata('user_id'));
+    if (!$this->check_qso_is_writable($qso_id)) {
+      return false;
+    }
+
     $this->db->where('COL_PRIMARY_KEY', $qso_id);
     $this->db->update($this->config->item('table_name'), $data);
 
@@ -2750,7 +2758,7 @@ class Logbook_model extends CI_Model
   // Set Paper to requested
   function paperqsl_requested($qso_id, $method)
   {
-    if ($this->logbook_model->check_qso_is_writable($qso_id)) {
+    if ($this->check_qso_is_writable($qso_id)) {
 
       $data = array(
         'COL_QSLSDATE' => date('Y-m-d H:i:s'),
@@ -2769,7 +2777,7 @@ class Logbook_model extends CI_Model
 
   function paperqsl_ignore($qso_id, $method)
   {
-    if ($this->logbook_model->check_qso_is_writable($qso_id)) {
+    if ($this->check_qso_is_writable($qso_id)) {
 
       $data = array(
         'COL_QSLSDATE' => date('Y-m-d H:i:s'),
