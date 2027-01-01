@@ -140,7 +140,12 @@ class Logbookadvanced extends CI_Controller {
 		$this->load->model('logbook_model');
 		$this->load->model('logbookadvanced_model');
 
-		$qsoID = xss_clean($this->input->post('qsoID'));
+		$qsoID = (int) xss_clean($this->input->post('qsoID'));
+		if ($qsoID <= 0) {
+			header("Content-Type: application/json");
+			echo json_encode([]);
+			return;
+		}
 		$qso = $this->qso_info($qsoID)->row_array();
 		if ($qso === null) {
 			header("Content-Type: application/json");
@@ -249,7 +254,7 @@ class Logbookadvanced extends CI_Controller {
 
 		$ids = xss_clean($this->input->post('id'));
 		$user_id = (int)$this->session->userdata('user_id');
-		$station_id = xss_clean($this->input->post('station_id'));
+		$station_id = (int) xss_clean($this->input->post('station_id'));
 
 		$status = $this->logbookadvanced_model->updateStationLocation($ids, $user_id, $station_id);
 
