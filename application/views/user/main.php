@@ -14,6 +14,11 @@
 		),
 	)); ?>
 
+	<?php $user_admin_csrf_token = isset($user_admin_csrf_token) ? (string)$user_admin_csrf_token : ''; ?>
+	<?php if ($user_admin_csrf_token !== '') { ?>
+		<input type="hidden" id="user-admin-csrf" value="<?php echo htmlspecialchars($user_admin_csrf_token, ENT_QUOTES, 'UTF-8'); ?>">
+	<?php } ?>
+
 	<?php if ($this->session->flashdata('notice')) { ?>
 		<!-- Display Message -->
 		<div class="alert alert-info alert-dismissible fade show" role="alert">
@@ -138,6 +143,7 @@
 								<?php if ($_SESSION['user_id'] != $row->user_id) { ?>
 									<button class="btn btn-danger btn-sm" 
 											hx-post="<?php echo site_url('user/delete_new/' . $row->user_id); ?>"
+											hx-vals='js:{"user_admin_csrf_token": document.getElementById("user-admin-csrf").value}'
 											hx-confirm="Delete this user?"
 											title="Delete User">
 										<i class="fas fa-user-minus"></i>

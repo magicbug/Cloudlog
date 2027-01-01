@@ -441,6 +441,9 @@ $submit_label = $is_add ? lang('account_create_account') : lang('account_save_ac
 
 <div class="container user-settings-page">
 	<form id="user-edit-form" method="post" action="<?php echo $user_form_action; ?>" name="users" autocomplete="off">
+		<?php if (!empty($require_user_admin_csrf)) { ?>
+			<input type="hidden" name="user_admin_csrf_token" value="<?php echo htmlspecialchars((string)$user_admin_csrf_token, ENT_QUOTES, 'UTF-8'); ?>">
+		<?php } ?>
 		<div class="user-settings-header d-flex flex-wrap align-items-center justify-content-between gap-3">
 			<div>
 				<h2 class="h3 mb-1 d-flex align-items-center flex-wrap gap-2">

@@ -2,6 +2,7 @@
 
 class User extends CI_Controller
 {
+	private const USER_ADMIN_CSRF_SESSION_KEY = 'user_admin_csrf_token';
 
 	function __construct()
 	{
@@ -31,6 +32,7 @@ class User extends CI_Controller
 
 		// Get the user accounts
 		$data['results'] = $this->user_model->users();
+		$data['user_admin_csrf_token'] = $this->get_user_admin_csrf_token();
 
 		// Set the page title
 		$data['page_title'] = $this->lang->line('admin_user_accounts');
@@ -47,6 +49,9 @@ class User extends CI_Controller
 		if (!$this->user_model->authorize(99)) {
 			$this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
 			redirect('dashboard');
+		}
+		if ($this->input->method(true) === 'POST' && !$this->validate_user_admin_csrf_token((string)$this->input->post('user_admin_csrf_token', true))) {
+			show_error('Forbidden', 403);
 		}
 
 		$data['existing_languages'] = $this->find();
@@ -67,6 +72,8 @@ class User extends CI_Controller
 
 		$data['user_add'] = true;
 		$data['user_form_action'] = site_url('user/add');
+		$data['user_admin_csrf_token'] = $this->get_user_admin_csrf_token();
+		$data['require_user_admin_csrf'] = true;
 		$data['bands'] = $this->bands->get_user_bands();
 
 		// Get themes list
@@ -350,9 +357,13 @@ class User extends CI_Controller
 	function edit()
 	{
 		$this->load->model('user_model');
-		if (($this->session->userdata('user_id') == '') || ((!$this->user_model->authorize(99)) && ($this->session->userdata('user_id') != $this->uri->segment(3)))) {
+		$is_admin = $this->user_model->authorize(99);
+		if (($this->session->userdata('user_id') == '') || ((!$is_admin) && ($this->session->userdata('user_id') != $this->uri->segment(3)))) {
 			$this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
 			redirect('dashboard');
+		}
+		if ($is_admin && $this->input->method(true) === 'POST' && !$this->validate_user_admin_csrf_token((string)$this->input->post('user_admin_csrf_token', true))) {
+			show_error('Forbidden', 403);
 		}
 		$query = $this->user_model->get_by_id($this->uri->segment(3));
 
@@ -376,6 +387,10 @@ class User extends CI_Controller
 
 		$data['user_form_action'] = site_url('user/edit') . "/" . $this->uri->segment(3);;
 		$data['bands'] = $this->bands->get_user_bands();
+		if ($is_admin) {
+			$data['user_admin_csrf_token'] = $this->get_user_admin_csrf_token();
+			$data['require_user_admin_csrf'] = true;
+		}
 
 		// Get themes list
 		$data['themes'] = $this->user_model->getThemes();
@@ -1389,6 +1404,10 @@ class User extends CI_Controller
 			$this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
 			redirect('dashboard');
 		}
+		if (!$this->validate_user_admin_csrf_token((string)$this->input->post('user_admin_csrf_token', true))) {
+			$this->output->set_status_header(403);
+			return;
+		}
 		$query = $this->user_model->get_by_id($this->uri->segment(3));
 
 		// call $this->user_model->delete and if no errors return true
@@ -1415,6 +1434,7 @@ class User extends CI_Controller
 		$this->form_validation->set_rules('id', 'user_id', 'required');
 
 		$data = $query->row();
+		$data->user_admin_csrf_token = $this->get_user_admin_csrf_token();
 
 		if ($this->form_validation->run() == FALSE) {
 
@@ -1422,6 +1442,9 @@ class User extends CI_Controller
 			$this->load->view('user/delete');
 			$this->load->view('interface_assets/footer');
 		} else {
+			if (!$this->validate_user_admin_csrf_token((string)$this->input->post('user_admin_csrf_token', true))) {
+				show_error('Forbidden', 403);
+			}
 			if ($this->user_model->delete($data->user_id)) {
 				$this->session->set_flashdata('notice', 'User deleted');
 				redirect('user');
@@ -1430,6 +1453,29 @@ class User extends CI_Controller
 				redirect('user');
 			}
 		}
+	}
+
+	private function get_user_admin_csrf_token()
+	{
+		$token = (string)$this->session->userdata(self::USER_ADMIN_CSRF_SESSION_KEY);
+
+		if ($token === '') {
+			$token = bin2hex(random_bytes(32));
+			$this->session->set_userdata(self::USER_ADMIN_CSRF_SESSION_KEY, $token);
+		}
+
+		return $token;
+	}
+
+	private function validate_user_admin_csrf_token($posted_token)
+	{
+		$session_token = (string)$this->session->userdata(self::USER_ADMIN_CSRF_SESSION_KEY);
+
+		if ($session_token === '' || $posted_token === '') {
+			return false;
+		}
+
+		return hash_equals($session_token, $posted_token);
 	}
 
 	function login()
