@@ -140,7 +140,7 @@ class Logbookadvanced extends CI_Controller {
 		$this->load->model('logbook_model');
 		$this->load->model('logbookadvanced_model');
 
-		$qsoID = (int) xss_clean($this->input->post('qsoID'));
+		$qsoID = $this->postedPositiveInt(xss_clean($this->input->post('qsoID')));
 		if ($qsoID <= 0) {
 			header("Content-Type: application/json");
 			echo json_encode([]);
@@ -254,9 +254,11 @@ class Logbookadvanced extends CI_Controller {
 
 		$ids = xss_clean($this->input->post('id'));
 		$user_id = (int)$this->session->userdata('user_id');
-		$station_id = (int) xss_clean($this->input->post('station_id'));
+		$station_id = $this->postedPositiveInt(xss_clean($this->input->post('station_id')));
 
-		$status = $this->logbookadvanced_model->updateStationLocation($ids, $user_id, $station_id);
+		if ($station_id > 0) {
+			$this->logbookadvanced_model->updateStationLocation($ids, $user_id, $station_id);
+		}
 
 		$data = $this->logbookadvanced_model->getQsosForAdif($ids, $user_id);
 
@@ -332,6 +334,7 @@ class Logbookadvanced extends CI_Controller {
 	public function mapSelectedQsos() {
 		$this->load->model('logbookadvanced_model');
 
+		$postedIds = $this->input->post('ids');
 		$searchCriteria = array(
 			'user_id' => (int)$this->session->userdata('user_id'),
 			'dateFrom' => '',
@@ -350,7 +353,7 @@ class Logbookadvanced extends CI_Controller {
 			'gridsquare' => '',
 			'state' => '',
 			'cqzone' => '',
-			'qsoresults' => count($this->input->post('ids')),
+			'qsoresults' => is_array($postedIds) ? count($postedIds) : 0,
 			'sats' => '',
 			'lotwSent' => '',
 			'lotwReceived' => '',
@@ -362,7 +365,7 @@ class Logbookadvanced extends CI_Controller {
 			'wwff' => '',
 			'qslimages' => '',
 			'operator' => '',
-			'ids' => xss_clean($this->input->post('ids'))
+			'ids' => xss_clean($postedIds)
 		);
 
 		$result = $this->logbookadvanced_model->searchDb($searchCriteria);
@@ -545,5 +548,30 @@ class Logbookadvanced extends CI_Controller {
 
 		$this->load->model('user_options_model');
 		$this->user_options_model->set_option('LogbookAdvanced', 'LogbookAdvanced', $obj);
+	}
+
+	/**
+	 * Return a posted ID only when it is a positive integer.
+	 * Casting first would turn "1.9" or a non-empty array into 1.
+	 *
+	 * @param mixed $value
+	 */
+	private function postedPositiveInt($value) : int
+	{
+		if (is_int($value) && $value > 0) {
+			return $value;
+		}
+
+		if (!is_string($value)) {
+			return 0;
+		}
+
+		$value = trim($value);
+		if ($value === '' || !ctype_digit($value)) {
+			return 0;
+		}
+
+		$id = (int) $value;
+		return $id > 0 ? $id : 0;
 	}
 }

@@ -190,7 +190,7 @@ class Logbookadvanced_model extends CI_Model {
                 }
         }
 
-		if (array_key_exists('ids', $searchCriteria) && $searchCriteria['ids'] !== '' && $searchCriteria['ids'] !== null) {
+		if (array_key_exists('ids', $searchCriteria)) {
 			$idList = $this->normalisePrimaryKeyList($searchCriteria['ids']);
 			if (empty($idList)) {
 				$conditions[] = '1=0';
@@ -368,8 +368,18 @@ class Logbookadvanced_model extends CI_Model {
 		}
 
 		if (is_string($ids)) {
-			$decoded = json_decode($ids, true);
-			if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+			$ids = trim($ids);
+			if ($ids === '') {
+				return [];
+			}
+
+			// Export and bulk actions post a JSON list. A truncated payload such as
+			// "[1,2" must not fall through to CSV parsing and keep a trailing ID.
+			if ($ids[0] === '[' || $ids[0] === '{') {
+				$decoded = json_decode($ids, true);
+				if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
+					return [];
+				}
 				$ids = $decoded;
 			} elseif (strpos($ids, ',') !== false) {
 				$ids = explode(',', $ids);
@@ -384,13 +394,38 @@ class Logbookadvanced_model extends CI_Model {
 
 		$normalised = [];
 		foreach ($ids as $id) {
-			$key = (int) $id;
-			if ($key > 0) {
+			$key = $this->positiveIntegerId($id);
+			if ($key !== null) {
 				$normalised[$key] = $key;
 			}
 		}
 
 		return array_values($normalised);
+	}
+
+	/**
+	 * Accept only a positive integer ID. Floats, nested arrays, and partial
+	 * strings such as "1.9" or "1abc" are rejected rather than cast.
+	 *
+	 * @param mixed $value
+	 */
+	private function positiveIntegerId($value) : ?int
+	{
+		if (is_int($value)) {
+			return $value > 0 ? $value : null;
+		}
+
+		if (!is_string($value)) {
+			return null;
+		}
+
+		$value = trim($value);
+		if ($value === '' || !ctype_digit($value)) {
+			return null;
+		}
+
+		$key = (int) $value;
+		return $key > 0 ? $key : null;
 	}
 
 	/**
