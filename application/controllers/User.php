@@ -1769,16 +1769,17 @@ class User extends CI_Controller
 			// Count every attempt (known or unknown email) against the IP bucket.
 			$this->user_model->record_auth_throttle('forgot_ip', $client_ip, User_Model::FORGOT_IP_RATE_WINDOW);
 
-			$check_email = $this->user_model->check_email_address($email);
+			$email_query = $this->user_model->get_by_email_exact($email);
 
-			if ($check_email == TRUE) {
-				$this->user_model->record_auth_throttle('forgot_email', $email, User_Model::FORGOT_EMAIL_RATE_WINDOW);
+			if ($email_query->num_rows() > 0) {
+				$stored_email = $email_query->row()->user_email;
+				$this->user_model->record_auth_throttle('forgot_email', $stored_email, User_Model::FORGOT_EMAIL_RATE_WINDOW);
 
 				// Generate password reset code 50 characters long
 				$this->load->helper('string');
 				$reset_code = random_string('alnum', 50);
 
-				$this->user_model->set_password_reset_code($email, $reset_code);
+				$this->user_model->set_password_reset_code($stored_email, $reset_code);
 
 				// Send email with reset code
 
@@ -1787,7 +1788,7 @@ class User extends CI_Controller
 				$message = $this->load->view('email/forgot_password', $this->data,  TRUE);
 
 				$this->load->library('mailer');
-				$result = $this->mailer->send($email, 'Cloudlog Account Password Reset', $message);
+				$result = $this->mailer->send($stored_email, 'Cloudlog Account Password Reset', $message);
 
 				if (!$result['sent']) {
 					log_message('error', 'Password reset email failed. Error: ' . $result['error']);
