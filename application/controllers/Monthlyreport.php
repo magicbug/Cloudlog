@@ -59,6 +59,11 @@ class Monthlyreport extends CI_Controller {
 		$logbook_id = $this->input->post('logbook_id');
 		$year = $this->input->post('year');
 		$month = $this->input->post('month');
+
+		if (!$this->logbooks_model->check_logbook_is_accessible($logbook_id)) {
+			$this->session->set_flashdata('notice', 'You do not have access to that logbook');
+			redirect('monthlyreport');
+		}
 		
 		// Validate inputs
 		if (empty($logbook_id) || empty($year) || empty($month)) {
@@ -225,6 +230,11 @@ class Monthlyreport extends CI_Controller {
 		$logbook_id = $this->input->post('logbook_id');
 		$year = $this->input->post('year');
 		$month = $this->input->post('month');
+
+		if (!$this->logbooks_model->check_logbook_is_accessible($logbook_id)) {
+			$this->session->set_flashdata('notice', 'You do not have access to that logbook');
+			redirect('monthlyreport');
+		}
 		
 		// Get logbook relationships
 		$logbooks_locations_array = $this->logbooks_model->list_logbook_relationships($logbook_id);
@@ -304,6 +314,11 @@ class Monthlyreport extends CI_Controller {
 		$logbook_id = $this->input->post('logbook_id');
 		$year = $this->input->post('year');
 		$month = $this->input->post('month');
+
+		if (!$this->logbooks_model->check_logbook_is_accessible($logbook_id)) {
+			$this->session->set_flashdata('notice', 'You do not have access to that logbook');
+			redirect('monthlyreport');
+		}
 		
 		// Get logbook relationships
 		$logbooks_locations_array = $this->logbooks_model->list_logbook_relationships($logbook_id);
