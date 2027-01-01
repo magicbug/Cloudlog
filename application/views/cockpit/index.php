@@ -980,8 +980,8 @@
 		</div>
 		<div class="card-footer py-1 px-2 d-flex flex-wrap align-items-center justify-content-between gap-2 small text-muted">
 			<div class="d-flex flex-wrap align-items-center gap-2">
-				<span><span class="cockpit-bm-swatch" style="background:#f59e0b;"></span> New</span>
-				<span><span class="cockpit-bm-swatch" style="background:#198754;"></span> Band</span>
+				<span><span class="cockpit-bm-swatch" style="background:#f59e0b;"></span> New DXCC</span>
+				<span><span class="cockpit-bm-swatch" style="background:#198754;"></span> New Band</span>
 				<span><span class="cockpit-bm-swatch" style="background:#3b82f6;"></span> POTA/SOTA</span>
 				<span><span class="cockpit-bm-swatch" style="background:#8c96a0;"></span> Worked</span>
 			</div>

@@ -733,12 +733,9 @@
 		} else if (status.worked_on_band) {
 			spot.need = 'worked';
 			spot.need_label = 'Worked';
-		} else if (!status.worked_overall) {
-			spot.need = 'new_call';
-			spot.need_label = 'New Call';
 		} else {
-			spot.need = 'new_slot';
-			spot.need_label = 'New ' + spot.band;
+			spot.need = 'dx_covered';
+			spot.need_label = spot.is_rbn ? 'RBN' : 'DX';
 		}
 	}
 
@@ -780,8 +777,8 @@
 			distance: null,
 			unit: cfg.unitLabel || 'km',
 			bearing: null,
-			need: 'dx',
-			need_label: isRbn ? 'DX · RBN' : 'DX Cluster'
+			need: 'dx_pending',
+			need_label: isRbn ? 'RBN' : 'DX'
 		};
 
 		if (dxcWorkedCache[key]) {
@@ -851,11 +848,15 @@
 		return all;
 	}
 
+	function isSpotNeeded(s) {
+		return s.need === 'new_dxcc' || s.need === 'new_slot' || s.need === 'pota' || s.need === 'sota';
+	}
+
 	function getFilteredSpots() {
 		return getCombinedSpots().filter(function(s) {
 			if (activeSource !== 'all' && s.source !== activeSource) return false;
 			if (hideRbn && s.is_rbn) return false;
-			if (neededOnly && s.need === 'worked') return false;
+			if (neededOnly && !isSpotNeeded(s)) return false;
 			if (bandFilter !== 'all' && s.band !== bandFilter) return false;
 			if (modeFilter !== 'all' && normalizeModeGroup(s.mode) !== modeFilter) return false;
 			return true;
@@ -876,10 +877,11 @@
 			tbody.innerHTML = visible.slice(0, 80).map(function(s) {
 				var selCls = s.id === selectedSpotId ? ' is-selected' : '';
 				var badgeCls = 'text-bg-light border text-body';
-				if (s.need === 'new_dxcc' || s.need === 'new_call') badgeCls = 'text-bg-warning';
+				if (s.need === 'new_dxcc') badgeCls = 'text-bg-warning';
 				else if (s.need === 'new_slot') badgeCls = 'text-bg-success';
 				else if (s.need === 'pota' || s.need === 'sota') badgeCls = 'text-bg-primary';
 				else if (s.need === 'worked') badgeCls = 'text-bg-secondary';
+				else if (s.need === 'dx_covered' || s.need === 'dx_pending') badgeCls = 'text-bg-light border text-muted';
 
 				var ageStr = s.timestamp ? formatRelativeAge(s.timestamp) : (s.age || '0m');
 				var pathStr = (s.bearing !== null && s.distance !== null)
@@ -956,7 +958,7 @@
 		var bmSpots = getCombinedSpots().filter(function(s) {
 			if (s.band !== bmBand) return false;
 			if (hideRbn && s.is_rbn) return false;
-			if (neededOnly && s.need === 'worked') return false;
+			if (neededOnly && !isSpotNeeded(s)) return false;
 			if (modeFilter !== 'all' && normalizeModeGroup(s.mode) !== modeFilter) return false;
 			var fk = parseFloat(s.freq_mhz) * 1000;
 			return !isNaN(fk) && fk >= viewStart && fk <= viewEnd;
@@ -994,11 +996,11 @@
 			if (placedCol === -1) return; // Skip overflow if overcrowded at current zoom
 
 			var leftPx = 8 + placedCol * colWidth;
-			var tone = 'tone-dx';
-			if (s.need === 'new_dxcc' || s.need === 'new_call') tone = 'tone-dxcc';
+			var tone = 'tone-worked';
+			if (s.need === 'new_dxcc') tone = 'tone-dxcc';
 			else if (s.need === 'new_slot') tone = 'tone-slot';
 			else if (s.need === 'pota' || s.need === 'sota') tone = 'tone-pota';
-			else if (s.need === 'worked') tone = 'tone-worked';
+			else if (s.need === 'dx_covered' || s.need === 'dx_pending') tone = 'tone-dx';
 
 			var selCls = (String(s.id) === String(selectedSpotId)) ? ' is-selected' : '';
 			var tip = s.call + ' · ' + s.freq_mhz + ' MHz (' + s.mode + ') · ' + s.need_label + (s.country ? ' · ' + s.country : '') + (s.comment ? ' — ' + s.comment : '');

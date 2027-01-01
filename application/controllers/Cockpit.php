@@ -434,21 +434,15 @@ class Cockpit extends CI_Controller
 			$is_worked_call = isset($worked_calls[$sp['call']]);
 			$is_worked_band = isset($worked_call_band[$sp['call'] . '|' . strtolower($sp['band'])]);
 
-			$need = 'new_call';
-			$need_label = 'New Station';
+			$need = 'dx_covered';
+			$need_label = 'DX';
 			if ($sp['source'] === 'pota' && $sp['ref'] !== '') {
 				$need = $is_worked_band ? 'worked' : 'pota';
 				$need_label = 'POTA ' . $sp['ref'];
 			} elseif ($sp['source'] === 'sota' && $sp['ref'] !== '') {
 				$need = $is_worked_band ? 'worked' : 'sota';
 				$need_label = 'SOTA ' . $sp['ref'];
-			} elseif (!$is_worked_call) {
-				$need = 'new_call';
-				$need_label = 'New Call';
-			} elseif (!$is_worked_band) {
-				$need = 'new_slot';
-				$need_label = 'New ' . $sp['band'];
-			} else {
+			} elseif ($is_worked_band) {
 				$need = 'worked';
 				$need_label = 'Worked';
 			}
