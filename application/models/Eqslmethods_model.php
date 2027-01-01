@@ -6,11 +6,17 @@ class Eqslmethods_model extends CI_Model {
     private $last_pending_select_failed = false;
 
 	function mark_all_as_sent() {
+		$locations = array_column($this->get_all_user_locations((int) $this->session->userdata('user_id'))->result_array(), 'station_id');
+		if (empty($locations)) {
+			return;
+		}
+
 		$data = array(
             'COL_EQSL_QSL_SENT' => 'Y',
             'COL_EQSL_QSLSDATE'  => date('Y-m-d')." 00:00:00",
         );
 
+        $this->db->where_in('station_id', $locations);
         $this->db->group_start();
 		$this->db->where('COL_EQSL_QSL_SENT', 'N');
         $this->db->or_where('COL_EQSL_QSL_SENT', 'R');
