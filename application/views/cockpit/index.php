@@ -379,34 +379,26 @@
 		font-size: 0.72rem;
 		font-weight: 700;
 		line-height: 1.1;
-		opacity: 0.58;
+		opacity: 0.45;
 	}
 	.cockpit-solar-matrix tr.is-now-row .cockpit-solar-cell {
 		opacity: 1;
 	}
 	.cockpit-solar-cell.is-good {
-		background: rgba(25, 135, 84, 0.22);
-		color: #20c997;
-		border: 1px solid rgba(25, 135, 84, 0.45);
+		background: #198754;
+		color: #ffffff;
 	}
 	.cockpit-solar-cell.is-fair {
-		background: rgba(245, 158, 11, 0.2);
-		color: #f59e0b;
-		border: 1px solid rgba(245, 158, 11, 0.42);
+		background: #f59e0b;
+		color: #111111;
 	}
 	.cockpit-solar-cell.is-poor {
-		background: rgba(220, 53, 69, 0.16);
-		color: #e35d6a;
-		border: 1px solid rgba(220, 53, 69, 0.35);
+		background: #dc3545;
+		color: #ffffff;
 	}
 	.cockpit-solar-cell.is-active-band {
-		box-shadow: 0 0 0 1.5px var(--bs-primary, #0d6efd);
+		box-shadow: 0 0 0 2px var(--bs-primary, #0d6efd);
 		opacity: 1;
-	}
-	@media (prefers-color-scheme: light) {
-		.cockpit-solar-cell.is-good { color: #146c43; }
-		.cockpit-solar-cell.is-fair { color: #996500; }
-		.cockpit-solar-cell.is-poor { color: #b02a37; }
 	}
 </style>
 
