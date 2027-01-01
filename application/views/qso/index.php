@@ -1617,10 +1617,10 @@
           { title: 'DX Call'                 },
           { title: 'Freq',    width: '78px'  },
           { title: 'Comment'                 },
-          { title: '', visible: false },   // col[4]: raw callsign for click handler
-          { title: '', visible: false },   // col[5]: raw freq MHz for click handler
-          { title: '', visible: false },   // col[6]: raw spotter for RBN detection
-          { title: '', visible: false }    // col[7]: raw comment for mode detection
+          { title: '', visible: false, render: $.fn.dataTable.render.text() },   // col[4]: raw callsign for click handler
+          { title: '', visible: false, render: $.fn.dataTable.render.text() },   // col[5]: raw freq MHz for click handler
+          { title: '', visible: false, render: $.fn.dataTable.render.text() },   // col[6]: raw spotter for RBN detection
+          { title: '', visible: false, render: $.fn.dataTable.render.text() }    // col[7]: raw comment for mode detection
         ],
         createdRow: function(row) {
           $(row).css('cursor', 'pointer');

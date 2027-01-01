@@ -92,13 +92,13 @@
 							<tr>
 							<td class="align-middle">
 								<a href="<?php echo site_url('user/edit') . "/" . $row->user_id; ?>" class="fw-bold text-decoration-none">
-									<?php echo $row->user_name; ?>
+									<?php echo htmlspecialchars((string) $row->user_name, ENT_QUOTES, 'UTF-8'); ?>
 								</a>
 							</td>
 							<td class="align-middle">
-								<span class="badge bg-secondary"><?php echo $row->user_callsign; ?></span>
+								<span class="badge bg-secondary"><?php echo htmlspecialchars((string) $row->user_callsign, ENT_QUOTES, 'UTF-8'); ?></span>
 							</td>
-							<td class="align-middle"><?php echo $row->user_email; ?></td>
+							<td class="align-middle"><?php echo htmlspecialchars((string) $row->user_email, ENT_QUOTES, 'UTF-8'); ?></td>
 							<td class="align-middle">
 								<?php 
 								$l = $this->config->item('auth_level');

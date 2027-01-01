@@ -99,7 +99,7 @@
 
     <?php if ($filter_summary) { ?>
         <div class="alert alert-info">
-            <i class="fa fa-info-circle"></i> <?php echo lang('awards_sig_filters_active'); ?>: <strong><?php echo $filter_summary; ?></strong>
+            <i class="fa fa-info-circle"></i> <?php echo lang('awards_sig_filters_active'); ?>: <strong><?php echo htmlspecialchars((string) $filter_summary, ENT_QUOTES, 'UTF-8'); ?></strong>
         </div>
     <?php } ?>
 

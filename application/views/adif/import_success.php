@@ -23,7 +23,7 @@
     <?php if($adif_errors) { ?>
       <h3><?php echo lang('adif_import_errors')?></h3>
       <p><?php echo lang('adif_import_errors_hint')?></p>
-      <p class="card-text"><?php echo $adif_errors; ?></p>
+      <p class="card-text"><?php echo preg_replace('#&lt;br ?/?&gt;#', '<br>', htmlspecialchars((string) $adif_errors, ENT_QUOTES, 'UTF-8')); ?></p>
     <?php } ?>
   </div>
 </div>

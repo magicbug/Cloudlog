@@ -1,7 +1,7 @@
 
 <?php if ($qslinfo != '') {
     echo '<br />QSL information <br /><br />';
-    echo $qslinfo;
+    echo htmlspecialchars((string) $qslinfo, ENT_QUOTES, 'UTF-8');
     echo '<br />';
 }
 ?>
