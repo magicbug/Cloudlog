@@ -6,6 +6,55 @@
 
 	var cfg = window.cloudlogCockpitConfig || {};
 	var STORAGE_KEY = 'cloudlog.cockpit.layout.v1';
+	var PROFILES_STORAGE_KEY = 'cloudlog.cockpit.profiles.v1';
+	var profileState = null;
+	var profileModalMode = 'create';
+	var PROFILE_TEMPLATES = {
+		hf_dx: {
+			name: 'HF DX',
+			layout: {
+				left: ['bandmap'],
+				middle: ['cat', 'rotator', 'qso', 'session'],
+				right: ['solar', 'map', 'spots'],
+				hidden: ['cw', 'remote_audio'],
+				split: '2-5-5',
+				qsoFields: ['name', 'qth', 'locator', 'tx_pwr', 'iota', 'comment']
+			}
+		},
+		cw: {
+			name: 'CW Operating',
+			layout: {
+				left: ['bandmap'],
+				middle: ['cat', 'qso', 'cw', 'session'],
+				right: ['solar', 'spots', 'map', 'rotator'],
+				hidden: ['remote_audio'],
+				split: '2-5-5',
+				qsoFields: ['name', 'locator', 'comment']
+			}
+		},
+		pota_sota: {
+			name: 'POTA / SOTA',
+			layout: {
+				left: ['cat', 'qso', 'session'],
+				middle: [],
+				right: ['map', 'spots', 'solar', 'bandmap', 'rotator'],
+				hidden: ['bandmap', 'cw', 'remote_audio', 'rotator'],
+				split: '5-7',
+				qsoFields: ['name', 'locator', 'pota', 'sota', 'wwff', 'comment']
+			}
+		},
+		satellite: {
+			name: 'Satellite',
+			layout: {
+				left: ['cat', 'rotator', 'qso', 'session'],
+				middle: [],
+				right: ['map', 'solar', 'spots', 'bandmap'],
+				hidden: ['bandmap', 'cw', 'remote_audio', 'spots'],
+				split: '6-6',
+				qsoFields: ['name', 'locator', 'prop_mode', 'sat', 'freq_rx', 'comment']
+			}
+		}
+	};
 	var DEFAULT_QSO_FIELDS = ['name', 'locator', 'pota', 'comment'];
 	var FIELD_PRESETS = {
 		minimal: [],
@@ -256,11 +305,102 @@
 		});
 	}
 
+	function loadInitialProfileState() {
+		var seed = null;
+		if (cfg.savedProfiles && cfg.savedProfiles.profiles && typeof cfg.savedProfiles.profiles === 'object' && Object.keys(cfg.savedProfiles.profiles).length > 0) {
+			seed = cfg.savedProfiles;
+		} else {
+			try {
+				var rawP = localStorage.getItem(PROFILES_STORAGE_KEY);
+				if (rawP) {
+					var parsedP = JSON.parse(rawP);
+					if (parsedP && parsedP.profiles && typeof parsedP.profiles === 'object' && Object.keys(parsedP.profiles).length > 0) {
+						seed = parsedP;
+					}
+				}
+			} catch (e) {}
+		}
+
+		if (seed) {
+			var normProfiles = {};
+			Object.keys(seed.profiles).forEach(function(k) {
+				var p = seed.profiles[k];
+				if (p && p.layout) {
+					normProfiles[k] = {
+						name: String(p.name || k),
+						layout: normalizeLayout(p.layout)
+					};
+				}
+			});
+			var keys = Object.keys(normProfiles);
+			if (keys.length > 0) {
+				var act = (seed.active && normProfiles[seed.active]) ? seed.active : keys[0];
+				return { active: act, profiles: normProfiles };
+			}
+		}
+
+		return {
+			active: 'default',
+			profiles: {
+				default: {
+					name: 'Default',
+					layout: loadInitialLayout()
+				}
+			}
+		};
+	}
+
+	function renderProfileMenu() {
+		var nameEl = document.getElementById('cockpitActiveProfileName');
+		var menuEl = document.getElementById('cockpitProfileMenu');
+		if (!profileState || !menuEl) return;
+
+		var activeEntry = profileState.profiles[profileState.active];
+		if (nameEl && activeEntry) {
+			nameEl.textContent = activeEntry.name;
+		}
+
+		var keys = Object.keys(profileState.profiles);
+		var html = '<li><h6 class="dropdown-header py-1">Saved Profiles</h6></li>';
+		keys.forEach(function(k) {
+			var p = profileState.profiles[k];
+			var isAct = k === profileState.active;
+			html += '<li><button type="button" class="dropdown-item d-flex align-items-center justify-content-between cockpit-profile-switch' + (isAct ? ' active' : '') + '" data-profile-key="' + escapeHtml(k) + '">' +
+				'<span class="text-truncate">' + escapeHtml(p.name) + '</span>' +
+				(isAct ? '<i class="fas fa-check fa-xs ms-2"></i>' : '') +
+			'</button></li>';
+		});
+
+		html += '<li><hr class="dropdown-divider my-1"></li>';
+		html += '<li><h6 class="dropdown-header py-1">Starter Templates</h6></li>';
+		Object.keys(PROFILE_TEMPLATES).forEach(function(tk) {
+			var t = PROFILE_TEMPLATES[tk];
+			html += '<li><button type="button" class="dropdown-item cockpit-profile-template" data-template="' + escapeHtml(tk) + '"><i class="fas fa-plus fa-xs text-muted me-2"></i>' + escapeHtml(t.name) + '</button></li>';
+		});
+
+		html += '<li><hr class="dropdown-divider my-1"></li>';
+		html += '<li><button type="button" class="dropdown-item" id="cockpitProfileSaveAsBtn"><i class="fas fa-copy fa-xs text-muted me-2"></i>Save Current As&hellip;</button></li>';
+		html += '<li><button type="button" class="dropdown-item" id="cockpitProfileRenameBtn"><i class="fas fa-pen fa-xs text-muted me-2"></i>Rename Active&hellip;</button></li>';
+		if (keys.length > 1) {
+			html += '<li><button type="button" class="dropdown-item text-danger" id="cockpitProfileDeleteBtn"><i class="fas fa-trash-alt fa-xs me-2"></i>Delete Active</button></li>';
+		}
+
+		menuEl.innerHTML = html;
+	}
+
 	function persistLayout() {
+		if (profileState && profileState.profiles && profileState.profiles[profileState.active]) {
+			profileState.profiles[profileState.active].layout = normalizeLayout(layout);
+		}
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+			if (profileState) {
+				localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(profileState));
+			}
 		} catch (e) {}
-		if (cfg.urls && cfg.urls.saveLayout) {
+		if (profileState && cfg.urls && cfg.urls.saveProfiles) {
+			$.post(cfg.urls.saveProfiles, { profiles: JSON.stringify(profileState) });
+		} else if (cfg.urls && cfg.urls.saveLayout) {
 			$.post(cfg.urls.saveLayout, { layout: JSON.stringify(layout) });
 		}
 	}
@@ -1703,7 +1843,9 @@
 	}
 
 	document.addEventListener('DOMContentLoaded', function() {
-		layout = loadInitialLayout();
+		profileState = loadInitialProfileState();
+		layout = normalizeLayout(profileState.profiles[profileState.active].layout);
+		renderProfileMenu();
 		applyLayout(false);
 		initMap();
 		tickClock();
@@ -1963,7 +2105,113 @@
 		$('#cockpitResetLayoutBtn').on('click', function() {
 			layout = normalizeLayout(DEFAULT_LAYOUT);
 			applyLayout(true);
-			toast('Reset cockpit to default layout', 'info');
+			toast('Reset active profile to default layout', 'info');
+		});
+
+		// Layout Profiles dropdown & modal handlers
+		$(document).on('click', '.cockpit-profile-switch', function() {
+			var key = $(this).attr('data-profile-key');
+			if (!profileState || !profileState.profiles[key]) return;
+			profileState.active = key;
+			layout = normalizeLayout(profileState.profiles[key].layout);
+			renderProfileMenu();
+			applyLayout(true);
+			toast('Switched to profile "' + profileState.profiles[key].name + '"', 'success');
+		});
+
+		$(document).on('click', '.cockpit-profile-template', function() {
+			var tk = $(this).attr('data-template');
+			var tmpl = PROFILE_TEMPLATES[tk];
+			if (!tmpl || !profileState) return;
+			var key = tk;
+			var n = 2;
+			while (profileState.profiles[key]) {
+				key = tk + '_' + n;
+				n++;
+			}
+			var label = (n > 2) ? (tmpl.name + ' ' + (n - 1)) : tmpl.name;
+			// Preserve current radioBands when creating from a template
+			var newLayout = normalizeLayout(Object.assign({}, tmpl.layout, {
+				radioBands: (layout && layout.radioBands) ? Object.assign({}, layout.radioBands) : {}
+			}));
+			profileState.profiles[key] = { name: label, layout: newLayout };
+			profileState.active = key;
+			layout = normalizeLayout(newLayout);
+			renderProfileMenu();
+			applyLayout(true);
+			toast('Created profile "' + label + '"', 'success');
+		});
+
+		$(document).on('click', '#cockpitProfileSaveAsBtn', function() {
+			profileModalMode = 'create';
+			$('#cockpitProfileModalLabel').text('Save Layout As New Profile');
+			$('#cockpitProfileModalSubmitBtn').text('Create Profile');
+			$('#cockpitProfileNameInput').val('');
+			var modalEl = document.getElementById('cockpitProfileModal');
+			if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+				bootstrap.Modal.getOrCreateInstance(modalEl).show();
+				setTimeout(function() { $('#cockpitProfileNameInput').focus(); }, 200);
+			}
+		});
+
+		$(document).on('click', '#cockpitProfileRenameBtn', function() {
+			if (!profileState || !profileState.profiles[profileState.active]) return;
+			profileModalMode = 'rename';
+			$('#cockpitProfileModalLabel').text('Rename Layout Profile');
+			$('#cockpitProfileModalSubmitBtn').text('Save Name');
+			$('#cockpitProfileNameInput').val(profileState.profiles[profileState.active].name);
+			var modalEl = document.getElementById('cockpitProfileModal');
+			if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+				bootstrap.Modal.getOrCreateInstance(modalEl).show();
+				setTimeout(function() { $('#cockpitProfileNameInput').focus().select(); }, 200);
+			}
+		});
+
+		$(document).on('click', '#cockpitProfileDeleteBtn', function() {
+			if (!profileState) return;
+			var keys = Object.keys(profileState.profiles);
+			if (keys.length <= 1) return;
+			var delKey = profileState.active;
+			var delName = profileState.profiles[delKey] ? profileState.profiles[delKey].name : delKey;
+			delete profileState.profiles[delKey];
+			var remaining = Object.keys(profileState.profiles);
+			profileState.active = remaining[0];
+			layout = normalizeLayout(profileState.profiles[profileState.active].layout);
+			renderProfileMenu();
+			applyLayout(true);
+			toast('Deleted profile "' + delName + '"', 'info');
+		});
+
+		$('#cockpitProfileModalForm').on('submit', function(e) {
+			e.preventDefault();
+			var name = $.trim($('#cockpitProfileNameInput').val());
+			if (!name || !profileState) return;
+			if (profileModalMode === 'rename') {
+				profileState.profiles[profileState.active].name = name;
+				renderProfileMenu();
+				persistLayout();
+				toast('Renamed profile to "' + name + '"', 'success');
+			} else {
+				var baseKey = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'profile';
+				var key = baseKey;
+				var n = 2;
+				while (profileState.profiles[key]) {
+					key = baseKey + '_' + n;
+					n++;
+				}
+				profileState.profiles[key] = {
+					name: name,
+					layout: normalizeLayout(layout)
+				};
+				profileState.active = key;
+				renderProfileMenu();
+				persistLayout();
+				toast('Saved new profile "' + name + '"', 'success');
+			}
+			var modalEl = document.getElementById('cockpitProfileModal');
+			if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+				bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+			}
 		});
 
 		// Bandmap widget controls

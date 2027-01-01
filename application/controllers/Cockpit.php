@@ -61,13 +61,26 @@ class Cockpit extends CI_Controller
 			}
 		}
 
-		// Load saved cockpit layout from user_options
+		// Load saved cockpit layout & named profiles from user_options
 		$saved_layout = null;
 		$opt_q = $this->user_options_model->get_options('cockpit', array('option_name' => 'layout'));
 		if ($opt_q && $opt_q->num_rows() > 0) {
 			$decoded = json_decode((string) $opt_q->row()->option_value, true);
 			if (is_array($decoded) && isset($decoded['left']) && isset($decoded['right'])) {
 				$saved_layout = $decoded;
+			}
+		}
+
+		$saved_profiles = null;
+		$prof_q = $this->user_options_model->get_options('cockpit', array('option_name' => 'profiles'));
+		if ($prof_q && $prof_q->num_rows() > 0) {
+			$decoded_p = json_decode((string) $prof_q->row()->option_value, true);
+			if (is_array($decoded_p) && !empty($decoded_p['profiles']) && is_array($decoded_p['profiles'])) {
+				$saved_profiles = $decoded_p;
+				$act_key = (string) ($decoded_p['active'] ?? '');
+				if ($act_key !== '' && isset($decoded_p['profiles'][$act_key]['layout'])) {
+					$saved_layout = $decoded_p['profiles'][$act_key]['layout'];
+				}
 			}
 		}
 
@@ -109,6 +122,7 @@ class Cockpit extends CI_Controller
 			'home_lng' => $home_lng,
 			'unit_label' => $unit_label,
 			'saved_layout' => $saved_layout,
+			'saved_profiles' => $saved_profiles,
 			'radios' => $radios,
 			'rotators' => $rotators,
 			'bands' => $bands_active,
@@ -257,19 +271,10 @@ class Cockpit extends CI_Controller
 			->set_output(json_encode(array('ok' => true, 'station_id' => $new_id)));
 	}
 
-	public function save_layout()
+	private function sanitize_layout($decoded)
 	{
-		require_post();
-		$this->load->model('user_options_model');
-
-		$raw = $this->input->post('layout');
-		$decoded = is_string($raw) ? json_decode($raw, true) : null;
 		if (!is_array($decoded) || !isset($decoded['left']) || !isset($decoded['right'])) {
-			$this->output
-				->set_status_header(400)
-				->set_content_type('application/json')
-				->set_output(json_encode(array('ok' => false, 'error' => 'Invalid layout payload')));
-			return;
+			return null;
 		}
 
 		$allowed_widgets = array('cat', 'rotator', 'qso', 'cw', 'remote_audio', 'session', 'map', 'spots', 'bandmap', 'solar');
@@ -331,7 +336,7 @@ class Cockpit extends CI_Controller
 			}
 		}
 
-		$clean = array(
+		return array(
 			'left' => $clean_list($decoded['left']),
 			'middle' => $clean_list($decoded['middle'] ?? array()),
 			'right' => $clean_list($decoded['right']),
@@ -341,12 +346,99 @@ class Cockpit extends CI_Controller
 			'heights' => $heights,
 			'radioBands' => $radio_bands,
 		);
+	}
+
+	public function save_layout()
+	{
+		require_post();
+		$this->load->model('user_options_model');
+
+		$raw = $this->input->post('layout');
+		$decoded = is_string($raw) ? json_decode($raw, true) : null;
+		$clean = $this->sanitize_layout($decoded);
+		if ($clean === null) {
+			$this->output
+				->set_status_header(400)
+				->set_content_type('application/json')
+				->set_output(json_encode(array('ok' => false, 'error' => 'Invalid layout payload')));
+			return;
+		}
 
 		$this->user_options_model->set_option('cockpit', 'layout', array('value' => json_encode($clean)));
 
 		$this->output
 			->set_content_type('application/json')
 			->set_output(json_encode(array('ok' => true, 'layout' => $clean)));
+	}
+
+	public function save_profiles()
+	{
+		require_post();
+		$this->load->model('user_options_model');
+
+		$raw = $this->input->post('profiles');
+		$decoded = is_string($raw) ? json_decode($raw, true) : null;
+		if (!is_array($decoded) || empty($decoded['profiles']) || !is_array($decoded['profiles'])) {
+			$this->output
+				->set_status_header(400)
+				->set_content_type('application/json')
+				->set_output(json_encode(array('ok' => false, 'error' => 'Invalid profiles payload')));
+			return;
+		}
+
+		$clean_profiles = array();
+		$count = 0;
+		foreach ($decoded['profiles'] as $key => $entry) {
+			if ($count >= 12) {
+				break;
+			}
+			$clean_key = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $key);
+			if ($clean_key === '' || !is_array($entry) || !isset($entry['layout'])) {
+				continue;
+			}
+			$clean_layout = $this->sanitize_layout($entry['layout']);
+			if ($clean_layout === null) {
+				continue;
+			}
+			$name = trim(strip_tags((string) ($entry['name'] ?? $clean_key)));
+			if ($name === '') {
+				$name = $clean_key;
+			}
+			if (strlen($name) > 40) {
+				$name = substr($name, 0, 40);
+			}
+			$clean_profiles[$clean_key] = array(
+				'name' => $name,
+				'layout' => $clean_layout,
+			);
+			$count++;
+		}
+
+		if (empty($clean_profiles)) {
+			$this->output
+				->set_status_header(400)
+				->set_content_type('application/json')
+				->set_output(json_encode(array('ok' => false, 'error' => 'No valid profiles supplied')));
+			return;
+		}
+
+		$active = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($decoded['active'] ?? ''));
+		if ($active === '' || !isset($clean_profiles[$active])) {
+			$keys = array_keys($clean_profiles);
+			$active = $keys[0];
+		}
+
+		$payload = array(
+			'active' => $active,
+			'profiles' => $clean_profiles,
+		);
+
+		$this->user_options_model->set_option('cockpit', 'profiles', array('value' => json_encode($payload)));
+		$this->user_options_model->set_option('cockpit', 'layout', array('value' => json_encode($clean_profiles[$active]['layout'])));
+
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode(array('ok' => true, 'profiles' => $payload)));
 	}
 
 	public function spots_json()

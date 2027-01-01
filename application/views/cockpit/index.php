@@ -479,6 +479,14 @@
 
 		<div class="d-flex flex-wrap align-items-center gap-2">
 			<span id="cockpitUtcClock" class="badge text-bg-light border text-body fs-6 fw-semibold" style="font-variant-numeric: tabular-nums;">--:--:-- UTC</span>
+			<div class="dropdown">
+				<button type="button" id="cockpitProfileDropdownBtn" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Switch or save Cockpit layout profiles">
+					<i class="fas fa-layer-group me-1"></i><span id="cockpitActiveProfileName">Default</span>
+				</button>
+				<ul class="dropdown-menu dropdown-menu-end" id="cockpitProfileMenu" aria-labelledby="cockpitProfileDropdownBtn" style="min-width: 220px;">
+					<!-- Populated dynamically by cockpit.js -->
+				</ul>
+			</div>
 			<button type="button" id="cockpitCustomiseBtn" class="btn btn-sm btn-outline-secondary">
 				<i class="fas fa-sliders-h me-1"></i>Customise Layout
 			</button>
@@ -589,6 +597,29 @@
 				<a href="<?php echo site_url('station'); ?>" class="btn btn-sm btn-outline-secondary">Manage Locations</a>
 				<button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
 			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Save / Rename Layout Profile Modal -->
+<div class="modal fade" id="cockpitProfileModal" tabindex="-1" aria-labelledby="cockpitProfileModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered modal-sm">
+		<div class="modal-content">
+			<form id="cockpitProfileModalForm" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">
+				<div class="modal-header py-2 px-3">
+					<h5 class="modal-title h6 fw-bold mb-0" id="cockpitProfileModalLabel">Save Layout Profile</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+				</div>
+				<div class="modal-body p-3">
+					<label for="cockpitProfileNameInput" class="form-label small text-muted mb-1">Profile Name</label>
+					<input type="text" id="cockpitProfileNameInput" class="form-control form-control-sm" maxlength="40" placeholder="e.g. HF DX, CW, Satellite" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true" required>
+					<div class="small text-muted mt-1">Stored in your Cloudlog account across all devices.</div>
+				</div>
+				<div class="modal-footer py-2 px-3">
+					<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+					<button type="submit" class="btn btn-sm btn-primary" id="cockpitProfileModalSubmitBtn">Save</button>
+				</div>
+			</form>
 		</div>
 	</div>
 </div>
@@ -1379,6 +1410,7 @@ window.cloudlogCockpitConfig = <?php echo json_encode(array(
 	'homeLng' => $home_lng,
 	'unitLabel' => $unit_label,
 	'savedLayout' => $saved_layout,
+	'savedProfiles' => $saved_profiles,
 	'isWinkeyEnabled' => $cw_winkey_on,
 	'isRemoteOperationEnabled' => $remote_audio_on,
 	'tileServer' => $this->optionslib->get_option('option_map_tile_server'),
@@ -1389,6 +1421,7 @@ window.cloudlogCockpitConfig = <?php echo json_encode(array(
 		'solar' => site_url('cockpit/solar_json'),
 		'recentQsos' => site_url('cockpit/recent_qsos'),
 		'saveLayout' => site_url('cockpit/save_layout'),
+		'saveProfiles' => site_url('cockpit/save_profiles'),
 		'switchStation' => site_url('cockpit/switch_station'),
 		'saveQso' => site_url('qso/saveqso'),
 		'qsy' => site_url('dxcluster/qsy'),
