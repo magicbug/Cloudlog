@@ -37,8 +37,8 @@
 					<tbody>
 					<?php foreach ($contests as $row) { ?>
 						<tr>
-							<td><?php echo $row['name'];?></td>
-							<td><?php echo $row['adifname'];?></td>
+							<td><?php echo htmlspecialchars($row['name'], ENT_QUOTES, 'UTF-8'); ?></td>
+							<td><?php echo htmlspecialchars($row['adifname'], ENT_QUOTES, 'UTF-8'); ?></td>
 							<script>
 								var lang_admin_contest_menu_n_active = '<?php echo lang('admin_contest_menu_n_active'); ?>';
 								var lang_admin_contest_menu_activate = '<?php echo lang('admin_contest_menu_activate'); ?>';
@@ -63,7 +63,7 @@
 								<a href="<?php echo site_url('contesting/edit')."/".$row['id']; ?>" class="btn btn-outline-primary btn-sm"><i class="fas fa-edit"></i> <?php echo lang('admin_edit'); ?></a>
 							</td>
 							<td>
-								<a href="javascript:deleteContest('<?php echo $row['id']; ?>', '<?php echo $row['name']; ?>');" class="btn btn-danger btn-sm" ><i class="fas fa-trash-alt"></i> <?php echo lang('admin_delete'); ?></a>
+								<a href="javascript:deleteContest('<?php echo $row['id']; ?>', <?php echo htmlspecialchars(json_encode($row['name']), ENT_QUOTES, 'UTF-8'); ?>);" class="btn btn-danger btn-sm" ><i class="fas fa-trash-alt"></i> <?php echo lang('admin_delete'); ?></a>
 							</td>
 						</tr>
 

@@ -100,10 +100,14 @@ function activateMode(modeid) {
 	});
 }
 
+function modeDialogEscape(text) {
+	return $('<span/>').text(text).html();
+}
+
 function deleteMode(id, mode) {
 	BootstrapDialog.confirm({
 		title: 'DANGER',
-		message: 'Warning! Are you sure you want to delete the following mode: ' + mode + '?',
+		message: 'Warning! Are you sure you want to delete the following mode: ' + modeDialogEscape(mode) + '?',
 		type: BootstrapDialog.TYPE_DANGER,
 		closable: true,
 		draggable: true,
