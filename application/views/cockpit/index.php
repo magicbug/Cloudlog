@@ -770,6 +770,10 @@
 					<button type="button" class="btn btn-outline-secondary cockpit-src-btn" data-source="pota">POTA</button>
 					<button type="button" class="btn btn-outline-secondary cockpit-src-btn" data-source="sota">SOTA</button>
 				</div>
+				<label class="form-check form-check-inline mb-0 small" title="Automatically filter Live Spots &amp; Bandmap to match your active band and mode">
+					<input type="checkbox" id="cockpitSpotsFollowRig" class="form-check-input">
+					<span class="form-check-label">Follow Rig</span>
+				</label>
 				<label class="form-check form-check-inline mb-0 small">
 					<input type="checkbox" id="cockpitNeededOnly" class="form-check-input">
 					<span class="form-check-label">Needed</span>
@@ -778,7 +782,7 @@
 					<input type="checkbox" id="cockpitHideRbn" class="form-check-input">
 					<span class="form-check-label">Hide RBN</span>
 				</label>
-				<select id="cockpitSpotBand" class="form-select form-select-sm" style="width: auto;">
+				<select id="cockpitSpotBand" class="form-select form-select-sm" style="width: auto;" aria-label="Filter spots by band">
 					<option value="all">All Bands</option>
 					<option value="160m">160m</option>
 					<option value="80m">80m</option>
@@ -792,6 +796,12 @@
 					<option value="10m">10m</option>
 					<option value="6m">6m</option>
 					<option value="2m">2m</option>
+				</select>
+				<select id="cockpitSpotMode" class="form-select form-select-sm" style="width: auto;" aria-label="Filter spots by mode">
+					<option value="all">All Modes</option>
+					<option value="cw">CW</option>
+					<option value="ssb">SSB / Phone</option>
+					<option value="digi">Digital</option>
 				</select>
 				<button type="button" id="cockpitRefreshSpotsBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Refresh POTA/SOTA spots">
 					<i class="fas fa-sync-alt fa-xs"></i>
