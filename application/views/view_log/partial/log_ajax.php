@@ -359,7 +359,7 @@ $col5 = $this->session->userdata('user_column5');
 					switch ($row->COL_QSL_SENT_VIA) {
 						case "B": $qsl_sent_title .= ' (' . lang('general_word_qslcard_bureau') . ')'; break;
 						case "D": $qsl_sent_title .= ' (' . lang('general_word_qslcard_direct') . ')'; break;
-						case "M": $qsl_sent_title .= ' (' . lang('general_word_qslcard_via') . ': ' . ($row->COL_QSL_VIA != "" ? $row->COL_QSL_VIA : "n/a") . ')'; break;
+						case "M": $qsl_sent_title .= ' (' . lang('general_word_qslcard_via') . ': ' . qso_e($row->COL_QSL_VIA != '' ? $row->COL_QSL_VIA : 'n/a') . ')'; break;
 						case "E": $qsl_sent_title .= ' (' . lang('general_word_qslcard_electronic') . ')'; break;
 					}
 				}

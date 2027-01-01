@@ -62,50 +62,54 @@ if (!function_exists('echo_table_col')) {
     function echo_table_col($row, $name)
     {
         $ci = &get_instance();
+        $contest_tip = qso_contest_tooltip((string) ($row->COL_CONTEST_ID ?? ''));
         switch ($name) {
             case 'Mode':
                 echo '<td>';
-                echo $row->COL_SUBMODE == null ? $row->COL_MODE : $row->COL_SUBMODE . '</td>';
+                echo qso_e($row->COL_SUBMODE == null ? $row->COL_MODE : $row->COL_SUBMODE) . '</td>';
                 break;
             case 'RSTS':
-                echo '<td class="d-none d-sm-table-cell">' . $row->COL_RST_SENT;
+                echo '<td class="d-none d-sm-table-cell">' . qso_e($row->COL_RST_SENT);
                 if ($row->COL_STX) {
-                    echo ' <span data-bs-toggle="tooltip" title="' . ($row->COL_CONTEST_ID != "" ? $row->COL_CONTEST_ID : "n/a") . '" class="badge text-bg-light">';
+                    echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">';
                     printf("%03d", $row->COL_STX);
                     echo '</span>';
                 }
                 if ($row->COL_STX_STRING) {
-                    echo ' <span data-bs-toggle="tooltip" title="' . ($row->COL_CONTEST_ID != "" ? $row->COL_CONTEST_ID : "n/a") . '" class="badge text-bg-light">' . $row->COL_STX_STRING . '</span>';
+                    echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">' . qso_e($row->COL_STX_STRING) . '</span>';
                 }
                 echo '</td>';
                 break;
             case 'RSTR':
-                echo '<td class="d-none d-sm-table-cell">' . $row->COL_RST_RCVD;
+                echo '<td class="d-none d-sm-table-cell">' . qso_e($row->COL_RST_RCVD);
                 if ($row->COL_SRX) {
-                    echo ' <span data-bs-toggle="tooltip" title="' . ($row->COL_CONTEST_ID != "" ? $row->COL_CONTEST_ID : "n/a") . '" class="badge text-bg-light">';
+                    echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">';
                     printf("%03d", $row->COL_SRX);
                     echo '</span>';
                 }
                 if ($row->COL_SRX_STRING) {
-                    echo ' <span data-bs-toggle="tooltip" title="' . ($row->COL_CONTEST_ID != "" ? $row->COL_CONTEST_ID : "n/a") . '" class="badge text-bg-light">' . $row->COL_SRX_STRING . '</span>';
+                    echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">' . qso_e($row->COL_SRX_STRING) . '</span>';
                 }
                 echo '</td>';
                 break;
             case 'Country':
-                echo '<td>' . ucwords(strtolower(($row->COL_COUNTRY)));
-                if ($row->end != NULL) echo ' <span class="badge text-bg-danger">' . $ci->lang->line('gen_hamradio_deleted_dxcc') . '</span>'  . '</td>';
+                echo '<td>' . qso_e(ucwords(strtolower((string) $row->COL_COUNTRY)));
+                if ($row->end != NULL) {
+                    echo ' <span class="badge text-bg-danger">' . $ci->lang->line('gen_hamradio_deleted_dxcc') . '</span>';
+                }
+                echo '</td>';
                 break;
             case 'IOTA':
-                echo '<td>' . ($row->COL_IOTA) . '</td>';
+                echo '<td>' . qso_e($row->COL_IOTA) . '</td>';
                 break;
             case 'SOTA':
-                echo '<td>' . ($row->COL_SOTA_REF) . '</td>';
+                echo '<td>' . qso_e($row->COL_SOTA_REF) . '</td>';
                 break;
             case 'WWFF':
-                echo '<td>' . ($row->COL_WWFF_REF) . '</td>';
+                echo '<td>' . qso_e($row->COL_WWFF_REF) . '</td>';
                 break;
             case 'POTA':
-                echo '<td>' . ($row->COL_POTA_REF) . '</td>';
+                echo '<td>' . qso_e($row->COL_POTA_REF) . '</td>';
                 break;
             case 'Grid':
                 echo '<td>';
@@ -118,50 +122,38 @@ if (!function_exists('echo_table_col')) {
             case 'Band':
                 echo '<td>';
                 if ($row->COL_SAT_NAME != null) {
-                    echo '<a href="https://db.satnogs.org/search/?q=' . $row->COL_SAT_NAME . '" target="_blank">' . $row->COL_SAT_NAME . '</a></td>';
+                    echo '<a href="https://db.satnogs.org/search/?q=' . rawurlencode((string) $row->COL_SAT_NAME) . '" target="_blank" rel="noopener">' . qso_e($row->COL_SAT_NAME) . '</a>';
                 } else {
-                    echo strtolower($row->COL_BAND);
+                    echo qso_e(strtolower((string) $row->COL_BAND));
                 }
                 echo '</td>';
                 break;
             case 'Frequency':
                 echo '<td>';
                 if ($row->COL_SAT_NAME != null) {
-                    echo '<a href="https://db.satnogs.org/search/?q=' . $row->COL_SAT_NAME . '" target="_blank">' . $row->COL_SAT_NAME . '</a></td>';
+                    echo '<a href="https://db.satnogs.org/search/?q=' . rawurlencode((string) $row->COL_SAT_NAME) . '" target="_blank" rel="noopener">' . qso_e($row->COL_SAT_NAME) . '</a>';
+                } elseif ($row->COL_FREQ != null) {
+                    echo qso_e($ci->frequency->hz_to_mhz($row->COL_FREQ));
                 } else {
-                    if ($row->COL_FREQ != null) {
-                        echo $ci->frequency->hz_to_mhz($row->COL_FREQ);
-                    } else {
-                        echo strtolower($row->COL_BAND);
-                    }
+                    echo qso_e(strtolower((string) $row->COL_BAND));
                 }
                 echo '</td>';
                 break;
             case 'State':
-                echo '<td>' . ($row->COL_STATE) . '</td>';
+                echo '<td>' . qso_e($row->COL_STATE) . '</td>';
                 break;
             case 'Operator':
-                echo '<td>' . ($row->COL_OPERATOR) . '</td>';
+                echo '<td>' . qso_e($row->COL_OPERATOR) . '</td>';
                 break;
             case 'Name':
-                echo '<td>' . ($row->COL_NAME) . '</td>';
+                echo '<td>' . qso_e($row->COL_NAME) . '</td>';
                 break;
             case 'Flag':
                 $ci->load->library('DxccFlag');
                 $flag = strtolower($ci->dxccflag->getISO($row->COL_DXCC));
-                echo '<td><span data-bs-toggle="tooltip" title="' . ucwords(strtolower(($row->name == null ? "- NONE -" : $row->name))) . '"><span class="fi fi-' . $flag . '"></span></span></td>';
+                $dxcc_label = $row->name == null ? '- NONE -' : $row->name;
+                echo '<td><span data-bs-toggle="tooltip" title="' . qso_e(ucwords(strtolower((string) $dxcc_label))) . '"><span class="fi fi-' . qso_e($flag) . '"></span></span></td>';
                 break;
-        }
-    }
-}
-
-if (!function_exists('echoQrbCalcLink')) {
-    function echoQrbCalcLink($mygrid, $grid, $vucc)
-    {
-        if (!empty($grid)) {
-            echo $grid . ' <a href="javascript:spawnQrbCalculator(\'' . $mygrid . '\',\'' . $grid . '\')"><i class="fas fa-globe"></i></a>';
-        } else if (!empty($vucc)) {
-            echo $vucc . ' <a href="javascript:spawnQrbCalculator(\'' . $mygrid . '\',\'' . $vucc . '\')"><i class="fas fa-globe"></i></a>';
         }
     }
 }

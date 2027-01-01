@@ -276,7 +276,7 @@ function echo_table_col($row, $name)
                                 echo " (" . lang('general_word_qslcard_direct') . ")";
                                 break;
                             case "M":
-                                echo " (" . lang('general_word_qslcard_via') . ": " . ($row->COL_QSL_VIA != "" ? $row->COL_QSL_VIA : "n/a") . ")";
+                                echo ' (' . lang('general_word_qslcard_via') . ': ' . qso_e($row->COL_QSL_VIA != '' ? $row->COL_QSL_VIA : 'n/a') . ')';
                                 break;
                             case "E":
                                 echo " (" . lang('general_word_qslcard_electronic') . ")";
