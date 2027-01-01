@@ -1,3 +1,15 @@
+function advEscapeHtml(text) {
+	return $('<div>').text(text == null ? '' : String(text)).html();
+}
+
+function advDxCallCell(qso) {
+	var dx = advEscapeHtml(qso.dx);
+	var callsign = encodeURIComponent(qso.callsign == null ? '' : String(qso.callsign));
+	var lotwLink = qso.callsign == '' ? '' : ' <a href="https://lotw.arrl.org/lotwuser/act?act=' + callsign + '" target="_blank" rel="noopener"><small class="badge bg-success' + qso.lotw_hint + '" data-bs-toggle="tooltip" title="LoTW User. Last upload was ' + advEscapeHtml(qso.lastupload) + '">L</small></a>';
+	var dxEnc = encodeURIComponent(qso.dx == null ? '' : String(qso.dx));
+	return '<span class="qso_call"><a href="javascript:displayQso(' + qso.qsoID + ')"><span class="qso-dx-call">' + dx + '</span></a><span class="qso_icons">' + lotwLink + ' <a target="_blank" rel="noopener" href="https://www.qrz.com/db/' + dxEnc + '"><img width="16" height="16" src="' + base_url + 'images/icons/qrz.png" alt="Lookup ' + dx + ' on QRZ.com"></a> <a target="_blank" rel="noopener" href="https://www.hamqth.com/' + dxEnc + '"><img width="16" height="16" src="' + base_url + 'images/icons/hamqth.png" alt="Lookup ' + dx + ' on HamQTH"></a></span></span>';
+}
+
 var callBookProcessingDialog = null;
 var inCallbookProcessing = false;
 var inCallbookItemProcessing = false;
@@ -198,7 +210,7 @@ function updateRow(qso) {
 		cells.eq(c++).html(qso.stationLocation);
 	}
 	if (user_options.dx.show == "true"){
-		cells.eq(c++).html('<span class="qso_call"><a href="javascript:displayQso('+qso.qsoID+')"><span class="qso-dx-call">'+qso.dx+'</span></a><span class="qso_icons">' + (qso.callsign == '' ? '' : ' <a href="https://lotw.arrl.org/lotwuser/act?act='+qso.callsign+'" target="_blank" rel="noopener"><small class="badge bg-success'+qso.lotw_hint+'" data-bs-toggle="tooltip" title="LoTW User. Last upload was ' + qso.lastupload + '">L</small></a>') + ' <a target="_blank" rel="noopener" href="https://www.qrz.com/db/'+qso.dx+'"><img width="16" height="16" src="'+base_url+ 'images/icons/qrz.png" alt="Lookup ' + qso.dx + ' on QRZ.com"></a> <a target="_blank" rel="noopener" href="https://www.hamqth.com/'+qso.dx+'"><img width="16" height="16" src="'+base_url+ 'images/icons/hamqth.png" alt="Lookup ' + qso.dx + ' on HamQTH"></a></span></span>');
+		cells.eq(c++).html(advDxCallCell(qso));
 	}
 	if (user_options.mode.show == "true"){
 		cells.eq(c++).text(qso.mode);
@@ -252,7 +264,7 @@ function updateRow(qso) {
 		cells.eq(c++).html(qso.pota);
 	}
 	if ( (user_options.operator) && (user_options.operator.show == "true")){
-		cells.eq(c++).html(qso.operator);
+		cells.eq(c++).text(qso.operator);
 	}
 
 	$('[data-bs-toggle="tooltip"]').tooltip();
@@ -295,40 +307,40 @@ function loadQSOTable(rows) {
 		var data = [];
 		data.push('<div class="form-check"><input class="form-check-input" type="checkbox" /></div>');
 		if (user_options.datetime.show == "true"){
-			data.push(qso.qsoDateTime);
+			data.push(advEscapeHtml(qso.qsoDateTime));
 		}
 		if (user_options.de.show == "true"){
-			data.push(qso.de);
+			data.push(advEscapeHtml(qso.de));
 		}
 		if ( (user_options.stationLocation) && (user_options.stationLocation.show == "true")){
 			data.push(qso.stationLocation);
 		}
 		if (user_options.dx.show == "true"){
-			data.push('<span class="qso_call"><a href="javascript:displayQso('+qso.qsoID+')"><span class="qso-dx-call">'+qso.dx+'</span></a><span class="qso_icons">' + (qso.callsign == '' ? '' : ' <a href="https://lotw.arrl.org/lotwuser/act?act='+qso.callsign+'" target="_blank" rel="noopener"><small class="badge bg-success'+qso.lotw_hint+'" data-bs-toggle="tooltip" title="LoTW User. Last upload was ' + qso.lastupload + ' ">L</small></a>') + ' <a target="_blank" rel="noopener" href="https://www.qrz.com/db/'+qso.dx+'"><img width="16" height="16" src="'+base_url+ 'images/icons/qrz.png" alt="Lookup ' + qso.dx + ' on QRZ.com"></a> <a target="_blank" rel="noopener" href="https://www.hamqth.com/'+qso.dx+'"><img width="16" height="16" src="'+base_url+ 'images/icons/hamqth.png" alt="Lookup ' + qso.dx + ' on HamQTH"></a></span></span>');
+			data.push(advDxCallCell(qso));
 		}
 		if (user_options.mode.show == "true"){
-			data.push(qso.mode);
+			data.push(advEscapeHtml(qso.mode));
 		}
 		if (user_options.rsts.show == "true"){
-			data.push(qso.rstS);
+			data.push(advEscapeHtml(qso.rstS));
 		}
 		if (user_options.rstr.show == "true"){
-			data.push(qso.rstR);
+			data.push(advEscapeHtml(qso.rstR));
 		}
 		if (user_options.band.show == "true"){
-			data.push(qso.band);
+			data.push(advEscapeHtml(qso.band));
 		}
 		if (user_options.myrefs.show == "true"){
-			data.push(qso.deRefs);
+			data.push(advEscapeHtml(qso.deRefs));
 		}
 		if (user_options.refs.show == "true"){
 			data.push(qso.dxRefs);
 		}
 		if (user_options.name.show == "true"){
-			data.push(qso.name);
+			data.push(advEscapeHtml(qso.name));
 		}
 		if (user_options.qslvia.show == "true"){
-			data.push(qso.qslVia);
+			data.push(advEscapeHtml(qso.qslVia));
 		}
 		if (user_options.qsl.show == "true"){
 			data.push(qso.qsl);
@@ -340,25 +352,25 @@ function loadQSOTable(rows) {
 			data.push(qso.lotw);
 		}
 		if (user_options.qslmsg.show == "true"){
-			data.push(qso.qslMessage);
+			data.push(advEscapeHtml(qso.qslMessage));
 		}
 		if (user_options.dxcc.show == "true"){
-			data.push(qso.dxcc+(qso.end == null ? '' : ' <span class="badge bg-danger">Deleted DXCC</span>'));
+			data.push(advEscapeHtml(qso.dxcc)+(qso.end == null ? '' : ' <span class="badge bg-danger">Deleted DXCC</span>'));
 		}
 		if (user_options.state.show == "true"){
 			data.push(qso.state);
 		}
 		if (user_options.cqzone.show == "true"){
-			data.push(qso.cqzone);
+			data.push(advEscapeHtml(qso.cqzone));
 		}
 		if (user_options.iota.show == "true"){
-			data.push(qso.iota);
+			data.push(advEscapeHtml(qso.iota));
 		}
 		if (user_options.pota.show == "true"){
-			data.push(qso.pota);
+			data.push(advEscapeHtml(qso.pota));
 		}
 		if ((user_options.operator) && (user_options.operator.show == "true")){
-			data.push(qso.operator);
+			data.push(advEscapeHtml(qso.operator));
 		}
 
 		let createdRow = table.row.add(data).index();

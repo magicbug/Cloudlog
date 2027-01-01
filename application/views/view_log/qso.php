@@ -322,7 +322,15 @@
 									<a href="https://db.satnogs.org/search/?q=<?php echo urlencode($row->COL_SAT_NAME); ?>" target="_blank" class="fw-semibold text-decoration-none"><?php echo qso_e($row->COL_SAT_NAME); ?></a>
 								<?php } ?>
 								<?php if ($row->COL_SAT_MODE != null) { ?>
-									<span class="badge text-bg-secondary ms-1"><?php echo (strlen($row->COL_SAT_MODE) == 2 ? (strtoupper($row->COL_SAT_MODE[0]).'/'.strtoupper($row->COL_SAT_MODE[1])) : strtoupper($row->COL_SAT_MODE)); ?></span>
+									<?php
+									$sat_mode_disp = $row->COL_SAT_MODE;
+									if (strlen($sat_mode_disp) == 2) {
+										$sat_mode_disp = strtoupper($sat_mode_disp[0]) . '/' . strtoupper($sat_mode_disp[1]);
+									} else {
+										$sat_mode_disp = strtoupper($sat_mode_disp);
+									}
+									?>
+									<span class="badge text-bg-secondary ms-1"><?php echo qso_e($sat_mode_disp); ?></span>
 								<?php } ?>
 							</span>
 						</div>
@@ -333,10 +341,10 @@
 							<span class="qso-meta-key">Antenna Az / El</span>
 							<span class="qso-meta-val d-flex flex-wrap gap-3">
 								<?php if ($row->COL_ANT_AZ != null) { ?>
-									<span><?php echo $row->COL_ANT_AZ; ?>&deg; <span style="margin-left: 2px; display: inline-block; transform: rotate(<?php echo (-45+$row->COL_ANT_AZ); ?>deg);"><i class="fas fa-location-arrow fa-xs"></i></span></span>
+									<span><?php echo qso_e((string) (float) $row->COL_ANT_AZ); ?>&deg; <span style="margin-left: 2px; display: inline-block; transform: rotate(<?php echo (-45 + (float) $row->COL_ANT_AZ); ?>deg);"><i class="fas fa-location-arrow fa-xs"></i></span></span>
 								<?php } ?>
 								<?php if ($row->COL_ANT_EL != null) { ?>
-									<span>El <?php echo $row->COL_ANT_EL; ?>&deg; <span style="margin-left: 2px; display: inline-block; transform: rotate(<?php echo (-$row->COL_ANT_EL); ?>deg);"><i class="fas fa-arrow-right fa-xs"></i></span></span>
+									<span>El <?php echo qso_e((string) (float) $row->COL_ANT_EL); ?>&deg; <span style="margin-left: 2px; display: inline-block; transform: rotate(<?php echo (-(float) $row->COL_ANT_EL); ?>deg);"><i class="fas fa-arrow-right fa-xs"></i></span></span>
 								<?php } ?>
 							</span>
 						</div>
@@ -756,7 +764,7 @@ var callsign = <?php echo qso_script_json($row->COL_CALL); ?>;
 	<div hidden id='long'><?php echo $lng; ?></div>
 	<div hidden id='callsign'><?php echo qso_e($row->COL_CALL); ?></div>
 	<div hidden id='qsoid'><?php echo $row->COL_PRIMARY_KEY; ?></div>
-	<div hidden id='qso_map_grids'><?php echo !empty($row->COL_GRIDSQUARE) ? $row->COL_GRIDSQUARE : ($row->COL_VUCC_GRIDS ?? ''); ?></div>
+	<div hidden id='qso_map_grids'><?php echo qso_e(!empty($row->COL_GRIDSQUARE) ? $row->COL_GRIDSQUARE : ($row->COL_VUCC_GRIDS ?? '')); ?></div>
 	<div hidden id='station_lat'><?php echo $station_lat !== null ? $station_lat : ''; ?></div>
 	<div hidden id='station_long'><?php echo $station_lng !== null ? $station_lng : ''; ?></div>
 	<div hidden id='station_call'><?php echo htmlspecialchars((string) ($row->station_callsign ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>

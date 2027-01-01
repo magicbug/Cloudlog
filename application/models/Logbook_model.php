@@ -2018,6 +2018,66 @@ class Logbook_model extends CI_Model
       || strtotime((string)$qso->COL_TIME_ON) !== strtotime((string)$data['COL_TIME_ON']);
   }
 
+  private function sanitize_adif_gridsquare_field($gridsquare)
+  {
+    if ($gridsquare === null || trim((string) $gridsquare) === '') {
+      return '';
+    }
+    $record = array('gridsquare' => (string) $gridsquare);
+    $a_grids = explode(',', $record['gridsquare']);
+    foreach ($a_grids as $singlegrid) {
+      $singlegrid = strtoupper(trim($singlegrid));
+      if (strlen($singlegrid) == 4) {
+        $singlegrid .= 'LL';
+      }
+      if (strlen($singlegrid) == 6) {
+        $singlegrid .= '55';
+      }
+      if (strlen($singlegrid) == 8) {
+        $singlegrid .= 'LL';
+      }
+      if (strlen($singlegrid) % 2 != 0) {
+        $record['gridsquare'] = '';
+      } else {
+        if (!preg_match('/^[A-R]{2}[0-9]{2}[A-X]{2}[0-9]{2}[A-X]{2}$/', $singlegrid)) {
+          $record['gridsquare'] = '';
+        }
+      }
+    }
+
+    return strtoupper(trim($record['gridsquare']));
+  }
+
+  private function sanitize_adif_vucc_grids_field($vucc_grids)
+  {
+    if ($vucc_grids === null || trim((string) $vucc_grids) === '') {
+      return '';
+    }
+    $record = array('vucc_grids' => (string) $vucc_grids);
+    $a_grids = explode(',', $record['vucc_grids']);
+    foreach ($a_grids as $singlegrid) {
+      $singlegrid = strtoupper(trim($singlegrid));
+      if (strlen($singlegrid) == 4) {
+        $singlegrid .= 'LL';
+      }
+      if (strlen($singlegrid) == 6) {
+        $singlegrid .= '55';
+      }
+      if (strlen($singlegrid) == 8) {
+        $singlegrid .= 'LL';
+      }
+      if (strlen($singlegrid) % 2 != 0) {
+        $record['vucc_grids'] = '';
+      } else {
+        if (!preg_match('/^[A-R]{2}[0-9]{2}[A-X]{2}[0-9]{2}[A-X]{2}$/', $singlegrid)) {
+          $record['vucc_grids'] = '';
+        }
+      }
+    }
+
+    return strtoupper(preg_replace('/\s+/', '', $record['vucc_grids']));
+  }
+
   /* Edit QSO */
   function edit()
   {
@@ -2189,8 +2249,8 @@ class Logbook_model extends CI_Model
       'COL_SUBMODE' => $submode,
       'COL_RST_RCVD' => $this->input->post('rst_rcvd'),
       'COL_RST_SENT' => $this->input->post('rst_sent'),
-      'COL_GRIDSQUARE' => strtoupper(trim($this->input->post('locator'))),
-      'COL_VUCC_GRIDS' => strtoupper(preg_replace('/\s+/', '', $this->input->post('vucc_grids'))),
+      'COL_GRIDSQUARE' => $this->sanitize_adif_gridsquare_field($this->input->post('locator')),
+      'COL_VUCC_GRIDS' => $this->sanitize_adif_vucc_grids_field($this->input->post('vucc_grids')),
       'COL_DISTANCE' => $this->input->post('distance'),
       'COL_COMMENT' => $this->input->post('comment'),
       'COL_NAME' => $this->input->post('name'),

@@ -38,7 +38,7 @@
             echo '<tr>';
             echo '<td style=\'text-align: center\'>' . qso_callsign_html($sstvImage->COL_CALL) . '</td>';
             echo '<td style=\'text-align: center\'>';
-            echo $sstvImage->COL_SUBMODE == null ? $sstvImage->COL_MODE : $sstvImage->COL_SUBMODE;
+            echo qso_e($sstvImage->COL_SUBMODE == null ? $sstvImage->COL_MODE : $sstvImage->COL_SUBMODE);
             echo '</td>';
             echo '<td style=\'text-align: center\'>';
             $timestamp = strtotime($sstvImage->COL_TIME_ON);
@@ -50,15 +50,14 @@
             echo '</td>';
             echo '<td style=\'text-align: center\'>';
             if ($sstvImage->COL_SAT_NAME != null) {
-                echo $sstvImage->COL_SAT_NAME;
+                echo qso_e($sstvImage->COL_SAT_NAME);
             } else {
-                echo strtolower($sstvImage->COL_BAND);
+                echo qso_e(strtolower((string) $sstvImage->COL_BAND));
             }
-            ;
             echo '</td>';
-            echo '<td style=\'text-align: center\'>' . $sstvImage->filename . '</td>';
-            echo '<td id="' . $sstvImage->id . '" style=\'text-align: center\'><button onclick="deleteSstv(\'' . $sstvImage->id . '\')" class="btn btn-sm btn-danger">Delete</button></td>';
-            echo '<td style=\'text-align: center\'><button onclick="viewSstv(\'' . $sstvImage->filename . '\', \'' . $sstvImage->COL_CALL . '\')" class="btn btn-sm btn-success">View</button></td>';
+            echo '<td style=\'text-align: center\'>' . qso_e($sstvImage->filename) . '</td>';
+            echo '<td id="' . (int) $sstvImage->id . '" style=\'text-align: center\'><button onclick="deleteSstv(' . (int) $sstvImage->id . ')" class="btn btn-sm btn-danger">Delete</button></td>';
+            echo '<td style=\'text-align: center\'><button onclick="viewSstv(' . qso_js_json($sstvImage->filename) . ', ' . qso_js_json($sstvImage->COL_CALL) . ')" class="btn btn-sm btn-success">View</button></td>';
             echo '</tr>';
         }
 

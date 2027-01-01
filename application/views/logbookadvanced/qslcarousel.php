@@ -42,16 +42,16 @@
 		<tbody>
 		<?php
 			echo '<tr>';
-			echo '<td>'.$image->COL_CALL.'</td>';
-			echo '<td>'.$image->COL_TIME_ON.'</td>';
-			echo '<td>'.$image->COL_MODE.'</td>';
-			echo '<td>'.$image->COL_BAND.'</td>';
-			echo '<td>'.$image->COL_NAME.'</td>';
-			echo '<td>'.$image->COL_COUNTRY.'</td>';
-			echo '<td>'.$image->COL_STATE.'</td>';
-			echo '<td>'.$image->COL_CQZ.'</td>';
-			echo '<td>'.$image->COL_IOTA.'</td>';
-			echo '<td>'.$image->COL_GRIDSQUARE.'</td>';
+			echo '<td>'.qso_callsign_html($image->COL_CALL).'</td>';
+			echo '<td>'.qso_e($image->COL_TIME_ON).'</td>';
+			echo '<td>'.qso_e($image->COL_MODE).'</td>';
+			echo '<td>'.qso_e($image->COL_BAND).'</td>';
+			echo '<td>'.qso_e($image->COL_NAME).'</td>';
+			echo '<td>'.qso_e($image->COL_COUNTRY).'</td>';
+			echo '<td>'.qso_e($image->COL_STATE).'</td>';
+			echo '<td>'.qso_e($image->COL_CQZ).'</td>';
+			echo '<td>'.qso_e($image->COL_IOTA).'</td>';
+			echo '<td>'.qso_e($image->COL_GRIDSQUARE).'</td>';
 			echo '</tr>';
 		?>
 		</tbody>

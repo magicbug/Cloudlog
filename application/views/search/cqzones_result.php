@@ -33,13 +33,14 @@ if ($qsos->result() != NULL) {
 		echo '<td style=\'text-align: center\'>'; $timestamp = strtotime($qso->COL_TIME_ON); echo date($custom_date_format, $timestamp); echo '</td>';
 		echo '<td style=\'text-align: center\'>'; $timestamp = strtotime($qso->COL_TIME_ON); echo date('H:i', $timestamp); echo '</td>';
 		echo '<td style=\'text-align: center\'><a id="edit_qso" href="javascript:displayQso(' . (int) $qso->COL_PRIMARY_KEY . ')">' . qso_callsign_html($qso->COL_CALL) . '</a></td>';
-		echo '<td style=\'text-align: center\'>'; echo $qso->COL_SUBMODE==null?$qso->COL_MODE:$qso->COL_SUBMODE; echo '</td>';
-		echo '<td style=\'text-align: center\'>'; if($qso->COL_SAT_NAME != null) { echo $qso->COL_SAT_NAME; } else { echo strtolower($qso->COL_BAND); }; echo '</td>';
-		echo '<td style=\'text-align: center\'>'; echo strlen($qso->COL_GRIDSQUARE)==0?$qso->COL_VUCC_GRIDS:$qso->COL_GRIDSQUARE; echo '</td>';
-		echo '<td style=\'text-align: center\'>' . $qso->COL_CQZ . '</td>';
-		echo '<td style=\'text-align: center\'>' . $qso->correctcqzone . '</td>';
-		echo '<td style=\'text-align: center\'>' . ucwords(strtolower($qso->COL_COUNTRY), "- (/") . '</td>';
-		echo '<td style=\'text-align: center\'><span class="badge text-bg-light">' . $qso->station_callsign . '</span></td>';
+		echo '<td style=\'text-align: center\'>' . qso_e($qso->COL_SUBMODE == null ? $qso->COL_MODE : $qso->COL_SUBMODE) . '</td>';
+		echo '<td style=\'text-align: center\'>' . qso_e($qso->COL_SAT_NAME != null ? $qso->COL_SAT_NAME : strtolower((string) $qso->COL_BAND)) . '</td>';
+		$grid_cell = strlen((string) $qso->COL_GRIDSQUARE) == 0 ? $qso->COL_VUCC_GRIDS : $qso->COL_GRIDSQUARE;
+		echo '<td style=\'text-align: center\'>' . qso_e($grid_cell) . '</td>';
+		echo '<td style=\'text-align: center\'>' . qso_e($qso->COL_CQZ) . '</td>';
+		echo '<td style=\'text-align: center\'>' . qso_e($qso->correctcqzone) . '</td>';
+		echo '<td style=\'text-align: center\'>' . qso_e(ucwords(strtolower((string) $qso->COL_COUNTRY), "- (/")) . '</td>';
+		echo '<td style=\'text-align: center\'><span class="badge text-bg-light">' . qso_e($qso->station_callsign) . '</span></td>';
 		echo '</tr>';
 	}
 

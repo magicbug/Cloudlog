@@ -1,3 +1,7 @@
+function qslPrintEscapeHtml(text) {
+	return $('<span/>').text(text == null ? '' : String(text)).html();
+}
+
 function deleteFromQslQueue(id) {
 	BootstrapDialog.confirm({
 		title: 'DANGER',
@@ -51,18 +55,23 @@ function addQsoToPrintQueue(id) {
 		type: 'post',
 		data: {'id': id},
 		success: function(html) {
+			var $src = $("#qsolist_"+id);
+			function cellText(n) {
+				return qslPrintEscapeHtml($src.find("td:eq("+n+")").text());
+			}
+			var callsignCell = $src.find("td:eq(0)").text();
 			var line = '<tr id="qslprint_'+id+'">';
-			line += '<td style=\'text-align: center\'>'+$("#qsolist_"+id).find("td:eq(0)").text()+'</td>';
-			line += '<td style=\'text-align: center\'>'+$("#qsolist_"+id).find("td:eq(1)").text()+'</td>';
-			line += '<td style=\'text-align: center\'>'+$("#qsolist_"+id).find("td:eq(2)").text()+'</td>';
-			line += '<td style=\'text-align: center\'>'+$("#qsolist_"+id).find("td:eq(3)").text()+'</td>';
-			line += '<td style=\'text-align: center\'>'+$("#qsolist_"+id).find("td:eq(4)").text()+'</td>';
-			line += '<td style=\'text-align: center\'>'+$("#qsolist_"+id).find("td:eq(6)").text()+'</td>';
-			line += '<td style=\'text-align: center\'><span class="badge text-bg-light">'+$("#qsolist_"+id).find("td:eq(5)").text()+'</span></td>';
-			line += '<td style=\'text-align: center\'>'+$("#qsolist_"+id).find("td:eq(7)").text()+'</td>';
+			line += '<td style=\'text-align: center\'>'+cellText(0)+'</td>';
+			line += '<td style=\'text-align: center\'>'+cellText(1)+'</td>';
+			line += '<td style=\'text-align: center\'>'+cellText(2)+'</td>';
+			line += '<td style=\'text-align: center\'>'+cellText(3)+'</td>';
+			line += '<td style=\'text-align: center\'>'+cellText(4)+'</td>';
+			line += '<td style=\'text-align: center\'>'+cellText(6)+'</td>';
+			line += '<td style=\'text-align: center\'><span class="badge text-bg-light">'+cellText(5)+'</span></td>';
+			line += '<td style=\'text-align: center\'>'+cellText(7)+'</td>';
 			line += '<td style=\'text-align: center\'><button onclick="mark_qsl_sent('+id+', \'B\')" class="btn btn-sm btn-success"><i class="fa fa-check"></i></button></td>';
 			line += '<td style=\'text-align: center\'><button onclick="deleteFromQslQueue('+id+')" class="btn btn-sm btn-danger"><i class="fas fa-trash-alt"></i></button></td></td>';
-			line += '<td style=\'text-align: center\'><button onclick="openQsoList(\''+$("#qsolist_"+id).find("td:eq(0)").text()+'\')" class="btn btn-sm btn-success"><i class="fas fa-search"></i></button></td>';
+			line += '<td style=\'text-align: center\'><button onclick="openQsoList('+JSON.stringify(callsignCell)+')" class="btn btn-sm btn-success"><i class="fas fa-search"></i></button></td>';
 			line += '</tr>';
 			$('.table tr:last').after(line);
 			$("#qsolist_"+id).remove();''
