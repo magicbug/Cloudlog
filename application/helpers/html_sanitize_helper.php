@@ -18,18 +18,33 @@ function sanitize_rich_html($html)
 		. '<blockquote><img><span><div><table><thead><tbody><tr><th><td><hr><pre><code>';
 	$html = strip_tags($html, $allowed);
 
-	// Remove event handlers and dangerous URLs from remaining tags.
-	$html = preg_replace('/\son[a-z]+\s*=\s*("|\').*?\1/iu', '', $html);
-	$html = preg_replace('/\son[a-z]+\s*=\s*[^\s>]+/iu', '', $html);
-	$html = preg_replace('/\s(href|src)\s*=\s*("|\')\s*javascript:[^"\']*\2/iu', ' $1="#"', $html);
-	$html = preg_replace('/\s(href|src)\s*=\s*javascript:[^\s>]+/iu', ' $1="#"', $html);
-	// Drop legacy IE CSS expressions / javascript URLs inside style attributes.
-	$html = preg_replace_callback('/\sstyle\s*=\s*("|\')(.*?)\1/iu', function ($m) {
-		if (preg_match('/expression\s*\(|javascript\s*:|behavior\s*:/i', $m[2])) {
-			return '';
+	// Keep known attributes only. Parse and re-serialize so browsers only see checked markup.
+	$keep = array('href', 'src', 'alt', 'title', 'class', 'style', 'width', 'height', 'colspan', 'rowspan', 'target', 'rel');
+	$doc = new DOMDocument();
+	$old = libxml_use_internal_errors(true);
+	$doc->loadHTML('<meta http-equiv="Content-Type" content="text/html; charset=utf-8">' . $html);
+	libxml_clear_errors();
+	libxml_use_internal_errors($old);
+	$body = $doc->getElementsByTagName('body')->item(0);
+	if ($body === null) {
+		return '';
+	}
+	foreach ($body->getElementsByTagName('*') as $node) {
+		foreach (iterator_to_array($node->attributes) as $attr) {
+			$name = strtolower($attr->nodeName);
+			$value = preg_replace('/[\x00-\x20]+/', '', $attr->nodeValue);
+			$bad_url = in_array($name, array('href', 'src'), true)
+				&& preg_match('#^[^/?\#]*:#', $value) && !preg_match('#^(https?|mailto):#i', $value);
+			$bad_style = $name === 'style' && preg_match('/expression\s*\(|javascript\s*:|behavior\s*:/i', $attr->nodeValue);
+			if (!in_array($name, $keep, true) || $bad_url || $bad_style) {
+				$node->removeAttribute($attr->nodeName);
+			}
 		}
-		return ' style=' . $m[1] . $m[2] . $m[1];
-	}, $html);
+	}
+	$html = '';
+	foreach ($body->childNodes as $child) {
+		$html .= $doc->saveHTML($child);
+	}
 
 	return $html;
 }
