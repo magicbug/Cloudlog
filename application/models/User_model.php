@@ -76,16 +76,29 @@ class User_Model extends CI_Model {
 		return $r;
 	}
 
-	// Case-insensitive, accent-sensitive email lookup (utf8mb4_bin on lowered values)
+	// Case-insensitive, accent-sensitive email lookup without requiring utf8mb4_bin on the column
 	function get_by_email_exact($email) {
 		$email = trim((string) $email);
 		if ($email === '') {
 			return $this->db->get_where($this->config->item('auth_table'), array('user_id' => 0));
 		}
-		$lower = mb_strtolower($email, 'UTF-8');
-		$escaped = $this->db->escape($lower);
-		$this->db->where('LOWER(user_email) COLLATE utf8mb4_bin = '.$escaped, null, false);
-		return $this->db->get($this->config->item('auth_table'));
+		$clean_email = $this->security->xss_clean($email);
+		$this->db->where('user_email', $clean_email);
+		$query = $this->db->get($this->config->item('auth_table'));
+		$typed_lower = mb_strtolower($email, 'UTF-8');
+		$exact_match_user_id = null;
+		foreach ($query->result() as $row) {
+			if (mb_strtolower($row->user_email, 'UTF-8') === $typed_lower) {
+				if ($exact_match_user_id !== null) {
+					return $this->db->get_where($this->config->item('auth_table'), array('user_id' => 0));
+				}
+				$exact_match_user_id = (int) $row->user_id;
+			}
+		}
+		if ($exact_match_user_id === null) {
+			return $this->db->get_where($this->config->item('auth_table'), array('user_id' => 0));
+		}
+		return $this->db->get_where($this->config->item('auth_table'), array('user_id' => $exact_match_user_id));
 	}
 
 	// FUNCTION: object get_by_callsign($callsign)
