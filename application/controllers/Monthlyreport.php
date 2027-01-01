@@ -62,13 +62,15 @@ class Monthlyreport extends CI_Controller {
 
 		if (!$this->logbooks_model->check_logbook_is_accessible($logbook_id)) {
 			$this->session->set_flashdata('notice', 'You do not have access to that logbook');
-			redirect('monthlyreport');
+			$this->redirect_monthlyreport();
+			return;
 		}
 		
 		// Validate inputs
 		if (empty($logbook_id) || empty($year) || empty($month)) {
 			$this->session->set_flashdata('notice', 'Please select a logbook and month');
-			redirect('monthlyreport');
+			$this->redirect_monthlyreport();
+			return;
 		}
 		
 		// Get logbook relationships (station locations)
@@ -76,7 +78,8 @@ class Monthlyreport extends CI_Controller {
 		
 		if (!$logbooks_locations_array) {
 			$this->session->set_flashdata('notice', 'No station locations found for this logbook');
-			redirect('monthlyreport');
+			$this->redirect_monthlyreport();
+			return;
 		}
 		
 		// Generate report data
@@ -500,5 +503,19 @@ class Monthlyreport extends CI_Controller {
 			->set_content_type('text/plain')
 			->set_header('Content-Disposition: attachment; filename="' . $filename . '"')
 			->set_output($text);
+	}
+
+	/**
+	 * Redirect to the monthly report index. HTMX follows redirects inside the swap target, so use HX-Redirect.
+	 */
+	private function redirect_monthlyreport()
+	{
+		if (strtolower((string) $this->input->get_request_header('HX-Request')) === 'true') {
+			$this->output
+				->set_status_header(200)
+				->set_header('HX-Redirect: ' . site_url('monthlyreport'));
+			return;
+		}
+		redirect('monthlyreport');
 	}
 }
