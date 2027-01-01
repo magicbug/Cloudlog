@@ -759,7 +759,7 @@ class Lotw extends CI_Controller {
 	|	Internal function that takes the LoTW ADIF and imports into the log
 	|
 	*/
-	private function loadFromFile($filepath, $display_view = "TRUE")
+	private function loadFromFile($filepath, $display_view = "TRUE", $user_id = null)
 	{
 
 		// Figure out how we should be marking QSLs confirmed via LoTW
@@ -845,7 +845,8 @@ class Lotw extends CI_Controller {
 				echo 'Parsed ' . count($parsed) . " confirmations, matching\n";
 			}
 
-			$matches = $this->logbook_model->match_lotw_confirmations($parsed, $display_view === 'summary');
+			$owner_id = $user_id ?? $this->session->userdata('user_id');
+			$matches = $this->logbook_model->match_lotw_confirmations($parsed, $owner_id, $display_view === 'summary');
 			$batch_updates = array();
 			$found_count = 0;
 			$preview_rows = 0;
@@ -989,7 +990,7 @@ class Lotw extends CI_Controller {
 				// loadFromFile() deletes the file, so read the report time first.
 				$next_since = $this->lotw_report_next_since($file);
 				ini_set('memory_limit', '-1');
-				$result = $this->loadFromFile($file, false);
+				$result = $this->loadFromFile($file, false, $user->user_id);
 				if ($next_since !== null) {
 					$this->lotw_save_since($user->user_id, $user->user_lotw_name, $next_since);
 				}
@@ -1113,7 +1114,7 @@ class Lotw extends CI_Controller {
 				continue;
 			}
 			echo $label . ': saved ' . $fetched['bytes'] . " bytes\n";
-			$summary = $this->loadFromFile($file, 'summary');
+			$summary = $this->loadFromFile($file, 'summary', $user->user_id);
 			echo $label . ': ' . $summary . "\n";
 		}
 		if (!$ran) {

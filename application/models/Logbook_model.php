@@ -4666,7 +4666,7 @@ class Logbook_model extends CI_Model
    * County-line contacts stay apart: a confirmation is applied to the QSO with
    * that county, or to one that has no county yet, and each QSO is used once.
    */
-  function match_lotw_confirmations(array $records, $verbose = false)
+  function match_lotw_confirmations(array $records, $user_id, $verbose = false)
   {
     $this->load->library('logged_county');
     $empty = array();
@@ -4720,6 +4720,7 @@ class Logbook_model extends CI_Model
     $loaded_calls = 0;
     foreach (array_chunk($call_list, 400) as $chunk) {
       $this->db->select('COL_PRIMARY_KEY, COL_TIME_ON, COL_CALL, COL_BAND, COL_MODE, COL_SUBMODE, COL_STATION_CALLSIGN, COL_CNTY');
+      $this->scopeQsosToUser($user_id);
       $this->db->where_in('COL_CALL', $chunk);
       $query = $this->db->get($table);
       $loaded_calls += count($chunk);
