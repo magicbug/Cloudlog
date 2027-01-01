@@ -2021,6 +2021,10 @@ class Logbook_model extends CI_Model
   /* Edit QSO */
   function edit()
   {
+    if (!$this->check_qso_is_writable($this->input->post('id'))) {
+      return;
+    }
+
     $qso = $this->get_qso($this->input->post('id'))->row();
 
     $entity = $this->get_entity($this->input->post('dxcc_id'));

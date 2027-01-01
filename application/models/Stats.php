@@ -3,8 +3,12 @@
 	class Stats extends CI_Model {
 
 	function result() {
+		$this->load->model('logbooks_model');
+		$locations = $this->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
+
 		$this->db->select('COL_CALL, COL_BAND, COL_TIME_ON, COL_RST_RCVD, COL_RST_SENT, COL_MODE, COL_NAME, COL_COUNTRY, COL_PRIMARY_KEY, COL_SAT_NAME');
-	
+
+		$this->db->where_in('station_id', empty($locations) ? array(0) : $locations);
 		$this->db->where('COL_TIME_ON >=', $this->input->post('start_date')); 
 		$this->db->where('COL_TIME_OFF <=', $this->input->post('end_date')); 
 		
@@ -48,9 +52,7 @@
 		
 		// Select Voice QSOs
 		if($this->input->post('mode_ssb') == "ssb") {
-			$this->db->where('COL_MODE', $this->input->post('mode_ssb')); 
-			$this->db->or_where('COL_MODE', 'USB');
-			$this->db->or_where('COL_MODE', 'LSB');  
+			$this->db->where_in('COL_MODE', array('SSB', 'USB', 'LSB'));
 		}
 		
 		// Select CW QSOs

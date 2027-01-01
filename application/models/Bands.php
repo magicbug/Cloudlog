@@ -377,7 +377,7 @@ class Bands extends CI_Model {
 		$clean_id = $this->security->xss_clean($id);
 
 		// Delete Mode
-		$this->db->delete('bandxuser', array('id' => $clean_id));
+		$this->db->delete('bandxuser', array('id' => $clean_id, 'userid' => (int) $this->session->userdata('user_id')));
 	}
 
 	function saveBand($id, $band) {

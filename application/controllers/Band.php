@@ -30,6 +30,7 @@ class Band extends CI_Controller {
 
 	public function create() 
 	{
+		if(!$this->user_model->authorize(99)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
 		$this->load->model('bands');
 		$this->load->library('form_validation');
 
@@ -48,6 +49,7 @@ class Band extends CI_Controller {
 
 	public function edit()
 	{
+		if(!$this->user_model->authorize(99)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
 		$this->load->model('bands');
 
 		$item_id_clean = $this->security->xss_clean($this->input->post('id'));
@@ -62,6 +64,7 @@ class Band extends CI_Controller {
 	}
 
 	public function saveupdatedband() {
+		if(!$this->user_model->authorize(99)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
 		$this->load->model('bands');
 
 		$id = $this->security->xss_clean($this->input->post('id', true));
@@ -77,6 +80,7 @@ class Band extends CI_Controller {
 	}
 
 	public function delete() {
+		if(!$this->user_model->authorize(99)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
 	    $id = $this->input->post('id');
 		$this->load->model('bands');
 		$this->bands->delete($id);

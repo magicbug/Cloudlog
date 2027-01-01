@@ -281,8 +281,8 @@ class Logbooks_model extends CI_Model {
 		$clean_logbook_id = $this->security->xss_clean($logbook_id);
 		$clean_location_id = $this->security->xss_clean($location_id);
 
-		// be sure that logbook belongs to user
-		if (!$this->check_logbook_is_accessible($clean_logbook_id)) {
+		// be sure that the user may change the logbook
+		if (!$this->check_logbook_is_accessible($clean_logbook_id, 'write')) {
 			return;
 		}
 
@@ -487,7 +487,7 @@ class Logbooks_model extends CI_Model {
 
 	function save_public_search($public_search, $logbook_id) {
 		$data = array(
-			'public_search' => xss_clean($public_search),
+			'public_search' => (int) $public_search,
 		);
 
 		$this->db->where('user_id', $this->session->userdata('user_id'));
@@ -519,7 +519,7 @@ class Logbooks_model extends CI_Model {
 
 	function save_public_radio_status($public_radio_status, $logbook_id) {
 		$data = array(
-			'public_radio_status' => xss_clean($public_radio_status),
+			'public_radio_status' => (int) $public_radio_status,
 		);
 
 		$this->db->where('user_id', $this->session->userdata('user_id'));
@@ -627,8 +627,8 @@ class Logbooks_model extends CI_Model {
 		$clean_logbook_id = $this->security->xss_clean($logbook_id);
 		$clean_station_id = $this->security->xss_clean($station_id);
 
-		// be sure that logbook belongs to user
-		if (!$this->check_logbook_is_accessible($clean_logbook_id)) {
+		// be sure that the user may change the logbook
+		if (!$this->check_logbook_is_accessible($clean_logbook_id, 'write')) {
 			return;
 		}
 

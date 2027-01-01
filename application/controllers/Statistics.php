@@ -84,6 +84,7 @@ class Statistics extends CI_Controller {
 
 	public function get_year() {
 		$this->load->model('logbook_model');
+		$locations = $this->active_locations();
 
 		// Check for date filters
 		$start_date = $this->input->post('start_date');
@@ -93,6 +94,7 @@ class Statistics extends CI_Controller {
 		if ($start_date && $end_date) {
 			$this->db->select('YEAR(COL_TIME_ON) as year, COUNT(*) as total');
 			$this->db->from($this->config->item('table_name'));
+			$this->db->where_in('station_id', $locations);
 			$this->db->where('COL_TIME_ON >=', $start_date);
 			$this->db->where('COL_TIME_ON <=', $end_date . ' 23:59:59');
 			$this->db->group_by('year');
@@ -206,6 +208,7 @@ class Statistics extends CI_Controller {
 	public function get_summary_stats() {
 		$this->load->model('logbook_model');
 		$this->load->model('stats');
+		$locations = $this->active_locations();
 
 		$data = array();
 		
@@ -220,6 +223,7 @@ class Statistics extends CI_Controller {
 		
 		// Total QSOs
 		if ($where_clause) {
+			$this->db->where_in('station_id', $locations);
 			$this->db->where('COL_TIME_ON >=', $start_date);
 			$this->db->where('COL_TIME_ON <=', $end_date . ' 23:59:59');
 			$data['total_qsos'] = $this->db->count_all_results($this->config->item('table_name'));
@@ -231,6 +235,7 @@ class Statistics extends CI_Controller {
 		if ($where_clause) {
 			$this->db->select('COUNT(DISTINCT COL_CALL) as count');
 			$this->db->from($this->config->item('table_name'));
+			$this->db->where_in('station_id', $locations);
 			$this->db->where('COL_TIME_ON >=', $start_date);
 			$this->db->where('COL_TIME_ON <=', $end_date . ' 23:59:59');
 			$query = $this->db->get();
@@ -245,6 +250,7 @@ class Statistics extends CI_Controller {
 		if ($where_clause) {
 			$this->db->select('DISTINCT COL_BAND');
 			$this->db->from($this->config->item('table_name'));
+			$this->db->where_in('station_id', $locations);
 			$this->db->where('COL_TIME_ON >=', $start_date);
 			$this->db->where('COL_TIME_ON <=', $end_date . ' 23:59:59');
 			$this->db->where('COL_BAND IS NOT NULL');
@@ -261,6 +267,7 @@ class Statistics extends CI_Controller {
 			// Count distinct mode categories with date filter
 			$this->db->select('COL_MODE');
 			$this->db->from($this->config->item('table_name'));
+			$this->db->where_in('station_id', $locations);
 			$this->db->where('COL_TIME_ON >=', $start_date);
 			$this->db->where('COL_TIME_ON <=', $end_date . ' 23:59:59');
 			$this->db->where_in('COL_MODE', ['SSB', 'USB', 'LSB']);
@@ -268,6 +275,7 @@ class Statistics extends CI_Controller {
 			
 			$this->db->select('COL_MODE');
 			$this->db->from($this->config->item('table_name'));
+			$this->db->where_in('station_id', $locations);
 			$this->db->where('COL_TIME_ON >=', $start_date);
 			$this->db->where('COL_TIME_ON <=', $end_date . ' 23:59:59');
 			$this->db->where('COL_MODE', 'CW');
@@ -275,6 +283,7 @@ class Statistics extends CI_Controller {
 			
 			$this->db->select('COL_MODE');
 			$this->db->from($this->config->item('table_name'));
+			$this->db->where_in('station_id', $locations);
 			$this->db->where('COL_TIME_ON >=', $start_date);
 			$this->db->where('COL_TIME_ON <=', $end_date . ' 23:59:59');
 			$this->db->where('COL_MODE', 'FM');
@@ -283,6 +292,7 @@ class Statistics extends CI_Controller {
 			// Digital modes
 			$this->db->select('COL_MODE');
 			$this->db->from($this->config->item('table_name'));
+			$this->db->where_in('station_id', $locations);
 			$this->db->where('COL_TIME_ON >=', $start_date);
 			$this->db->where('COL_TIME_ON <=', $end_date . ' 23:59:59');
 			$this->db->where_not_in('COL_MODE', ['SSB', 'USB', 'LSB', 'CW', 'FM', 'AM']);
@@ -471,17 +481,20 @@ class Statistics extends CI_Controller {
 		echo json_encode($result);
 	}
 
-	private function get_total_countries($start_date = null, $end_date = null) {
+	private function active_locations() {
 		$this->load->model('logbooks_model');
-		$logbooks_locations_array = $this->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
+		$locations = $this->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
+		return empty($locations) ? array(0) : $locations;
+	}
+
+	private function get_total_countries($start_date = null, $end_date = null) {
+		$locations = $this->active_locations();
 		
 		$this->db->select('COUNT(DISTINCT COL_COUNTRY) as count');
 		$this->db->from($this->config->item('table_name'));
 		
 		// Filter by active station's locations
-		if (!empty($logbooks_locations_array)) {
-			$this->db->where_in('station_id', $logbooks_locations_array);
-		}
+		$this->db->where_in('station_id', $locations);
 		
 		// Apply the same validation filters as Dashboard
 		$this->db->where('COL_COUNTRY !=', 'Invalid');
