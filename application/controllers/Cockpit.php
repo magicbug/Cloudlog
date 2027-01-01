@@ -89,8 +89,9 @@ class Cockpit extends CI_Controller
 		$modes_q = $this->modes->active();
 		$modes_active = ($modes_q && $modes_q->num_rows() > 0) ? $modes_q->result() : array();
 
-		// Recent QSOs
+		// Recent QSOs + map markers
 		$recent_qsos = $this->logbook_model->get_last_qsos('12', $locations);
+		$recent_qso_markers = $this->build_recent_qso_markers($recent_qsos);
 
 		$measurement_base = $this->session->userdata('user_measurement_base') ?: $this->config->item('measurement_base') ?: 'K';
 		$unit_label = ($measurement_base === 'M') ? 'mi' : (($measurement_base === 'N') ? 'nmi' : 'km');
@@ -113,6 +114,7 @@ class Cockpit extends CI_Controller
 			'bands' => $bands_active,
 			'modes' => $modes_active,
 			'recent_qsos' => $recent_qsos,
+			'recent_qso_markers' => $recent_qso_markers,
 		);
 
 		$this->load->view('interface_assets/header', $data);
@@ -124,10 +126,57 @@ class Cockpit extends CI_Controller
 	{
 		$this->load->model('logbooks_model');
 		$this->load->model('logbook_model');
+		$this->load->library('qra');
 		$active_logbook_id = (int) $this->session->userdata('active_station_logbook');
 		$locations = $this->logbooks_model->list_logbook_relationships($active_logbook_id);
-		$data['recent_qsos'] = $this->logbook_model->get_last_qsos('12', $locations);
+		$recent_qsos = $this->logbook_model->get_last_qsos('12', $locations);
+		$data['recent_qsos'] = $recent_qsos;
+		$data['recent_qso_markers'] = $this->build_recent_qso_markers($recent_qsos);
 		$this->load->view('cockpit/recent_qsos', $data);
+	}
+
+	private function build_recent_qso_markers($recent_qsos)
+	{
+		$markers = array();
+		if (empty($recent_qsos) || !is_object($recent_qsos) || $recent_qsos->num_rows() === 0) {
+			return $markers;
+		}
+		foreach ($recent_qsos->result() as $row) {
+			$grid = strtoupper(trim((string) ($row->COL_GRIDSQUARE ?? '')));
+			if ($grid === '' && !empty($row->COL_VUCC_GRIDS)) {
+				$vucc_parts = explode(',', (string) $row->COL_VUCC_GRIDS);
+				$grid = strtoupper(trim((string) ($vucc_parts[0] ?? '')));
+			}
+			$lat = null;
+			$lng = null;
+			if (strlen($grid) >= 4) {
+				$ll = $this->qra->qra2latlong($grid);
+				if (is_array($ll) && count($ll) >= 2 && ($ll[0] != 0 || $ll[1] != 0)) {
+					$lat = (float) $ll[0];
+					$lng = (float) $ll[1];
+				}
+			} elseif (isset($row->lat) && isset($row->long) && is_numeric($row->lat) && is_numeric($row->long) && ((float) $row->lat != 0 || (float) $row->long != 0)) {
+				$lat = (float) $row->lat;
+				$lng = (float) $row->long;
+			}
+			if ($lat === null || $lng === null) {
+				continue;
+			}
+			$mode_disp = !empty($row->COL_SUBMODE) ? (string) $row->COL_SUBMODE : (string) ($row->COL_MODE ?? '');
+			$band_disp = !empty($row->COL_SAT_NAME) ? (string) $row->COL_SAT_NAME : (string) ($row->COL_BAND ?? '');
+			$ts = strtotime((string) ($row->COL_TIME_ON ?? ''));
+			$markers[] = array(
+				'id' => (int) $row->COL_PRIMARY_KEY,
+				'call' => strtoupper(trim((string) ($row->COL_CALL ?? ''))),
+				'band' => $band_disp,
+				'mode' => $mode_disp,
+				'grid' => $grid,
+				'lat' => round($lat, 4),
+				'lng' => round($lng, 4),
+				'time' => $ts ? date('H:i', $ts) . 'Z' : '',
+			);
+		}
+		return $markers;
 	}
 
 	public function hardware_json()

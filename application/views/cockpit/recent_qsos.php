@@ -29,3 +29,4 @@ $rows = (!empty($recent_qsos) && is_object($recent_qsos) && $recent_qsos->num_ro
 		</table>
 	</div>
 <?php } ?>
+<script type="application/json" id="cockpitRecentQsoMarkers"><?php echo json_encode(isset($recent_qso_markers) && is_array($recent_qso_markers) ? $recent_qso_markers : array()); ?></script>

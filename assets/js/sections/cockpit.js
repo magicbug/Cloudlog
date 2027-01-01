@@ -97,8 +97,11 @@
 		{ code: 'OC', label: 'Oceania / VK', lat: -25.0, lng: 135.0 }
 	];
 	var mapInst = null;
+	var terminatorLayer = null;
+	var recentQsoLayer = null;
 	var spotMarkersLayer = null;
 	var pathLayer = null;
+	var lastRecentQsoSig = '';
 
 	function toast(msg, tone) {
 		if (typeof window.cloudlogToast === 'function') {
@@ -667,7 +670,7 @@
 		}).addTo(mapInst);
 
 		if (typeof L.terminator === 'function') {
-			L.terminator({ fillOpacity: 0.22, color: '#f59e0b', weight: 1 }).addTo(mapInst);
+			terminatorLayer = L.terminator({ fillOpacity: 0.22, color: '#f59e0b', weight: 1 }).addTo(mapInst);
 		}
 
 		if (cfg.homeLat !== null && cfg.homeLng !== null) {
@@ -676,8 +679,54 @@
 			}).addTo(mapInst).bindPopup((cfg.stationCallsign || 'Home') + ' (' + (cfg.stationGrid || '') + ')');
 		}
 
+		recentQsoLayer = L.layerGroup().addTo(mapInst);
 		pathLayer = L.layerGroup().addTo(mapInst);
 		spotMarkersLayer = L.layerGroup().addTo(mapInst);
+		renderRecentQsoMarkers();
+	}
+
+	function renderRecentQsoMarkers() {
+		if (!mapInst || !recentQsoLayer) return;
+		var dataEl = document.getElementById('cockpitRecentQsoMarkers');
+		if (!dataEl) return;
+		var markers = [];
+		try {
+			markers = JSON.parse(dataEl.textContent || '[]');
+		} catch (e) {
+			markers = [];
+		}
+		if (!Array.isArray(markers)) return;
+
+		var sig = markers.map(function(m) { return m.id; }).join(',');
+		if (sig === lastRecentQsoSig && recentQsoLayer.getLayers().length > 0) return;
+		lastRecentQsoSig = sig;
+
+		recentQsoLayer.clearLayers();
+		markers.forEach(function(m) {
+			if (m.lat === null || m.lng === null || isNaN(m.lat) || isNaN(m.lng)) return;
+			var dot = L.circleMarker([m.lat, m.lng], {
+				radius: 5.5, color: '#ffffff', fillColor: '#20c997', fillOpacity: 0.95, weight: 1.5
+			}).addTo(recentQsoLayer);
+			var tip = slashZero(m.call) + ' · ' + m.band + ' ' + m.mode + (m.grid ? ' (' + m.grid + ')' : '') + (m.time ? ' · ' + m.time : '');
+			dot.bindTooltip(tip);
+			dot.on('click', function() {
+				if (typeof window.displayQso === 'function' && m.id) {
+					window.displayQso(m.id);
+				}
+			});
+		});
+	}
+
+	function refreshRecentQsos() {
+		if (document.hidden || !cfg.urls || !cfg.urls.recentQsos) return;
+		$.get(cfg.urls.recentQsos, function(html) {
+			if (!html) return;
+			var bodyEl = document.getElementById('cockpitRecentBody');
+			if (bodyEl) {
+				bodyEl.innerHTML = html;
+				renderRecentQsoMarkers();
+			}
+		});
 	}
 
 	function drawPathTo(lat, lng, label) {
@@ -1603,6 +1652,18 @@
 		setInterval(pollHardware, 3000);
 		fetchSpots();
 		setInterval(fetchSpots, 60000);
+		setInterval(refreshRecentQsos, 5000);
+		setInterval(function() {
+			if (terminatorLayer && typeof terminatorLayer.setTime === 'function') {
+				try { terminatorLayer.setTime(); } catch (e) {}
+			}
+		}, 60000);
+		document.body.addEventListener('htmx:afterSwap', function(evt) {
+			if (evt && evt.target && evt.target.id === 'cockpitRecentBody') {
+				lastRecentQsoSig = '';
+				renderRecentQsoMarkers();
+			}
+		});
 		fetchSolar(false);
 		setInterval(function() { fetchSolar(false); }, 300000);
 		connectDxcWebSocket();

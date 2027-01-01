@@ -901,7 +901,7 @@
 			<div class="tab-pane fade show active" id="cockpitPaneRecent" role="tabpanel">
 				<div id="cockpitPartialView" class="table-responsive d-none"></div>
 				<div id="cockpitRecentBody">
-					<?php $this->load->view('cockpit/recent_qsos', array('recent_qsos' => $recent_qsos)); ?>
+					<?php $this->load->view('cockpit/recent_qsos', array('recent_qsos' => $recent_qsos, 'recent_qso_markers' => $recent_qso_markers)); ?>
 				</div>
 			</div>
 			<div class="tab-pane fade p-3 small" id="cockpitPaneCallbook" role="tabpanel">
