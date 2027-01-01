@@ -238,7 +238,7 @@
 
 		document.querySelectorAll('.cockpit-widget').forEach(function(w) {
 			var wid = w.getAttribute('data-widget-id');
-			w.setAttribute('draggable', 'true');
+			w.setAttribute('draggable', 'false');
 			var moveWrap = w.querySelector('.cockpit-move-btns');
 			if (moveWrap) {
 				moveWrap.classList.toggle('d-none', !customiseMode);
@@ -253,14 +253,14 @@
 			}
 		});
 
-		if (mapInst) {
-			setTimeout(function() {
+		setTimeout(function() {
+			if (mapInst) {
 				try { mapInst.invalidateSize(); } catch (e) {}
-			}, 120);
-		}
+			}
+			renderBandmap();
+		}, 80);
 
 		applyQsoFields();
-		renderBandmap();
 
 		if (shouldSave) {
 			persistLayout();
@@ -1528,8 +1528,17 @@
 			}
 		});
 
-		// Drag & Drop with precise before/after visual insertion indicators
+		// Drag & Drop (header-only drag so map panning, sliders, and text selection never trigger card drag)
 		var currentDropTarget = null;
+
+		function flashWidget(wid) {
+			var el = document.querySelector('.cockpit-widget[data-widget-id="' + wid + '"]');
+			if (!el) return;
+			el.classList.remove('is-just-placed');
+			void el.offsetWidth;
+			el.classList.add('is-just-placed');
+			setTimeout(function() { el.classList.remove('is-just-placed'); }, 700);
+		}
 
 		function clearDropIndicators() {
 			document.querySelectorAll('.cockpit-widget.cockpit-drop-before, .cockpit-widget.cockpit-drop-after').forEach(function(el) {
@@ -1559,9 +1568,29 @@
 			return { col: col, targetEl: lastEl, targetId: lastEl.getAttribute('data-widget-id'), position: 'after' };
 		}
 
+		// Enable draggable only when grabbing a widget's header (not buttons/inputs/selects/links)
+		document.addEventListener('mousedown', function(e) {
+			var header = e.target.closest('.cockpit-widget > .card-header');
+			if (!header) return;
+			if (e.target.closest('button, select, input, a, label, textarea')) return;
+			var w = header.closest('.cockpit-widget');
+			if (w) w.setAttribute('draggable', 'true');
+		});
+
+		document.addEventListener('mouseup', function() {
+			if (!draggedId) {
+				document.querySelectorAll('.cockpit-widget[draggable="true"]').forEach(function(el) {
+					el.setAttribute('draggable', 'false');
+				});
+			}
+		});
+
 		document.addEventListener('dragstart', function(e) {
 			var w = e.target.closest('.cockpit-widget');
-			if (!w) return;
+			if (!w || w.getAttribute('draggable') !== 'true') {
+				e.preventDefault();
+				return;
+			}
 			draggedId = w.getAttribute('data-widget-id');
 			currentDropTarget = null;
 			w.classList.add('is-dragging');
@@ -1570,9 +1599,23 @@
 			e.dataTransfer.setData('text/plain', draggedId);
 		});
 
+		// Gentle viewport edge auto-scroll while dragging widgets on tall pages
+		document.addEventListener('dragover', function(e) {
+			if (!draggedId) return;
+			var edge = 75;
+			if (e.clientY < edge) {
+				window.scrollBy(0, -14);
+			} else if (e.clientY > window.innerHeight - edge) {
+				window.scrollBy(0, 14);
+			}
+		});
+
 		document.addEventListener('dragend', function() {
 			document.body.classList.remove('cockpit-is-dragging');
-			document.querySelectorAll('.cockpit-widget.is-dragging').forEach(function(el) { el.classList.remove('is-dragging'); });
+			document.querySelectorAll('.cockpit-widget').forEach(function(el) {
+				el.classList.remove('is-dragging');
+				el.setAttribute('draggable', 'false');
+			});
 			clearDropIndicators();
 			draggedId = null;
 			currentDropTarget = null;
@@ -1602,22 +1645,24 @@
 			zone.addEventListener('drop', function(e) {
 				e.preventDefault();
 				if (!draggedId) return;
+				var placedId = draggedId;
 				var target = computeDropTarget(zone, e.clientY);
 				clearDropIndicators();
 
-				layout.left = layout.left.filter(function(id) { return id !== draggedId; });
-				layout.middle = layout.middle.filter(function(id) { return id !== draggedId; });
-				layout.right = layout.right.filter(function(id) { return id !== draggedId; });
+				layout.left = layout.left.filter(function(id) { return id !== placedId; });
+				layout.middle = layout.middle.filter(function(id) { return id !== placedId; });
+				layout.right = layout.right.filter(function(id) { return id !== placedId; });
 
 				var dest = (target.col === 'left') ? layout.left : ((target.col === 'middle') ? layout.middle : layout.right);
 				if (target.targetId && dest.indexOf(target.targetId) !== -1) {
 					var idx = dest.indexOf(target.targetId);
-					dest.splice(target.position === 'after' ? idx + 1 : idx, 0, draggedId);
+					dest.splice(target.position === 'after' ? idx + 1 : idx, 0, placedId);
 				} else {
-					dest.push(draggedId);
+					dest.push(placedId);
 				}
 				currentDropTarget = null;
 				applyLayout(true);
+				flashWidget(placedId);
 				toast('Cockpit layout saved', 'success');
 			});
 		});
@@ -1638,10 +1683,14 @@
 			var wid = $(this).attr('data-widget');
 			if (this.checked) {
 				layout.hidden = layout.hidden.filter(function(x) { return x !== wid; });
-			} else if (layout.hidden.indexOf(wid) === -1) {
-				layout.hidden.push(wid);
+				applyLayout(true);
+				flashWidget(wid);
+			} else {
+				if (layout.hidden.indexOf(wid) === -1) {
+					layout.hidden.push(wid);
+				}
+				applyLayout(true);
 			}
-			applyLayout(true);
 		});
 
 		$('#cockpitSplitSelect').on('change', function() {

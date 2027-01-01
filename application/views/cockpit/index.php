@@ -6,7 +6,17 @@
 		padding-bottom: 2.5rem;
 	}
 	.cockpit-widget {
-		transition: opacity 140ms ease, border-color 140ms ease;
+		transition: opacity 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+	}
+	.cockpit-widget > .card-header {
+		cursor: grab;
+	}
+	.cockpit-widget > .card-header button,
+	.cockpit-widget > .card-header select,
+	.cockpit-widget > .card-header input,
+	.cockpit-widget > .card-header a,
+	.cockpit-widget > .card-header label {
+		cursor: pointer;
 	}
 	.cockpit-widget.is-dragging {
 		opacity: 0.45;
@@ -17,6 +27,13 @@
 	}
 	.cockpit-widget.cockpit-drop-after {
 		box-shadow: 0 4px 0 0 var(--bs-primary, #0d6efd);
+	}
+	@keyframes cockpitFlash {
+		0% { box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb, 13, 110, 253), 0.65); }
+		100% { box-shadow: 0 0 0 0 rgba(var(--bs-primary-rgb, 13, 110, 253), 0); }
+	}
+	.cockpit-widget.is-just-placed {
+		animation: cockpitFlash 650ms ease-out;
 	}
 	.cockpit-drop-zone {
 		min-height: 220px;
