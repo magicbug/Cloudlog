@@ -128,7 +128,7 @@
                                                     title="Get Embed Code"
                                                     data-bs-toggle="modal" 
                                                     data-bs-target="#embedModal"
-                                                    onclick="setEmbedCode('<?php echo htmlspecialchars($row->public_slug, ENT_QUOTES, 'UTF-8'); ?>', <?php echo htmlspecialchars(json_encode($row->logbook_name), ENT_QUOTES, 'UTF-8'); ?>)">
+                                                    onclick="setEmbedCode(<?php echo htmlspecialchars(json_encode($row->public_slug), ENT_QUOTES, 'UTF-8'); ?>, <?php echo htmlspecialchars(json_encode($row->logbook_name), ENT_QUOTES, 'UTF-8'); ?>)">
                                                 <i class="fas fa-code"></i>
                                             </button>
                                         <?php } else { ?>
