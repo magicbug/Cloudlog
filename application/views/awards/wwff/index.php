@@ -294,13 +294,13 @@
 	?>
 	
 	<tr>
-		<td style="text-align: center"><a href="javascript:displayContacts('" . htmlspecialchars($row->COL_WWFF_REF) . "', 'All', 'All', 'WWFF')" class="wwff-link"><?php echo $row->COL_WWFF_REF; ?></a></td>
+		<td style="text-align: center"><a href="javascript:displayContacts(<?php echo qso_js_json($row->COL_WWFF_REF); ?>, 'All', 'All', 'WWFF')" class="wwff-link"><?php echo qso_e($row->COL_WWFF_REF); ?></a></td>
 		<td style="text-align: center"><?php $timestamp = strtotime($row->COL_TIME_ON); echo date($custom_date_format, $timestamp); ?></td>
 		<td style="text-align: center"><?php $timestamp = strtotime($row->COL_TIME_ON); echo date('H:i', $timestamp); ?></td>
-		<td style="text-align: center"><?php echo $row->COL_CALL; ?></td>
-		<td style="text-align: center"><?php if($row->COL_SAT_NAME != null) { echo $row->COL_SAT_NAME; } else { echo $row->COL_BAND; } ?></td>
-		<td style="text-align: center"><?php echo $row->COL_RST_SENT; ?></td>
-		<td style="text-align: center"><?php echo $row->COL_RST_RCVD; ?></td>
+		<td style="text-align: center"><?php echo qso_callsign_html($row->COL_CALL); ?></td>
+		<td style="text-align: center"><?php if($row->COL_SAT_NAME != null) { echo qso_e($row->COL_SAT_NAME); } else { echo qso_e($row->COL_BAND); } ?></td>
+		<td style="text-align: center"><?php echo qso_e($row->COL_RST_SENT); ?></td>
+		<td style="text-align: center"><?php echo qso_e($row->COL_RST_RCVD); ?></td>
 	</tr>
 	<?php
 		  }
