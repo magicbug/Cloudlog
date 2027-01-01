@@ -15,6 +15,13 @@ class Contesting extends CI_Controller {
 		if(!$this->user_model->authorize(2)) { $this->session->set_flashdata('notice', 'You\'re not allowed to do that!'); redirect('dashboard'); }
 	}
 
+	private function require_admin() {
+		if (!$this->user_model->authorize(99)) {
+			$this->session->set_flashdata('notice', 'You\'re not allowed to do that!');
+			redirect('dashboard');
+		}
+	}
+
     public function index() {
         $this->load->model('cat');
         $this->load->model('rotator_model');
@@ -90,6 +97,7 @@ class Contesting extends CI_Controller {
     }
 
 	public function create() {
+		$this->require_admin();
 		$this->load->model('Contesting_model');
 		$this->load->library('form_validation');
 
@@ -108,6 +116,7 @@ class Contesting extends CI_Controller {
 	}
 
 	public function add() {
+		$this->require_admin();
 		$this->load->model('Contesting_model');
 
 		$data['contests'] = $this->Contesting_model->getAllContests();
@@ -120,6 +129,7 @@ class Contesting extends CI_Controller {
 	}
 
 	public function edit($id) {
+		$this->require_admin();
 		$this->load->model('Contesting_model');
 		$this->load->library('form_validation');
 
@@ -149,12 +159,14 @@ class Contesting extends CI_Controller {
 	}
 
 	public function delete() {
+		$this->require_admin();
 		$id = $this->input->post('id');
 		$this->load->model('Contesting_model');
 		$this->Contesting_model->delete($id);
 	}
 
 	public function activate() {
+		$this->require_admin();
 		$id = $this->input->post('id');
 		$this->load->model('Contesting_model');
 		$this->Contesting_model->activate($id);
@@ -164,6 +176,7 @@ class Contesting extends CI_Controller {
 	}
 
 	public function deactivate() {
+		$this->require_admin();
 		$id = $this->input->post('id');
 		$this->load->model('Contesting_model');
 		$this->Contesting_model->deactivate($id);
@@ -173,6 +186,7 @@ class Contesting extends CI_Controller {
 	}
 
 	public function deactivateall() {
+		$this->require_admin();
 		$this->load->model('Contesting_model');
 		$this->Contesting_model->deactivateall();
 		header('Content-Type: application/json');
@@ -181,6 +195,7 @@ class Contesting extends CI_Controller {
 	}
 
 	public function activateall() {
+		$this->require_admin();
 		$this->load->model('Contesting_model');
 		$this->Contesting_model->activateall();
 		header('Content-Type: application/json');

@@ -41,9 +41,9 @@
 			<tbody>
 				<?php foreach ($modes->result() as $row) { ?>
 				<tr>
-					<td><?php echo $row->mode;?></td>
-					<td><?php echo $row->submode;?></td>
-					<td><?php echo $row->qrgmode;?></td>
+					<td><?php echo htmlspecialchars($row->mode, ENT_QUOTES, 'UTF-8'); ?></td>
+					<td><?php echo htmlspecialchars($row->submode, ENT_QUOTES, 'UTF-8'); ?></td>
+					<td><?php echo htmlspecialchars($row->qrgmode, ENT_QUOTES, 'UTF-8'); ?></td>
                     <td class='mode_<?php echo $row->id ?>'><?php if ($row->active == 1) { echo "active";} else { echo "not active";};?></td>
                     <td style="text-align: center">
                         <?php if ($row->active == 1) {
@@ -56,7 +56,7 @@
 						<a href="<?php echo site_url('mode/edit')."/".$row->id; ?>" class="btn btn-outline-primary btn-sm"><i class="fas fa-edit"></i> Edit</a>
 					</td>
 					<td>
-						<a href="javascript:deleteMode('<?php echo $row->id; ?>', '<?php echo $row->mode; ?>');" class="btn btn-danger btn-sm" ><i class="fas fa-trash-alt"></i> Delete</a>
+						<a href="javascript:deleteMode('<?php echo $row->id; ?>', <?php echo htmlspecialchars(json_encode($row->mode), ENT_QUOTES, 'UTF-8'); ?>);" class="btn btn-danger btn-sm" ><i class="fas fa-trash-alt"></i> Delete</a>
                     </td>
 				</tr>
 

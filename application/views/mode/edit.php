@@ -11,7 +11,7 @@
 
 <div class="card">
   <div class="card-header">
-    <?php echo $page_title; ?> <?php echo $my_mode->mode; ?>
+    <?php echo $page_title; ?> <?php echo htmlspecialchars($my_mode->mode, ENT_QUOTES, 'UTF-8'); ?>
   </div>
   <div class="card-body">
     <h5 class="card-title"></h5>
@@ -31,13 +31,13 @@
 			<input type="hidden" name="id" value="<?php echo $my_mode->id; ?>">
 		  <div class="mb-3">
 		    <label for="modeInput">ADIF Mode</label>
-		    <input type="text" class="form-control" name="mode" id="modeInput" aria-describedby="modeInputHelp" value="<?php if(set_value('mode') != "") { echo set_value('mode'); } else { echo $my_mode->mode; } ?>" required>
+		    <input type="text" class="form-control" name="mode" id="modeInput" aria-describedby="modeInputHelp" value="<?php if(set_value('mode') != "") { echo htmlspecialchars(set_value('mode'), ENT_QUOTES, 'UTF-8'); } else { echo htmlspecialchars($my_mode->mode, ENT_QUOTES, 'UTF-8'); } ?>" required>
 		    <small id="modeInputHelp" class="form-text text-muted">Name of mode in ADIF-specification</small>
 		  </div>
 
 		  <div class="mb-3">
 		    <label for="modeInput">ADIF Sub-Mode</label>
-		    <input type="text" class="form-control" name="submode" id="submodeInput" aria-describedby="submodeInputHelp" value="<?php if(set_value('submode') != "") { echo set_value('submode'); } else { echo $my_mode->submode; } ?>">
+		    <input type="text" class="form-control" name="submode" id="submodeInput" aria-describedby="submodeInputHelp" value="<?php if(set_value('submode') != "") { echo htmlspecialchars(set_value('submode'), ENT_QUOTES, 'UTF-8'); } else { echo htmlspecialchars($my_mode->submode, ENT_QUOTES, 'UTF-8'); } ?>">
 		    <small id="submodeInputHelp" class="form-text text-muted">Name of sub-mode in ADIF-specification</small>
 		  </div>
 

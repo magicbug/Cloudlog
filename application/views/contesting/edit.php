@@ -29,13 +29,13 @@
 			<form method="post" action="<?php echo site_url('contesting/edit/'); ?><?php echo $contest->id; ?>" name="edit_contest">
 				<div class="mb-3">
 					<label for="contestnameInput"><?php echo lang('contesting_contest_name'); ?></label>
-					<input type="text" class="form-control" name="name" id="nameInput" aria-describedby="contestnameInputHelp" value="<?php if(set_value('name') != "") { echo set_value('name'); } else { echo $contest->name; } ?>" required>
+					<input type="text" class="form-control" name="name" id="nameInput" aria-describedby="contestnameInputHelp" value="<?php if(set_value('name') != "") { echo htmlspecialchars(set_value('name'), ENT_QUOTES, 'UTF-8'); } else { echo htmlspecialchars($contest->name, ENT_QUOTES, 'UTF-8'); } ?>" required>
 					<small id="contestnameInputHelp" class="form-text text-muted"><?php echo lang('admin_contest_name_of_contest'); ?></small>
 				</div>
 
 				<div class="mb-3">
 					<label for="adifnameInput"><?php echo lang('admin_contest_name_adif'); ?></label>
-					<input type="text" class="form-control" name="adifname" id="adifnameInput" aria-describedby="adifnameInputHelp" value="<?php if(set_value('adifname') != "") { echo set_value('adifname'); } else { echo $contest->adifname; } ?>">
+					<input type="text" class="form-control" name="adifname" id="adifnameInput" aria-describedby="adifnameInputHelp" value="<?php if(set_value('adifname') != "") { echo htmlspecialchars(set_value('adifname'), ENT_QUOTES, 'UTF-8'); } else { echo htmlspecialchars($contest->adifname, ENT_QUOTES, 'UTF-8'); } ?>">
 					<small id="adifnameInputHelp" class="form-text text-muted"><?php echo lang('admin_contest_name_of_adif'); ?></small>
 				</div>
 
