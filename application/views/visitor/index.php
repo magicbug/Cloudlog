@@ -1,6 +1,6 @@
 <?php
 function visitor_display_callsign($call) {
-	return str_replace('0', '&Oslash;', htmlspecialchars(strtoupper((string) $call), ENT_QUOTES, 'UTF-8'));
+	return qso_callsign_html($call);
 }
 
 function visitor_mode_category($mode, $sat_name) {

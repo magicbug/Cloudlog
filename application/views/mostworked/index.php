@@ -107,7 +107,7 @@
                                                 <span class="badge bg-secondary"><?php echo $rank++; ?></span>
                                             </td>
                                             <td class="align-middle">
-                                                <strong class="text-primary fs-6"><?php echo str_replace("0","&Oslash;",strtoupper($row->callsign)); ?></strong>
+                                                <strong class="text-primary fs-6"><?php echo qso_callsign_html($row->callsign); ?></strong>
                                             </td>
                                             <td class="text-center align-middle">
                                                 <span class="badge bg-primary fs-6"><?php echo $row->contact_count; ?></span>

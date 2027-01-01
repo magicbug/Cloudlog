@@ -46,19 +46,19 @@ if ($qsos->result() != NULL) {
 	foreach ($qsos->result() as $qsl) {
 		echo '<tr id="qslprint_'.$qsl->COL_PRIMARY_KEY.'">';
 		echo '<td class="text-center"><div class="form-check d-inline-block"><input class="form-check-input qso-checkbox" type="checkbox" value="'.$qsl->COL_PRIMARY_KEY.'" /></div></td>';
-                ?><td class='text-center'><span class="qso_call"><a id="edit_qso" href="javascript:displayQso(<?php echo $qsl->COL_PRIMARY_KEY; ?>);"><strong><?php echo str_replace("0","&Oslash;",strtoupper($qsl->COL_CALL)); ?></strong></a> <a target="_blank" href="https://www.qrz.com/db/<?php echo strtoupper($qsl->COL_CALL); ?>"><img width="16" height="16" src="<?php echo base_url(); ?>images/icons/qrz.png" alt="Lookup <?php echo strtoupper($qsl->COL_CALL); ?> on QRZ.com"></a> <a target="_blank" href="https://www.hamqth.com/<?php echo strtoupper($qsl->COL_CALL); ?>"><img width="16" height="16" src="<?php echo base_url(); ?>images/icons/hamqth.png" alt="Lookup <?php echo strtoupper($qsl->COL_CALL); ?> on HamQTH"></a> <a target="_blank" href="http://www.eqsl.cc/Member.cfm?<?php echo strtoupper($qsl->COL_CALL); ?>"><img width="16" height="16" src="<?php echo base_url(); ?>images/icons/eqsl.png" alt="Lookup <?php echo strtoupper($qsl->COL_CALL); ?> on eQSL.cc"></a></td><?php 
+                ?><td class='text-center'><span class="qso_call"><a id="edit_qso" href="javascript:displayQso(<?php echo (int) $qsl->COL_PRIMARY_KEY; ?>);"><strong><?php echo qso_callsign_html($qsl->COL_CALL); ?></strong></a> <a target="_blank" href="https://www.qrz.com/db/<?php echo rawurlencode(strtoupper((string) $qsl->COL_CALL)); ?>"><img width="16" height="16" src="<?php echo base_url(); ?>images/icons/qrz.png" alt="Lookup <?php echo qso_attr(strtoupper((string) $qsl->COL_CALL)); ?> on QRZ.com"></a> <a target="_blank" href="https://www.hamqth.com/<?php echo rawurlencode(strtoupper((string) $qsl->COL_CALL)); ?>"><img width="16" height="16" src="<?php echo base_url(); ?>images/icons/hamqth.png" alt="Lookup <?php echo qso_attr(strtoupper((string) $qsl->COL_CALL)); ?> on HamQTH"></a> <a target="_blank" href="http://www.eqsl.cc/Member.cfm?<?php echo rawurlencode(strtoupper((string) $qsl->COL_CALL)); ?>"><img width="16" height="16" src="<?php echo base_url(); ?>images/icons/eqsl.png" alt="Lookup <?php echo qso_attr(strtoupper((string) $qsl->COL_CALL)); ?> on eQSL.cc"></a></td><?php
 		echo '<td class="text-center">'; $timestamp = strtotime($qsl->COL_TIME_ON); echo date($custom_date_format, $timestamp); echo '</td>';
 		echo '<td class="text-center">'; $timestamp = strtotime($qsl->COL_TIME_ON); echo date('H:i', $timestamp); echo '</td>';
-		echo '<td class="text-center">'; echo $qsl->COL_SUBMODE==null?$qsl->COL_MODE:$qsl->COL_SUBMODE; echo '</td>';
-		echo '<td class="text-center">'; if($qsl->COL_SAT_NAME != null) { echo $qsl->COL_SAT_NAME; } else { echo strtolower($qsl->COL_BAND); }; echo '</td>';
-		echo '<td class="text-center">' . $qsl->COL_RST_SENT . '</td>';
-		echo '<td class="text-center">' . $qsl->COL_RST_RCVD . '</td>';
-		echo '<td class="text-center">' . $qsl->COL_QSL_VIA . '</td>';
-		echo '<td class="text-center"><span class="badge text-bg-light">' . $qsl->station_callsign . '</span></td>';
+		echo '<td class="text-center">'; echo qso_e($qsl->COL_SUBMODE == null ? $qsl->COL_MODE : $qsl->COL_SUBMODE); echo '</td>';
+		echo '<td class="text-center">'; if($qsl->COL_SAT_NAME != null) { echo qso_e($qsl->COL_SAT_NAME); } else { echo qso_e(strtolower((string) $qsl->COL_BAND)); }; echo '</td>';
+		echo '<td class="text-center">' . qso_e($qsl->COL_RST_SENT) . '</td>';
+		echo '<td class="text-center">' . qso_e($qsl->COL_RST_RCVD) . '</td>';
+		echo '<td class="text-center">' . qso_e($qsl->COL_QSL_VIA) . '</td>';
+		echo '<td class="text-center"><span class="badge text-bg-light">' . qso_e($qsl->station_callsign) . '</span></td>';
 		echo '<td class="text-center">'; echo_qsl_sent_via($qsl->COL_QSL_SENT_VIA); echo '</td>';
-		echo '<td class="text-center"><button onclick="mark_qsl_sent(\''.$qsl->COL_PRIMARY_KEY.'\', \''. $qsl->COL_QSL_SENT_VIA. '\')" class="btn btn-sm btn-success"><i class="fa fa-check"></i></button></td>';
-		echo '<td class="text-center"><button onclick="deleteFromQslQueue(\''.$qsl->COL_PRIMARY_KEY.'\')" class="btn btn-sm btn-danger"><i class="fas fa-trash-alt"></i></button></td>';
-		echo '<td class="text-center"><button onclick="openQsoList(\''.$qsl->COL_CALL.'\')" class="btn btn-sm btn-success"><i class="fas fa-search"></i></button></td>';
+		echo '<td class="text-center"><button onclick="mark_qsl_sent(' . (int) $qsl->COL_PRIMARY_KEY . ', ' . qso_js_json($qsl->COL_QSL_SENT_VIA) . ')" class="btn btn-sm btn-success"><i class="fa fa-check"></i></button></td>';
+		echo '<td class="text-center"><button onclick="deleteFromQslQueue(' . (int) $qsl->COL_PRIMARY_KEY . ')" class="btn btn-sm btn-danger"><i class="fas fa-trash-alt"></i></button></td>';
+		echo '<td class="text-center"><button onclick="openQsoList(' . qso_js_json($qsl->COL_CALL) . ')" class="btn btn-sm btn-success"><i class="fas fa-search"></i></button></td>';
 		echo '</tr>';
 	}
 	echo '</tbody></table></div>';

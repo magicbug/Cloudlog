@@ -68,9 +68,9 @@ $eqsl_count = count($eqsl_rows);
 						</thead>
 						<tbody>
 							<?php foreach ($eqsl_rows as $qsl) {
-								$call_display = str_replace("0", "&Oslash;", htmlspecialchars($qsl->COL_CALL));
-								$call_js = htmlspecialchars($qsl->COL_CALL, ENT_QUOTES);
-								$file_js = htmlspecialchars($qsl->image_file, ENT_QUOTES);
+								$call_display = qso_callsign_html($qsl->COL_CALL);
+								$call_js_attr = qso_js_json($qsl->COL_CALL);
+								$file_js_attr = qso_js_json($qsl->image_file);
 								$mode_display = $qsl->COL_SUBMODE == null ? $qsl->COL_MODE : $qsl->COL_SUBMODE;
 								$timestamp = strtotime($qsl->COL_TIME_ON);
 								$band_display = $qsl->COL_SAT_NAME != null ? $qsl->COL_SAT_NAME : strtolower($qsl->COL_BAND);
@@ -79,8 +79,8 @@ $eqsl_count = count($eqsl_rows);
 									<td class="fw-bold font-monospace">
 										<a href="javascript:displayQso(<?php echo (int)$qsl->COL_PRIMARY_KEY; ?>)" class="text-decoration-none"><?php echo $call_display; ?></a>
 									</td>
-									<td><span class="badge text-bg-primary bg-opacity-75 font-monospace"><?php echo htmlspecialchars($band_display); ?></span></td>
-									<td><?php echo htmlspecialchars($mode_display); ?></td>
+									<td><span class="badge text-bg-primary bg-opacity-75 font-monospace"><?php echo qso_e($band_display); ?></span></td>
+									<td><?php echo qso_e($mode_display); ?></td>
 									<td class="font-monospace"><?php echo date($custom_date_format, $timestamp); ?></td>
 									<td class="font-monospace"><?php echo date('H:i', $timestamp); ?></td>
 									<td class="small text-body-secondary font-monospace"><?php echo htmlspecialchars($qsl->image_file); ?></td>
@@ -100,9 +100,9 @@ $eqsl_count = count($eqsl_rows);
 		<!-- Gallery Grid View -->
 		<div class="row g-3 d-none" id="eqsl-grid-view">
 			<?php foreach ($eqsl_rows as $qsl) {
-				$call_display = str_replace("0", "&Oslash;", htmlspecialchars($qsl->COL_CALL));
-				$call_js = htmlspecialchars($qsl->COL_CALL, ENT_QUOTES);
-				$file_js = htmlspecialchars($qsl->image_file, ENT_QUOTES);
+				$call_display = qso_callsign_html($qsl->COL_CALL);
+				$call_js_attr = qso_js_json($qsl->COL_CALL);
+				$file_js_attr = qso_js_json($qsl->image_file);
 				$mode_display = $qsl->COL_SUBMODE == null ? $qsl->COL_MODE : $qsl->COL_SUBMODE;
 				$timestamp = strtotime($qsl->COL_TIME_ON);
 				$band_display = $qsl->COL_SAT_NAME != null ? $qsl->COL_SAT_NAME : strtolower($qsl->COL_BAND);
@@ -115,7 +115,7 @@ $eqsl_count = count($eqsl_rows);
 						<div class="card-body py-2 px-3">
 							<div class="d-flex align-items-center justify-content-between gap-1">
 								<a href="javascript:displayQso(<?php echo (int)$qsl->COL_PRIMARY_KEY; ?>)" class="fw-bold font-monospace text-decoration-none"><?php echo $call_display; ?></a>
-								<span class="badge text-bg-primary bg-opacity-75 font-monospace"><?php echo htmlspecialchars($band_display); ?> &middot; <?php echo htmlspecialchars($mode_display); ?></span>
+								<span class="badge text-bg-primary bg-opacity-75 font-monospace"><?php echo qso_e($band_display); ?> &middot; <?php echo qso_e($mode_display); ?></span>
 							</div>
 							<div class="small text-body-secondary font-monospace mt-1">
 								<?php echo date($custom_date_format, $timestamp); ?> <?php echo date('H:i', $timestamp); ?> UTC

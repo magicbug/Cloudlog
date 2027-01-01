@@ -7,6 +7,13 @@ if (!function_exists('qso_e')) {
 	}
 }
 
+if (!function_exists('qso_attr')) {
+	function qso_attr($value)
+	{
+		return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+	}
+}
+
 if (!function_exists('qso_contest_tooltip')) {
 	function qso_contest_tooltip($contest_id)
 	{

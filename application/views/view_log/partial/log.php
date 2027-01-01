@@ -41,17 +41,17 @@
 			<?php if(($this->config->item('use_auth') && ($this->session->userdata('user_type') >= 2)) || $this->config->item('use_auth') === FALSE || ($this->config->item('show_time'))) { ?>
 				<td><?php $timestamp = strtotime($row->COL_TIME_ON); echo date('H:i', $timestamp); ?></td>
 			<?php } ?>
-			<td><a data-fancybox data-type="iframe" data-width="750" data-height="520" data-src="<?php echo site_url('logbook/view')."/".$row->COL_PRIMARY_KEY; ?>" href="javascript:;"><?php echo str_replace("0","&Oslash;",strtoupper($row->COL_CALL)); ?></a>
+			<td><a data-fancybox data-type="iframe" data-width="750" data-height="520" data-src="<?php echo site_url('logbook/view')."/".$row->COL_PRIMARY_KEY; ?>" href="javascript:;"><?php echo qso_callsign_html($row->COL_CALL); ?></a>
 			</td>
-			<td><?php echo $row->COL_SUBMODE==null?$row->COL_MODE:$row->COL_SUBMODE; ?></td>
-			<td><?php echo $row->COL_RST_SENT; ?> <?php if ($row->COL_STX) { ?><span class="badge text-bg-light"><?php printf("%03d", $row->COL_STX);?></span><?php } ?><?php if ($row->COL_STX_STRING) { ?><span class="badge text-bg-light"><?php echo $row->COL_STX_STRING;?></span><?php } ?></td>
-			<td><?php echo $row->COL_RST_RCVD; ?> <?php if ($row->COL_SRX) { ?><span class="badge text-bg-light"><?php printf("%03d", $row->COL_SRX);?></span><?php } ?><?php if ($row->COL_SRX_STRING) { ?><span class="badge text-bg-light"><?php echo $row->COL_SRX_STRING;?></span><?php } ?></td>
+			<td><?php echo qso_e($row->COL_SUBMODE == null ? $row->COL_MODE : $row->COL_SUBMODE); ?></td>
+			<td><?php echo qso_e($row->COL_RST_SENT); ?> <?php if ($row->COL_STX) { ?><span class="badge text-bg-light"><?php printf("%03d", $row->COL_STX);?></span><?php } ?><?php if ($row->COL_STX_STRING) { ?><span class="badge text-bg-light"><?php echo qso_e($row->COL_STX_STRING); ?></span><?php } ?></td>
+			<td><?php echo qso_e($row->COL_RST_RCVD); ?> <?php if ($row->COL_SRX) { ?><span class="badge text-bg-light"><?php printf("%03d", $row->COL_SRX);?></span><?php } ?><?php if ($row->COL_SRX_STRING) { ?><span class="badge text-bg-light"><?php echo qso_e($row->COL_SRX_STRING); ?></span><?php } ?></td>
 			<?php if($row->COL_SAT_NAME != null) { ?>
-			<td><?php echo $row->COL_SAT_NAME; ?></td>
+			<td><?php echo qso_e($row->COL_SAT_NAME); ?></td>
 			<?php } else { ?>
-			<td><?php echo strtolower($row->COL_BAND); ?></td>
+			<td><?php echo qso_e(strtolower((string) $row->COL_BAND)); ?></td>
 			<?php } ?>
-			<td><?php echo ucwords(strtolower(($row->COL_COUNTRY))); ?></td>
+			<td><?php echo qso_e(ucwords(strtolower((string) $row->COL_COUNTRY))); ?></td>
 			<?php if(($this->config->item('use_auth')) && ($this->session->userdata('user_type') >= 2)) { ?>
 			<td class="qsl">
 				<span class="qsl-<?php
@@ -121,7 +121,7 @@
 
 				<?php if(isset($row->station_callsign)) { ?>
 				<td>
-					<span class="badge text-bg-light"><?php echo $row->station_callsign; ?></span>
+					<span class="badge text-bg-light"><?php echo qso_e($row->station_callsign); ?></span>
 				</td>
 				<?php } ?>
 
@@ -153,7 +153,7 @@
                         <?php } ?>
 
                     </div>
-                    <a class="dropdown-item" href="javascript:qso_delete(<?php echo $row->COL_PRIMARY_KEY; ?>, '<?php echo $row->COL_CALL; ?>')"><i class="fas fa-trash-alt"></i> <?php echo lang('general_delete_qso'); ?></a>
+                    <a class="dropdown-item" href="javascript:qso_delete(<?php echo $row->COL_PRIMARY_KEY; ?>, <?php echo qso_js_json($row->COL_CALL); ?>)"><i class="fas fa-trash-alt"></i> <?php echo lang('general_delete_qso'); ?></a>
                 </div>
 			</td>
 			<?php } ?>

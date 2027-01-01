@@ -359,7 +359,7 @@ $col5 = $this->session->userdata('user_column5');
 					switch ($row->COL_QSL_SENT_VIA) {
 						case "B": $qsl_sent_title .= ' (' . lang('general_word_qslcard_bureau') . ')'; break;
 						case "D": $qsl_sent_title .= ' (' . lang('general_word_qslcard_direct') . ')'; break;
-						case "M": $qsl_sent_title .= ' (' . lang('general_word_qslcard_via') . ': ' . qso_e($row->COL_QSL_VIA != '' ? $row->COL_QSL_VIA : 'n/a') . ')'; break;
+						case "M": $qsl_sent_title .= ' (' . lang('general_word_qslcard_via') . ': ' . ($row->COL_QSL_VIA != '' ? $row->COL_QSL_VIA : 'n/a') . ')'; break;
 						case "E": $qsl_sent_title .= ' (' . lang('general_word_qslcard_electronic') . ')'; break;
 					}
 				}
@@ -391,8 +391,8 @@ $col5 = $this->session->userdata('user_column5');
 				}
 			?>
 				<td id="qsl_<?php echo $row->COL_PRIMARY_KEY; ?>" class="qsl d-none d-md-table-cell">
-					<span class="<?php echo $qsl_sent_class; ?>" data-bs-toggle="tooltip" title="<?php echo htmlspecialchars($qsl_sent_title, ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php echo htmlspecialchars($qsl_sent_title, ENT_QUOTES, 'UTF-8'); ?>">&#9650;</span>
-					<span class="<?php echo $qsl_rcvd_class; ?>" data-bs-toggle="tooltip" title="<?php echo htmlspecialchars($qsl_rcvd_title, ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php echo htmlspecialchars($qsl_rcvd_title, ENT_QUOTES, 'UTF-8'); ?>">&#9660;</span>
+					<span class="<?php echo $qsl_sent_class; ?>" data-bs-toggle="tooltip" title="<?php echo qso_attr($qsl_sent_title); ?>" aria-label="<?php echo qso_attr($qsl_sent_title); ?>">&#9650;</span>
+					<span class="<?php echo $qsl_rcvd_class; ?>" data-bs-toggle="tooltip" title="<?php echo qso_attr($qsl_rcvd_title); ?>" aria-label="<?php echo qso_attr($qsl_rcvd_title); ?>">&#9660;</span>
 				</td>
 
 				<?php if ($this->session->userdata('user_eqsl_name') != "") {
@@ -406,8 +406,8 @@ $col5 = $this->session->userdata('user_column5');
 					}
 				?>
 					<td class="eqsl d-none d-md-table-cell">
-						<span class="eqsl-<?php echo ($row->COL_EQSL_QSL_SENT == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo htmlspecialchars($eqsl_sent_title, ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php echo htmlspecialchars($eqsl_sent_title, ENT_QUOTES, 'UTF-8'); ?>">&#9650;</span>
-						<span class="eqsl-<?php echo ($row->COL_EQSL_QSL_RCVD == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo htmlspecialchars($eqsl_rcvd_title, ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php echo htmlspecialchars($eqsl_rcvd_title, ENT_QUOTES, 'UTF-8'); ?>">
+						<span class="eqsl-<?php echo ($row->COL_EQSL_QSL_SENT == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo qso_attr($eqsl_sent_title); ?>" aria-label="<?php echo qso_attr($eqsl_sent_title); ?>">&#9650;</span>
+						<span class="eqsl-<?php echo ($row->COL_EQSL_QSL_RCVD == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo qso_attr($eqsl_rcvd_title); ?>" aria-label="<?php echo qso_attr($eqsl_rcvd_title); ?>">
 							<?php if ($row->COL_EQSL_QSL_RCVD == 'Y') { ?>
 								<a class="eqsl-green" href="<?php echo site_url("eqsl/image/" . $row->COL_PRIMARY_KEY); ?>" data-fancybox="images" data-width="528" data-height="336">&#9660;</a>
 							<?php } else { ?>
@@ -428,8 +428,8 @@ $col5 = $this->session->userdata('user_column5');
 					}
 				?>
 					<td class="lotw d-none d-md-table-cell">
-						<span class="lotw-<?php echo ($row->COL_LOTW_QSL_SENT == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo htmlspecialchars($lotw_sent_title, ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php echo htmlspecialchars($lotw_sent_title, ENT_QUOTES, 'UTF-8'); ?>">&#9650;</span>
-						<span class="lotw-<?php echo ($row->COL_LOTW_QSL_RCVD == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo htmlspecialchars($lotw_rcvd_title, ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php echo htmlspecialchars($lotw_rcvd_title, ENT_QUOTES, 'UTF-8'); ?>">&#9660;</span>
+						<span class="lotw-<?php echo ($row->COL_LOTW_QSL_SENT == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo qso_attr($lotw_sent_title); ?>" aria-label="<?php echo qso_attr($lotw_sent_title); ?>">&#9650;</span>
+						<span class="lotw-<?php echo ($row->COL_LOTW_QSL_RCVD == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo qso_attr($lotw_rcvd_title); ?>" aria-label="<?php echo qso_attr($lotw_rcvd_title); ?>">&#9660;</span>
 					</td>
 				<?php } ?>
 
@@ -444,8 +444,8 @@ $col5 = $this->session->userdata('user_column5');
 					}
 				?>
 					<td class="qrz d-none d-md-table-cell">
-						<span class="qrz-<?php echo ($row->COL_QRZCOM_QSO_UPLOAD_STATUS == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo htmlspecialchars($qrz_sent_title, ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php echo htmlspecialchars($qrz_sent_title, ENT_QUOTES, 'UTF-8'); ?>">&#9650;</span>
-						<span class="qrz-<?php echo ($row->COL_QRZCOM_QSO_DOWNLOAD_STATUS == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo htmlspecialchars($qrz_rcvd_title, ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php echo htmlspecialchars($qrz_rcvd_title, ENT_QUOTES, 'UTF-8'); ?>">&#9660;</span>
+						<span class="qrz-<?php echo ($row->COL_QRZCOM_QSO_UPLOAD_STATUS == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo qso_attr($qrz_sent_title); ?>" aria-label="<?php echo qso_attr($qrz_sent_title); ?>">&#9650;</span>
+						<span class="qrz-<?php echo ($row->COL_QRZCOM_QSO_DOWNLOAD_STATUS == 'Y') ? 'green' : 'red'; ?>" data-bs-toggle="tooltip" title="<?php echo qso_attr($qrz_rcvd_title); ?>" aria-label="<?php echo qso_attr($qrz_rcvd_title); ?>">&#9660;</span>
 					</td>
 				<?php } ?>
 			<?php } ?>

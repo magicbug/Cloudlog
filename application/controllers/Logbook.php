@@ -783,7 +783,7 @@ class Logbook extends CI_Controller
 
 				$html .= "<tr>";
 				$html .= "<td>" . date($custom_date_format, $timestamp) . date(' H:i', strtotime($row->COL_TIME_ON)) . "</td>";
-				$html .= "<td><a id='edit_qso' href='javascript:displayQso(" . $row->COL_PRIMARY_KEY . ");'>" . str_replace('0', '&Oslash;', strtoupper($row->COL_CALL)) . "</a></td>";
+				$html .= "<td><a id='edit_qso' href='javascript:displayQso(" . (int) $row->COL_PRIMARY_KEY . ");'>" . qso_callsign_html($row->COL_CALL) . "</a></td>";
 				$html .= $this->part_table_col($row, $this->session->userdata('user_column1') == "" ? 'Mode' : $this->session->userdata('user_column1'));
 				$html .= $this->part_table_col($row, $this->session->userdata('user_column2') == "" ? 'RSTS' : $this->session->userdata('user_column2'));
 				$html .= $this->part_table_col($row, $this->session->userdata('user_column3') == "" ? 'RSTR' : $this->session->userdata('user_column3'));

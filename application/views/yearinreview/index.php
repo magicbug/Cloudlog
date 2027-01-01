@@ -147,7 +147,7 @@ $public_share_url = !empty($public_slug)
 					<div class="yir-kpi-label mb-1">
 						Year in Review &middot; <?php echo htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8'); ?>
 					</div>
-					<h1 class="yir-callsign mb-1"><?php echo str_replace('0', '&Oslash;', htmlspecialchars($callsign, ENT_QUOTES, 'UTF-8')); ?></h1>
+					<h1 class="yir-callsign mb-1"><?php echo qso_callsign_html($callsign); ?></h1>
 					<p class="mb-0 text-muted">
 						<?php echo htmlspecialchars($logbook_name, ENT_QUOTES, 'UTF-8'); ?>
 						<?php if ($station_grid !== '') { ?> &middot; QTH <strong><?php echo htmlspecialchars($station_grid, ENT_QUOTES, 'UTF-8'); ?></strong><?php } ?>
@@ -209,7 +209,7 @@ $public_share_url = !empty($public_slug)
 						<?php if ($furthest) { ?>
 							<div class="yir-kpi-val mt-1 text-primary"><?php echo number_format($furthest['distance'], 0); ?> <span class="fs-6 fw-normal"><?php echo htmlspecialchars($furthest['unit'], ENT_QUOTES, 'UTF-8'); ?></span></div>
 							<div class="small text-muted mt-1">
-								<strong><?php echo str_replace('0', '&Oslash;', htmlspecialchars($furthest['call'], ENT_QUOTES, 'UTF-8')); ?></strong> &middot; <?php echo htmlspecialchars($furthest['band'] . ' ' . $furthest['mode'], ENT_QUOTES, 'UTF-8'); ?>
+								<strong><?php echo qso_callsign_html($furthest['call']); ?></strong> &middot; <?php echo qso_e($furthest['band'] . ' ' . $furthest['mode']); ?>
 							</div>
 						<?php } else { ?>
 							<div class="yir-kpi-val mt-1 text-muted">—</div>
@@ -347,7 +347,7 @@ $public_share_url = !empty($public_slug)
 								<?php if (!empty($sat_stats['furthest'])) { ?>
 									<div class="small text-muted mb-3">
 										<i class="fas fa-trophy text-warning me-1"></i>Furthest Sat DX:
-										<strong><?php echo str_replace('0', '&Oslash;', htmlspecialchars($sat_stats['furthest']['call'], ENT_QUOTES, 'UTF-8')); ?></strong>
+										<strong><?php echo qso_callsign_html($sat_stats['furthest']['call']); ?></strong>
 										via <strong><?php echo htmlspecialchars($sat_stats['furthest']['sat'], ENT_QUOTES, 'UTF-8'); ?></strong>
 										(<?php echo number_format($sat_stats['furthest']['distance'], 0) . ' ' . htmlspecialchars($sat_stats['furthest']['unit'], ENT_QUOTES, 'UTF-8'); ?><?php echo $sat_stats['furthest']['grid'] !== '' ? ' · ' . htmlspecialchars($sat_stats['furthest']['grid'], ENT_QUOTES, 'UTF-8') : ''; ?>)
 									</div>
@@ -480,7 +480,7 @@ $public_share_url = !empty($public_slug)
 								<?php if (!empty($eme_stats['furthest'])) { ?>
 									<div class="small text-muted mb-3">
 										<i class="fas fa-trophy text-warning me-1"></i>Furthest EME DX:
-										<strong><?php echo str_replace('0', '&Oslash;', htmlspecialchars($eme_stats['furthest']['call'], ENT_QUOTES, 'UTF-8')); ?></strong>
+										<strong><?php echo qso_callsign_html($eme_stats['furthest']['call']); ?></strong>
 										on <strong><?php echo htmlspecialchars($eme_stats['furthest']['band'] . ' ' . $eme_stats['furthest']['mode'], ENT_QUOTES, 'UTF-8'); ?></strong>
 										(<?php echo number_format($eme_stats['furthest']['distance'], 0) . ' ' . htmlspecialchars($eme_stats['furthest']['unit'], ENT_QUOTES, 'UTF-8'); ?><?php echo $eme_stats['furthest']['grid'] !== '' ? ' · ' . htmlspecialchars($eme_stats['furthest']['grid'], ENT_QUOTES, 'UTF-8') : ''; ?>)
 									</div>
