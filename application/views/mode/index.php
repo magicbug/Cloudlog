@@ -42,7 +42,7 @@
 				<?php foreach ($modes->result() as $row) { ?>
 				<tr>
 					<td><?php echo htmlspecialchars($row->mode, ENT_QUOTES, 'UTF-8'); ?></td>
-					<td><?php echo htmlspecialchars($row->submode, ENT_QUOTES, 'UTF-8'); ?></td>
+					<td><?php echo htmlspecialchars((string) ($row->submode ?? ''), ENT_QUOTES, 'UTF-8'); ?></td>
 					<td><?php echo htmlspecialchars($row->qrgmode, ENT_QUOTES, 'UTF-8'); ?></td>
                     <td class='mode_<?php echo $row->id ?>'><?php if ($row->active == 1) { echo "active";} else { echo "not active";};?></td>
                     <td style="text-align: center">

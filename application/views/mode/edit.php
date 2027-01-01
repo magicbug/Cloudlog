@@ -37,7 +37,7 @@
 
 		  <div class="mb-3">
 		    <label for="modeInput">ADIF Sub-Mode</label>
-		    <input type="text" class="form-control" name="submode" id="submodeInput" aria-describedby="submodeInputHelp" value="<?php if(set_value('submode') != "") { echo set_value('submode'); } else { echo htmlspecialchars($my_mode->submode, ENT_QUOTES, 'UTF-8'); } ?>">
+		    <input type="text" class="form-control" name="submode" id="submodeInput" aria-describedby="submodeInputHelp" value="<?php if(set_value('submode') != "") { echo set_value('submode'); } else { echo htmlspecialchars((string) ($my_mode->submode ?? ''), ENT_QUOTES, 'UTF-8'); } ?>">
 		    <small id="submodeInputHelp" class="form-text text-muted">Name of sub-mode in ADIF-specification</small>
 		  </div>
 
