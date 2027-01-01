@@ -3306,11 +3306,11 @@ class Logbook_model extends CI_Model
     }
 
     if ($dxcc != 'All') {
-      $this->db->where('COL_DXCC', (int) $dxcc);
+      $this->db->where('COL_DXCC', $dxcc);
     }
 
     if ($cqz != 'All') {
-      $this->db->where('COL_CQZ', (int) $cqz);
+      $this->db->where('COL_CQZ', $cqz);
     }
 
     if ($propagation != 'All') {
@@ -3318,11 +3318,15 @@ class Logbook_model extends CI_Model
     }
 
     $table = $this->config->item('table_name');
+    if (($fromdate != "" && !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $fromdate))
+      || ($todate != "" && !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $todate))) {
+      return null;
+    }
     // If date is set, we add it to the where-statement (sargable range)
-    if ($fromdate != "" && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $fromdate)) {
+    if ($fromdate != "") {
       $this->db->where($table . ".COL_TIME_ON >=", $fromdate . " 00:00:00");
     }
-    if ($todate != "" && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $todate)) {
+    if ($todate != "") {
       $this->db->where($table . ".COL_TIME_ON <=", $todate . " 23:59:59");
     }
 

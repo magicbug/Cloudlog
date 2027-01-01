@@ -23,6 +23,9 @@ class Dxatlas_model extends CI_Model
 
 		// Getting all the worked grids
 		$col_gridsquare_worked = $this->get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, 'none', 'single');
+		if ($col_gridsquare_worked === null) {
+			return 0;
+		}
 
 		$workedGridArray = array();
 		foreach ($col_gridsquare_worked as $workedgrid) {
@@ -30,6 +33,9 @@ class Dxatlas_model extends CI_Model
 		}
 
 		$col_vucc_grids_worked = $this->get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, 'none', 'multi');
+		if ($col_vucc_grids_worked === null) {
+			return 0;
+		}
 
 		foreach ($col_vucc_grids_worked as $gridSplit) {
 			$grids = explode(",", $gridSplit['col_vucc_grids']);
@@ -44,6 +50,9 @@ class Dxatlas_model extends CI_Model
 
 		// Getting all the confirmed grids
 		$col_gridsquare_confirmed = $this->get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, 'both', 'single');
+		if ($col_gridsquare_confirmed === null) {
+			return 0;
+		}
 
 		$confirmedGridArray = array();
 		foreach ($col_gridsquare_confirmed as $confirmedgrid) {
@@ -103,6 +112,13 @@ class Dxatlas_model extends CI_Model
 		$fromdate = $this->dxatlas_filter_value($fromdate);
 		$todate = $this->dxatlas_filter_value($todate);
 
+		if ($fromdate !== '' && !$this->dxatlas_ymd_date($fromdate)) {
+			return null;
+		}
+		if ($todate !== '' && !$this->dxatlas_ymd_date($todate)) {
+			return null;
+		}
+
 		$table = $this->config->item('table_name');
 		$binds = array();
 
@@ -155,12 +171,12 @@ class Dxatlas_model extends CI_Model
 
 		if ($dxcc != 'All') {
 			$sql .= " and COL_DXCC = ?";
-			$binds[] = (int) $dxcc;
+			$binds[] = $dxcc;
 		}
 
 		if ($cqz != 'All') {
 			$sql .= " and COL_CQZ = ?";
-			$binds[] = (int) $cqz;
+			$binds[] = $cqz;
 		}
 
 		if ($propagation != 'All') {
@@ -182,7 +198,7 @@ class Dxatlas_model extends CI_Model
 
 		$query = $this->db->query($sql, $binds);
 		if ($query === false) {
-			return array();
+			return null;
 		}
 
 		return $query->result_array();
