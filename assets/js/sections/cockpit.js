@@ -494,6 +494,9 @@
 		} else {
 			renderBandmap();
 		}
+		if (lastSolarData) {
+			renderSolarWidget(lastSolarData);
+		}
 
 		var radioSel = document.getElementById('cockpitRadioSelect');
 		var radioId = radioSel ? parseInt(radioSel.value, 10) : 0;
@@ -560,6 +563,9 @@
 					}
 					if (spotsFollowRig && (rigBandDetected || rigModeDetected)) {
 						syncSpotsFromRig(rigBandDetected, rigModeDetected);
+					}
+					if (rigBandDetected && lastSolarData && solarBandView !== 'none') {
+						renderSolarWidget(lastSolarData);
 					}
 					if (matchedRadio.power !== null) {
 						$('#cockpitCatPower').text(matchedRadio.power + ' W');
@@ -1053,6 +1059,7 @@
 	}
 
 	var lastSolarData = null;
+	var solarBandView = 'all';
 
 	function solarCellClass(cond) {
 		var c = String(cond || '').toLowerCase();
@@ -1113,18 +1120,36 @@
 			else if (t === 'night') byBand[b].night = c.condition || '—';
 		});
 
-		var activeBand = ($('#cockpitBand').val() || '').trim().toLowerCase();
+		var activeBand = ($('#cockpitBand').val() || '').trim();
+		var activeBandLower = activeBand.toLowerCase();
 		var matrixHtml = '';
-		if (bandOrder.length > 0) {
+		if (solarBandView === 'active' && bandOrder.length > 0) {
+			var matchedKey = bandOrder.find(function(b) { return b.toLowerCase() === activeBandLower; });
+			if (matchedKey && byBand[matchedKey]) {
+				var ent = byBand[matchedKey];
+				var dayPill = '<span class="cockpit-solar-cell px-2 py-1 d-inline-block ' + solarCellClass(ent.day) + '" style="opacity:' + (localIsDay === false ? '0.55' : '1') + ';">' + escapeHtml(ent.day) + '</span>';
+				var ngtPill = '<span class="cockpit-solar-cell px-2 py-1 d-inline-block ' + solarCellClass(ent.night) + '" style="opacity:' + (localIsDay === true ? '0.55' : '1') + ';">' + escapeHtml(ent.night) + '</span>';
+				matrixHtml =
+					'<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-2 py-2 rounded border">' +
+						'<span class="fw-bold text-primary">' + escapeHtml(matchedKey) + ' Conditions</span>' +
+						'<div class="d-flex align-items-center gap-3">' +
+							'<span class="small"><i class="fas fa-sun text-warning me-1"></i>Day ' + dayPill + '</span>' +
+							'<span class="small"><i class="fas fa-moon text-info me-1"></i>Night ' + ngtPill + '</span>' +
+						'</div>' +
+					'</div>';
+			} else {
+				matrixHtml = '<div class="text-muted small px-1">No HF forecast for active band (' + escapeHtml(activeBand || '—') + ').</div>';
+			}
+		} else if (solarBandView === 'all' && bandOrder.length > 0) {
 			var ths = '<th style="width:52px;"></th>' + bandOrder.map(function(b) {
-				var isAct = activeBand && b.toLowerCase() === activeBand;
+				var isAct = activeBandLower && b.toLowerCase() === activeBandLower;
 				return '<th class="' + (isAct ? 'is-active-band' : '') + '">' + escapeHtml(b.replace(/m$/, '')) + '</th>';
 			}).join('');
 
 			var buildRow = function(labelHtml, key, isNow) {
 				var cells = bandOrder.map(function(b) {
 					var cond = byBand[b][key];
-					var isAct = activeBand && b.toLowerCase() === activeBand;
+					var isAct = activeBandLower && b.toLowerCase() === activeBandLower;
 					return '<td><div class="cockpit-solar-cell ' + solarCellClass(cond) + (isAct ? ' is-active-band' : '') + '" title="' + escapeHtml(b + ' ' + key + ': ' + cond) + '">' + escapeHtml(cond) + '</div></td>';
 				}).join('');
 				return '<tr class="' + (isNow ? 'is-now-row' : '') + '"><td class="cockpit-solar-rowlbl">' + labelHtml + '</td>' + cells + '</tr>';
@@ -1730,6 +1755,25 @@
 		$('#cockpitBand, #cockpitMode').on('change', function() {
 			if (spotsFollowRig) {
 				syncSpotsFromRig();
+			}
+			if (lastSolarData) {
+				renderSolarWidget(lastSolarData);
+			}
+		});
+
+		try {
+			var savedSolarView = localStorage.getItem('cloudlog.cockpit.solarBandView');
+			if (savedSolarView && ['all', 'active', 'none'].indexOf(savedSolarView) !== -1) {
+				solarBandView = savedSolarView;
+				$('#cockpitSolarBandView').val(savedSolarView);
+			}
+		} catch (e) {}
+
+		$('#cockpitSolarBandView').on('change', function() {
+			solarBandView = this.value;
+			try { localStorage.setItem('cloudlog.cockpit.solarBandView', solarBandView); } catch (e) {}
+			if (lastSolarData) {
+				renderSolarWidget(lastSolarData);
 			}
 		});
 

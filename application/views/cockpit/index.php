@@ -1217,6 +1217,11 @@
 			</div>
 			<div class="d-flex align-items-center gap-2">
 				<span id="cockpitSolarGrid" class="small text-muted"><?php echo htmlspecialchars($station_grid ?: 'IO91', ENT_QUOTES, 'UTF-8'); ?></span>
+				<select id="cockpitSolarBandView" class="form-select form-select-sm" style="width: auto;" aria-label="Solar band display mode">
+					<option value="all">All Bands</option>
+					<option value="active">Active Band</option>
+					<option value="none">Indices Only</option>
+				</select>
 				<button type="button" id="cockpitRefreshSolarBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Refresh solar &amp; band conditions">
 					<i class="fas fa-sync-alt fa-xs"></i>
 				</button>
