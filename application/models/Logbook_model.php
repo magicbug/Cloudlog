@@ -693,7 +693,10 @@ class Logbook_model extends CI_Model
     }
 
     if (strtolower($mode) != 'all' && $mode != '') {
-      $this->db->where("(COL_MODE='" . $mode . "' OR COL_SUBMODE='" . $mode . "')");
+      $this->db->group_start();
+      $this->db->where('COL_MODE', $mode);
+      $this->db->or_where('COL_SUBMODE', $mode);
+      $this->db->group_end();
     }
     $this->db->order_by("COL_TIME_ON", "desc");
 
@@ -3291,35 +3294,40 @@ class Logbook_model extends CI_Model
 
     if ($band != 'All') {
       if ($band == 'SAT') {
-        $this->db->where('COL_PROP_MODE = \'' . $band . '\'');
+        $this->db->where('COL_PROP_MODE', 'SAT');
       } else {
-        $this->db->where('COL_PROP_MODE != \'SAT\'');
-        $this->db->where('COL_BAND = \'' . $band . '\'');
+        $this->db->where('COL_PROP_MODE !=', 'SAT');
+        $this->db->where('COL_BAND', $band);
       }
     }
 
     if ($mode != 'All') {
-      $this->db->where('COL_MODE = \'' . $mode . '\'');
+      $this->db->where('COL_MODE', $mode);
     }
 
     if ($dxcc != 'All') {
-      $this->db->where('COL_DXCC = ' . $dxcc);
+      $this->db->where('COL_DXCC', $dxcc);
     }
 
     if ($cqz != 'All') {
-      $this->db->where('COL_CQZ = ' . $cqz);
+      $this->db->where('COL_CQZ', $cqz);
     }
 
     if ($propagation != 'All') {
-      $this->db->where('COL_PROP_MODE = ' . $propagation);
+      $this->db->where('COL_PROP_MODE', $propagation);
     }
 
+    $table = $this->config->item('table_name');
+    if (($fromdate != "" && !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $fromdate))
+      || ($todate != "" && !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $todate))) {
+      return null;
+    }
     // If date is set, we add it to the where-statement (sargable range)
     if ($fromdate != "") {
-      $this->db->where($this->config->item('table_name') . ".COL_TIME_ON >=", $fromdate . " 00:00:00");
+      $this->db->where($table . ".COL_TIME_ON >=", $fromdate . " 00:00:00");
     }
     if ($todate != "") {
-      $this->db->where($this->config->item('table_name') . ".COL_TIME_ON <=", $todate . " 23:59:59");
+      $this->db->where($table . ".COL_TIME_ON <=", $todate . " 23:59:59");
     }
 
     $query = $this->db->get($this->config->item('table_name'));
@@ -3454,8 +3462,13 @@ class Logbook_model extends CI_Model
       return null;
     }
 
-    $this->db->join('dxcc_entities', $this->config->item('table_name') . '.col_dxcc = dxcc_entities.adif', 'left');
-    $this->db->where("COL_TIME_ON BETWEEN '" . $start . " 00:00:00' AND '" . $end . " 23:59:59'");
+    $table = $this->config->item('table_name');
+    $this->db->join('dxcc_entities', $table . '.col_dxcc = dxcc_entities.adif', 'left');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $start) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $end)) {
+      return null;
+    }
+    $this->db->where($table . '.COL_TIME_ON >=', $start . ' 00:00:00');
+    $this->db->where($table . '.COL_TIME_ON <=', $end . ' 23:59:59');
     $this->db->where_in("station_id", $logbooks_locations_array);
 
     if ($band != "All" && $band != "SAT") {

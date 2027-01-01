@@ -23,6 +23,9 @@ class Dxatlas_model extends CI_Model
 
 		// Getting all the worked grids
 		$col_gridsquare_worked = $this->get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, 'none', 'single');
+		if ($col_gridsquare_worked === null) {
+			return 0;
+		}
 
 		$workedGridArray = array();
 		foreach ($col_gridsquare_worked as $workedgrid) {
@@ -30,6 +33,9 @@ class Dxatlas_model extends CI_Model
 		}
 
 		$col_vucc_grids_worked = $this->get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, 'none', 'multi');
+		if ($col_vucc_grids_worked === null) {
+			return 0;
+		}
 
 		foreach ($col_vucc_grids_worked as $gridSplit) {
 			$grids = explode(",", $gridSplit['col_vucc_grids']);
@@ -44,6 +50,9 @@ class Dxatlas_model extends CI_Model
 
 		// Getting all the confirmed grids
 		$col_gridsquare_confirmed = $this->get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, 'both', 'single');
+		if ($col_gridsquare_confirmed === null) {
+			return 0;
+		}
 
 		$confirmedGridArray = array();
 		foreach ($col_gridsquare_confirmed as $confirmedgrid) {
@@ -94,23 +103,43 @@ class Dxatlas_model extends CI_Model
 	 *
 	 */
 	function get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, $confirmationMethod, $column) {
-		$sql = "";
+		$station_id = $this->dxatlas_filter_value($station_id);
+		$band = $this->dxatlas_filter_value($band);
+		$mode = $this->dxatlas_filter_value($mode);
+		$dxcc = $this->dxatlas_filter_value($dxcc);
+		$cqz = $this->dxatlas_filter_value($cqz);
+		$propagation = $this->dxatlas_filter_value($propagation);
+		$fromdate = $this->dxatlas_filter_value($fromdate);
+		$todate = $this->dxatlas_filter_value($todate);
+
+		if ($fromdate !== '' && !$this->dxatlas_ymd_date($fromdate)) {
+			return null;
+		}
+		if ($todate !== '' && !$this->dxatlas_ymd_date($todate)) {
+			return null;
+		}
+
+		$table = $this->config->item('table_name');
+		$binds = array();
 
 		if ($column == 'single') {
-			$sql .= "select distinct upper(substring(col_gridsquare, 1, 4)) gridsquare
-					from " . $this->config->item('table_name') .
-					' join station_profile on station_profile.station_id = ' . $this->config->item('table_name').'.station_id' .
+			$sql = "select distinct upper(substring(col_gridsquare, 1, 4)) gridsquare
+					from " . $table .
+					' join station_profile on station_profile.station_id = ' . $table . '.station_id' .
 				" where col_gridsquare <> ''";
 		}
 		else if ($column == 'multi') {
-			$sql .= "select col_vucc_grids
-            	 from " . $this->config->item('table_name') .
-				 ' join station_profile on station_profile.station_id = ' . $this->config->item('table_name').'.station_id' .
+			$sql = "select col_vucc_grids
+            	 from " . $table .
+				 ' join station_profile on station_profile.station_id = ' . $table . '.station_id' .
 				" where col_vucc_grids <> '' ";
+		} else {
+			return array();
 		}
 
 		if ($station_id != "All") {
-			$sql .= ' and ' . $this->config->item('table_name'). '.station_id = ' . $station_id;
+			$sql .= ' and ' . $table . '.station_id = ?';
+			$binds[] = (int) $station_id;
 		}
 
 		if ($confirmationMethod == 'both') {
@@ -125,42 +154,67 @@ class Dxatlas_model extends CI_Model
 
 		if ($band != 'All') {
 			if ($band == 'SAT') {
-				$sql .= " and col_prop_mode ='" . $band . "'";
+				$sql .= " and col_prop_mode = ?";
+				$binds[] = $band;
 			} else {
 				$sql .= " and col_prop_mode !='SAT'";
-				$sql .= " and col_band ='" . $band . "'";
+				$sql .= " and col_band = ?";
+				$binds[] = $band;
 			}
 		}
 
 		if ($mode != 'All') {
-			$sql .= " and (COL_MODE = '" . $mode . "' or COL_SUBMODE = '" . $mode . "')";
+			$sql .= " and (COL_MODE = ? or COL_SUBMODE = ?)";
+			$binds[] = $mode;
+			$binds[] = $mode;
 		}
 
 		if ($dxcc != 'All') {
-			$sql .= " and COL_DXCC ='" . $dxcc . "'";
+			$sql .= " and COL_DXCC = ?";
+			$binds[] = $dxcc;
 		}
 
 		if ($cqz != 'All') {
-			$sql .= " and COL_CQZ ='" . $cqz . "'";
+			$sql .= " and COL_CQZ = ?";
+			$binds[] = $cqz;
 		}
 
 		if ($propagation != 'All') {
-			$sql .= " and COL_PROP_MODE ='" . $propagation . "'";
+			$sql .= " and COL_PROP_MODE = ?";
+			$binds[] = $propagation;
 		}
 
-		// If date is set, we format the date and add it to the where-statement
-		if ($fromdate != "") {
-			$sql .= " and date(COL_TIME_ON) >='" . $fromdate . "'";
+		if ($this->dxatlas_ymd_date($fromdate)) {
+			$sql .= " and date(COL_TIME_ON) >= ?";
+			$binds[] = $fromdate;
 		}
-		if ($todate != "") {
-			$sql .= " and date(COL_TIME_ON) <='" . $todate . "'";
+		if ($this->dxatlas_ymd_date($todate)) {
+			$sql .= " and date(COL_TIME_ON) <= ?";
+			$binds[] = $todate;
 		}
 
-		$sql .= ' and station_profile.user_id = ' . $this->session->userdata('user_id');
+		$sql .= ' and station_profile.user_id = ?';
+		$binds[] = (int) $this->session->userdata('user_id');
 
-		$query = $this->db->query($sql);
+		$query = $this->db->query($sql, $binds);
+		if ($query === false) {
+			return null;
+		}
 
 		return $query->result_array();
+	}
+
+	private function dxatlas_filter_value($value)
+	{
+		if (is_array($value) || is_object($value) || $value === null || $value === false) {
+			return '';
+		}
+		return (string) $value;
+	}
+
+	private function dxatlas_ymd_date($value)
+	{
+		return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value);
 	}
 }
 ?>
