@@ -523,7 +523,7 @@ class Backup extends CI_Controller {
 
 		$data['list_note'] = $this->note->list_all($key);
 
-		$data['filename'] = 'backup/notes'. date('_Y_m_d_H_i_s') .'.xml';
+		$data['filename'] = 'backup/notes'. date('_Y_m_d_H_i_s') . '_' . bin2hex(random_bytes(16)) . '.xml';
 
 		if ( ! write_file($data['filename'], $this->load->view('backup/notes', $data, true)))
 		{
