@@ -310,7 +310,7 @@ $col5 = $this->session->userdata('user_column5');
 			<?php } ?>
 			<td>
 				<span class="logbook-call-cell">
-					<a class="logbook-callsign-link" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo str_replace("0", "&Oslash;", qso_e(strtoupper($row->COL_CALL))); ?></a>
+					<a class="logbook-callsign-link" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo qso_callsign_html($row->COL_CALL); ?></a>
 					<?php
 					if (isset($row->lastupload) && ($row->lastupload) && isset($row->callsign) && $row->callsign != '') {
 						$lotw_hint = '';
@@ -491,7 +491,7 @@ $col5 = $this->session->userdata('user_column5');
 
 							<div class="dropdown-divider"></div>
 
-							<a class="dropdown-item text-danger" href="javascript:qso_delete(<?php echo $row->COL_PRIMARY_KEY; ?>, '<?php echo addslashes($row->COL_CALL); ?>')"><i class="fas fa-trash-alt me-2"></i><?php echo lang('general_delete_qso'); ?></a>
+							<a class="dropdown-item text-danger" href="javascript:qso_delete(<?php echo $row->COL_PRIMARY_KEY; ?>, <?php echo qso_js_json($row->COL_CALL); ?>)"><i class="fas fa-trash-alt me-2"></i><?php echo lang('general_delete_qso'); ?></a>
 						</div>
 					</div>
 				</td>

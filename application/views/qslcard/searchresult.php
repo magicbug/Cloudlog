@@ -183,7 +183,7 @@ if (!function_exists('echo_qslcard_search_col')) {
 				<td><?php $timestamp = strtotime($row->COL_TIME_ON); echo date('H:i', $timestamp); ?></td>
 			<?php } ?>
 			<td>
-				<a id="edit_qso" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo str_replace("0", "&Oslash;", qso_e(strtoupper($row->COL_CALL))); ?></a>
+				<a id="edit_qso" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo qso_callsign_html($row->COL_CALL); ?></a>
 			</td>
 			<?php
 			echo_qslcard_search_col($row, $this->session->userdata('user_column1') == "" ? 'Mode' : $this->session->userdata('user_column1'));
@@ -191,7 +191,7 @@ if (!function_exists('echo_qslcard_search_col')) {
 			echo_qslcard_search_col($row, $this->session->userdata('user_column3') == "" ? 'RSTR' : $this->session->userdata('user_column3'));
 			echo_qslcard_search_col($row, $this->session->userdata('user_column4') == "" ? 'Band' : $this->session->userdata('user_column4'));
 			echo_qslcard_search_col($row, $this->session->userdata('user_column5') == "" ? 'Country' : $this->session->userdata('user_column5'));
-			echo '<td><button onclick="addQsoToQsl(' . (int) $row->COL_PRIMARY_KEY . ', \'' . addslashes($filename) . '\')" class="btn btn-sm btn-success" type="button"> Add to QSL</button></td>';
+			echo '<td><button onclick="addQsoToQsl(' . (int) $row->COL_PRIMARY_KEY . ', ' . qso_js_json($filename) . ')" class="btn btn-sm btn-success" type="button"> Add to QSL</button></td>';
 			echo '</tr>';
 			$i++; } ?>
 

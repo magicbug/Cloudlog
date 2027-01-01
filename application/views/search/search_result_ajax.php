@@ -221,7 +221,7 @@ function echo_table_col($row, $name)
                         echo date('H:i', $timestamp); ?></td>
                 <?php } ?>
                 <td>
-                    <a id="edit_qso" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo str_replace("0", "&Oslash;", qso_e(strtoupper($row->COL_CALL))); ?></a>
+                    <a id="edit_qso" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo qso_callsign_html($row->COL_CALL); ?></a>
                 </td>
                 <?php
 
@@ -471,7 +471,7 @@ function echo_table_col($row, $name)
 
                                 <div class="dropdown-divider"></div>
 
-                                <a class="dropdown-item" href="javascript:qso_delete(<?php echo $row->COL_PRIMARY_KEY; ?>, '<?php echo addslashes($row->COL_CALL); ?>')"><i class="fas fa-trash-alt"></i> <?php echo lang('general_delete_qso'); ?></a>
+                                <a class="dropdown-item" href="javascript:qso_delete(<?php echo $row->COL_PRIMARY_KEY; ?>, <?php echo qso_js_json($row->COL_CALL); ?>)"><i class="fas fa-trash-alt"></i> <?php echo lang('general_delete_qso'); ?></a>
                             </div>
                         </div>
                     </td>

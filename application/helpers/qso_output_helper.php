@@ -14,23 +14,39 @@ if (!function_exists('qso_contest_tooltip')) {
 	}
 }
 
+if (!function_exists('qso_js_json')) {
+	/**
+	 * JSON literal safe inside an HTML attribute for javascript: URLs (no extra quotes).
+	 */
+	function qso_js_json($value)
+	{
+		return htmlspecialchars(json_encode($value), ENT_QUOTES, 'UTF-8');
+	}
+}
+
 if (!function_exists('qso_callsign_html')) {
 	function qso_callsign_html($call)
 	{
-		return str_replace('0', '&Oslash;', qso_e(strtoupper((string) $call)));
+		$call = strtoupper((string) $call);
+		$parts = explode('0', $call);
+		$html = '';
+		foreach ($parts as $i => $part) {
+			if ($i > 0) {
+				$html .= '&Oslash;';
+			}
+			$html .= qso_e($part);
+		}
+		return $html;
 	}
 }
 
 if (!function_exists('echoQrbCalcLink')) {
 	function echoQrbCalcLink($mygrid, $grid, $vucc)
 	{
-		$my = qso_e($mygrid);
 		if (!empty($grid)) {
-			$g = qso_e($grid);
-			echo $g . ' <a href="javascript:spawnQrbCalculator(\'' . $my . '\',\'' . $g . '\')"><i class="fas fa-globe"></i></a>';
+			echo qso_e($grid) . ' <a href="javascript:spawnQrbCalculator(' . qso_js_json($mygrid) . ',' . qso_js_json($grid) . ')"><i class="fas fa-globe"></i></a>';
 		} elseif (!empty($vucc)) {
-			$v = qso_e($vucc);
-			echo $v . ' <a href="javascript:spawnQrbCalculator(\'' . $my . '\',\'' . $v . '\')"><i class="fas fa-globe"></i></a>';
+			echo qso_e($vucc) . ' <a href="javascript:spawnQrbCalculator(' . qso_js_json($mygrid) . ',' . qso_js_json($vucc) . ')"><i class="fas fa-globe"></i></a>';
 		}
 	}
 }
