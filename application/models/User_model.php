@@ -76,6 +76,17 @@ class User_Model extends CI_Model {
 		return $r;
 	}
 
+	// Case- and accent-sensitive email lookup (utf8mb4_bin)
+	function get_by_email_exact($email) {
+		$email = trim((string) $email);
+		if ($email === '') {
+			return $this->db->get_where($this->config->item('auth_table'), array('user_id' => 0));
+		}
+		$escaped = $this->db->escape($email);
+		$this->db->where('user_email COLLATE utf8mb4_bin = '.$escaped, null, false);
+		return $this->db->get($this->config->item('auth_table'));
+	}
+
 	// FUNCTION: object get_by_callsign($callsign)
 	// Retrieve a user by callsign (case-insensitive)
 	function get_by_callsign($callsign) {
@@ -95,17 +106,28 @@ class User_Model extends CI_Model {
 	 * @param string $email
 	 */
 	function check_email_address($email) {
+		return $this->get_by_email_exact($email)->num_rows() > 0;
+	}
 
-		$clean_email = $this->security->xss_clean($email);
+	private function hash_reset_code($reset_code) {
+		return hash('sha256', (string) $reset_code);
+	}
 
-		$this->db->where('user_email', $clean_email);
-		$query = $this->db->get($this->config->item('auth_table'));
-
-		if ($query->num_rows() > 0) {
-			return true;
-		} else {
+	private function find_user_by_reset_code($reset_code) {
+		$reset_code = trim((string) $reset_code);
+		if ($reset_code === '') {
 			return false;
 		}
+		$this->db->select('user_id, reset_password_code, reset_password_date');
+		$this->db->group_start();
+		$this->db->where('reset_password_code', $this->hash_reset_code($reset_code));
+		$this->db->or_where('reset_password_code', $reset_code);
+		$this->db->group_end();
+		$query = $this->db->get($this->config->item('auth_table'));
+		if ($query->num_rows() !== 1) {
+			return false;
+		}
+		return $query->row();
 	}
 
 	function get_user_email_by_id($id) {
@@ -786,12 +808,16 @@ class User_Model extends CI_Model {
 	 * @return string $reset_code
 	 */
 	function set_password_reset_code($user_email, $reset_code) {
+		$query = $this->get_by_email_exact($user_email);
+		if ($query->num_rows() !== 1) {
+			return;
+		}
 		$data = array(
-			'reset_password_code' => $reset_code,
+			'reset_password_code' => $this->hash_reset_code($reset_code),
 			'reset_password_date' => date('Y-m-d H:i:s')
 		);
 
-		$this->db->where('user_email', $user_email);
+		$this->db->where('user_id', (int) $query->row()->user_id);
 		$this->db->update('users', $data);
 	}
 
@@ -800,19 +826,10 @@ class User_Model extends CI_Model {
 	 * Expired codes are cleared so they cannot be reused.
 	 */
 	function is_password_reset_code_valid($reset_code) {
-		$reset_code = trim((string) $reset_code);
-		if ($reset_code === '') {
+		$row = $this->find_user_by_reset_code($reset_code);
+		if ($row === false) {
 			return false;
 		}
-
-		$this->db->select('user_id, reset_password_code, reset_password_date');
-		$this->db->where('reset_password_code', $reset_code);
-		$query = $this->db->get($this->config->item('auth_table'));
-		if ($query->num_rows() !== 1) {
-			return false;
-		}
-
-		$row = $query->row();
 		if ($this->password_reset_code_is_expired($row->reset_password_date)) {
 			$this->clear_password_reset_code($row->user_id);
 			return false;
@@ -828,19 +845,11 @@ class User_Model extends CI_Model {
 	 * then clears the code (single-use). Returns true on success.
 	 */
 	function reset_password($password, $reset_code) {
+		$row = $this->find_user_by_reset_code($reset_code);
+		if ($row === false) {
+			return false;
+		}
 		$reset_code = trim((string) $reset_code);
-		if ($reset_code === '') {
-			return false;
-		}
-
-		$this->db->select('user_id, reset_password_code, reset_password_date');
-		$this->db->where('reset_password_code', $reset_code);
-		$query = $this->db->get($this->config->item('auth_table'));
-		if ($query->num_rows() !== 1) {
-			return false;
-		}
-
-		$row = $query->row();
 		if ($this->password_reset_code_is_expired($row->reset_password_date)) {
 			$this->clear_password_reset_code($row->user_id);
 			return false;
@@ -858,7 +867,10 @@ class User_Model extends CI_Model {
 		);
 
 		$this->db->where('user_id', (int) $row->user_id);
-		$this->db->where('reset_password_code', $reset_code);
+		$this->db->group_start();
+		$this->db->where('reset_password_code', $this->hash_reset_code($reset_code));
+		$this->db->or_where('reset_password_code', $reset_code);
+		$this->db->group_end();
 		$this->db->update($this->config->item('auth_table'), $data);
 
 		if ($this->db->affected_rows() > 0) {
