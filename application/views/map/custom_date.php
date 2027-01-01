@@ -249,7 +249,7 @@
                 <h5 class="mb-0">
                     <i class="fas fa-globe-americas me-2"></i>World Map View
                 </h5>
-                <small class="text-muted">Showing: <strong id="active-logbook-display"><?php echo $logbook_name ?></strong></small>
+                <small class="text-muted">Showing: <strong id="active-logbook-display"><?php echo htmlspecialchars($logbook_name, ENT_QUOTES, 'UTF-8'); ?></strong></small>
             </div>
             <div class="col-md-4">
                 <div class="d-flex align-items-center justify-content-center">

@@ -21,14 +21,14 @@
 	<div class="row">
 		<div class="col-md">
 			<div class="card">
-				<div class="card-header"><?php echo lang('station_logbooks_edit_logbook'); ?>: <?php echo $station_logbook_details->logbook_name; ?></div>
+				<div class="card-header"><?php echo lang('station_logbooks_edit_logbook'); ?>: <?php echo htmlspecialchars($station_logbook_details->logbook_name, ENT_QUOTES, 'UTF-8'); ?></div>
 				<div class="card-body">
 					<form method="post" action="<?php echo site_url('logbooks/edit/'); ?><?php echo $station_logbook_details->logbook_id; ?>" name="create_profile">
 						<input type="hidden" name="logbook_id" value="<?php echo $station_logbook_details->logbook_id; ?>">
 
 						<div class="mb-3">
 							<label for="stationLogbookNameInput"><?php echo lang('station_logbooks_create_name'); ?></label>
-							<input type="text" class="form-control" name="station_logbook_name" id="stationLogbookNameInput" aria-describedby="stationLogbookNameInputHelp" value="<?php if(set_value('station_logbook_name') != "") { echo set_value('station_logbook_name'); } else { echo $station_logbook_details->logbook_name; } ?>" <?php echo isset($is_owner) && !$is_owner ? 'readonly' : 'required'; ?>>
+							<input type="text" class="form-control" name="station_logbook_name" id="stationLogbookNameInput" aria-describedby="stationLogbookNameInputHelp" value="<?php if(set_value('station_logbook_name') != "") { echo set_value('station_logbook_name'); } else { echo htmlspecialchars($station_logbook_details->logbook_name, ENT_QUOTES, 'UTF-8'); } ?>" <?php echo isset($is_owner) && !$is_owner ? 'readonly' : 'required'; ?>>
 							<small id="stationLogbookNameInputHelp" class="form-text text-muted"><?php echo isset($is_owner) && !$is_owner ? lang('station_logbooks_edit_name_hint').' '.lang('station_logbooks_shared_readonly') : lang('station_logbooks_edit_name_hint'); ?></small>
 						</div>
 
