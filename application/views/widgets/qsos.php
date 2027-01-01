@@ -39,14 +39,14 @@
 				<?php  echo '<tr class="tr'.($i & 1).'">'; ?>
 					<td><?php $timestamp = strtotime($row->COL_TIME_ON); echo date($custom_date_format, $timestamp); ?></td>
 					<td><?php $timestamp = strtotime($row->COL_TIME_ON); echo date('H:i', $timestamp); ?></td>
-					<td><?php echo str_replace("0","&Oslash;",strtoupper($row->COL_CALL)); ?></td>
-					<td><?php echo $row->COL_SUBMODE==null?$row->COL_MODE:$row->COL_SUBMODE; ?></td>
-					<td><?php echo $row->COL_RST_SENT; ?> <?php if ($row->COL_STX_STRING) { ?>(<?php echo $row->COL_STX_STRING;?>)<?php } ?></td>
-					<td><?php echo $row->COL_RST_RCVD; ?> <?php if ($row->COL_SRX_STRING) { ?>(<?php echo $row->COL_SRX_STRING;?>)<?php } ?></td>
+					<td><?php echo str_replace("0", "&Oslash;", qso_e(strtoupper($row->COL_CALL))); ?></td>
+					<td><?php echo qso_e($row->COL_SUBMODE == null ? $row->COL_MODE : $row->COL_SUBMODE); ?></td>
+					<td><?php echo qso_e($row->COL_RST_SENT); ?> <?php if ($row->COL_STX_STRING) { ?>(<?php echo qso_e($row->COL_STX_STRING); ?>)<?php } ?></td>
+					<td><?php echo qso_e($row->COL_RST_RCVD); ?> <?php if ($row->COL_SRX_STRING) { ?>(<?php echo qso_e($row->COL_SRX_STRING); ?>)<?php } ?></td>
 					<?php if($row->COL_SAT_NAME != null) { ?>
-					<td><?php echo $row->COL_SAT_NAME; ?></td>
+					<td><?php echo qso_e($row->COL_SAT_NAME); ?></td>
 					<?php } else { ?>
-					<td><?php echo $row->COL_BAND; ?></td>
+					<td><?php echo qso_e($row->COL_BAND); ?></td>
 					<?php } ?>
 				</tr>
 			<?php $i++; } ?>

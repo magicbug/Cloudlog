@@ -1,3 +1,81 @@
+<?php
+if (!function_exists('echo_qslcard_search_col')) {
+	function echo_qslcard_search_col($row, $name)
+	{
+		$contest_tip = qso_contest_tooltip((string) ($row->COL_CONTEST_ID ?? ''));
+		switch ($name) {
+			case 'Mode':
+				echo '<td>' . qso_e($row->COL_SUBMODE == null ? $row->COL_MODE : $row->COL_SUBMODE) . '</td>';
+				break;
+			case 'RSTS':
+				echo '<td>' . qso_e($row->COL_RST_SENT);
+				if ($row->COL_STX) {
+					echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">';
+					printf("%03d", $row->COL_STX);
+					echo '</span>';
+				}
+				if ($row->COL_STX_STRING) {
+					echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">' . qso_e($row->COL_STX_STRING) . '</span>';
+				}
+				echo '</td>';
+				break;
+			case 'RSTR':
+				echo '<td>' . qso_e($row->COL_RST_RCVD);
+				if ($row->COL_SRX) {
+					echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">';
+					printf("%03d", $row->COL_SRX);
+					echo '</span>';
+				}
+				if ($row->COL_SRX_STRING) {
+					echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">' . qso_e($row->COL_SRX_STRING) . '</span>';
+				}
+				echo '</td>';
+				break;
+			case 'Country':
+				echo '<td>' . qso_e(ucwords(strtolower((string) $row->COL_COUNTRY))) . '</td>';
+				break;
+			case 'IOTA':
+				echo '<td>' . qso_e($row->COL_IOTA) . '</td>';
+				break;
+			case 'SOTA':
+				echo '<td>' . qso_e($row->COL_SOTA_REF) . '</td>';
+				break;
+			case 'WWFF':
+				echo '<td>' . qso_e($row->COL_WWFF_REF) . '</td>';
+				break;
+			case 'POTA':
+				echo '<td>' . qso_e($row->COL_POTA_REF) . '</td>';
+				break;
+			case 'Grid':
+				$grid = $row->COL_GRIDSQUARE ?? '';
+				$vucc = $row->COL_VUCC_GRIDS ?? '';
+				echo '<td>' . qso_e($grid === '' ? $vucc : $grid) . '</td>';
+				break;
+			case 'Distance':
+				echo '<td>' . qso_format_distance($row) . '</td>';
+				break;
+			case 'Band':
+				echo '<td>';
+				if ($row->COL_SAT_NAME != null) {
+					echo qso_e($row->COL_SAT_NAME);
+				} else {
+					echo qso_e(strtolower((string) $row->COL_BAND));
+				}
+				echo '</td>';
+				break;
+			case 'State':
+				echo '<td>' . qso_e($row->COL_STATE) . '</td>';
+				break;
+			case 'Operator':
+				echo '<td>' . qso_e($row->COL_OPERATOR) . '</td>';
+				break;
+			default:
+				echo '<td></td>';
+				break;
+		}
+	}
+}
+?>
 <div class="table-responsive">
 	<table class="table table-sm table-striped table-hover">
 		<tr class="titles">
@@ -105,92 +183,15 @@
 				<td><?php $timestamp = strtotime($row->COL_TIME_ON); echo date('H:i', $timestamp); ?></td>
 			<?php } ?>
 			<td>
-				<a id="edit_qso" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo str_replace("0","&Oslash;",strtoupper($row->COL_CALL)); ?></a>
+				<a id="edit_qso" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo str_replace("0", "&Oslash;", qso_e(strtoupper($row->COL_CALL))); ?></a>
 			</td>
 			<?php
-
-			switch($this->session->userdata('user_column1')==""?'Mode':$this->session->userdata('user_column1')) {
-				case 'Mode':    echo '<td>'; echo $row->COL_SUBMODE==null?$row->COL_MODE:$row->COL_SUBMODE; break;
-				case 'RSTS':    echo '<td>' . $row->COL_RST_SENT; if ($row->COL_STX) { echo '<span class="badge text-bg-light">'; printf("%03d", $row->COL_STX); echo '</span>';} if ($row->COL_STX_STRING) { echo '<span class="badge text-bg-light">' . $row->COL_STX_STRING . '</span>';}; break;
-				case 'RSTR':    echo '<td>' . $row->COL_RST_RCVD; if ($row->COL_SRX) { echo '<span class="badge text-bg-light">'; printf("%03d", $row->COL_SRX); echo '</span>';} if ($row->COL_SRX_STRING) { echo '<span class="badge text-bg-light">' . $row->COL_SRX_STRING . '</span>';}; break;
-				case 'Country': echo '<td>' . ucwords(strtolower(($row->COL_COUNTRY)));; break;
-				case 'IOTA':    echo '<td>' . ($row->COL_IOTA); break;
-				case 'SOTA':    echo '<td>' . ($row->COL_SOTA_REF); break;
-				case 'WWFF':    echo '<td>' . ($row->COL_WWFF_REF); break;
-				case 'POTA':    echo '<td>' . ($row->COL_POTA_REF); break;
-				case 'Grid':    echo '<td>'; echo strlen($row->COL_GRIDSQUARE)==0?$row->COL_VUCC_GRIDS:$row->COL_GRIDSQUARE; break;
-				case 'Distance':echo '<td>' . qso_format_distance($row); break;
-				case 'Band':    echo '<td>'; if($row->COL_SAT_NAME != null) { echo $row->COL_SAT_NAME; } else { echo strtolower($row->COL_BAND); }; break;
-				case 'State':   echo '<td>' . ($row->COL_STATE); break;
-				case 'Operator':   echo '<td>' . ($row->COL_OPERATOR); break;
-			}
-			echo '</td>';
-			switch($this->session->userdata('user_column2')==""?'RSTS':$this->session->userdata('user_column2')) {
-				case 'Mode':    echo '<td>'; echo $row->COL_SUBMODE==null?$row->COL_MODE:$row->COL_SUBMODE; break;
-				case 'RSTS':    echo '<td>' . $row->COL_RST_SENT; if ($row->COL_STX) { echo '<span class="badge text-bg-light">'; printf("%03d", $row->COL_STX); echo '</span>';} if ($row->COL_STX_STRING) { echo '<span class="badge text-bg-light">' . $row->COL_STX_STRING . '</span>';}; break;
-				case 'RSTR':    echo '<td>' . $row->COL_RST_RCVD; if ($row->COL_SRX) { echo '<span class="badge text-bg-light">'; printf("%03d", $row->COL_SRX); echo '</span>';} if ($row->COL_SRX_STRING) { echo '<span class="badge text-bg-light">' . $row->COL_SRX_STRING . '</span>';}; break;
-				case 'Country': echo '<td>' . ucwords(strtolower(($row->COL_COUNTRY)));; break;
-				case 'IOTA':    echo '<td>' . ($row->COL_IOTA); break;
-				case 'SOTA':    echo '<td>' . ($row->COL_SOTA_REF); break;
-				case 'WWFF':    echo '<td>' . ($row->COL_WWFF_REF); break;
-				case 'POTA':    echo '<td>' . ($row->COL_POTA_REF); break;
-				case 'Grid':    echo '<td>'; echo strlen($row->COL_GRIDSQUARE)==0?$row->COL_VUCC_GRIDS:$row->COL_GRIDSQUARE; break;
-				case 'Distance':echo '<td>' . qso_format_distance($row); break;
-				case 'Band':    echo '<td>'; if($row->COL_SAT_NAME != null) { echo $row->COL_SAT_NAME; } else { echo strtolower($row->COL_BAND); }; break;
-				case 'State':   echo '<td>' . ($row->COL_STATE); break;
-				case 'Operator':   echo '<td>' . ($row->COL_OPERATOR); break;
-			}
-			echo '</td>';
-
-			switch($this->session->userdata('user_column3')==""?'RSTR':$this->session->userdata('user_column3')) {
-				case 'Mode':    echo '<td>'; echo $row->COL_SUBMODE==null?$row->COL_MODE:$row->COL_SUBMODE; break;
-				case 'RSTS':    echo '<td>' . $row->COL_RST_SENT; if ($row->COL_STX) { echo '<span class="badge text-bg-light">'; printf("%03d", $row->COL_STX); echo '</span>';} if ($row->COL_STX_STRING) { echo '<span class="badge text-bg-light">' . $row->COL_STX_STRING . '</span>';}; break;
-				case 'RSTR':    echo '<td>' . $row->COL_RST_RCVD; if ($row->COL_SRX) { echo '<span class="badge text-bg-light">'; printf("%03d", $row->COL_SRX); echo '</span>';} if ($row->COL_SRX_STRING) { echo '<span class="badge text-bg-light">' . $row->COL_SRX_STRING . '</span>';}; break;
-				case 'Country': echo '<td>' . ucwords(strtolower(($row->COL_COUNTRY)));; break;
-				case 'IOTA':    echo '<td>' . ($row->COL_IOTA); break;
-				case 'SOTA':    echo '<td>' . ($row->COL_SOTA_REF); break;
-				case 'WWFF':    echo '<td>' . ($row->COL_WWFF_REF); break;
-				case 'POTA':    echo '<td>' . ($row->COL_POTA_REF); break;
-				case 'Grid':    echo '<td>'; echo strlen($row->COL_GRIDSQUARE)==0?$row->COL_VUCC_GRIDS:$row->COL_GRIDSQUARE; break;
-				case 'Distance':echo '<td>' . qso_format_distance($row); break;
-				case 'Band':    echo '<td>'; if($row->COL_SAT_NAME != null) { echo $row->COL_SAT_NAME; } else { echo strtolower($row->COL_BAND); }; break;
-				case 'State':   echo '<td>' . ($row->COL_STATE); break;
-				case 'Operator':   echo '<td>' . ($row->COL_OPERATOR); break;
-			}
-			echo '</td>';
-			switch($this->session->userdata('user_column4')==""?'Band':$this->session->userdata('user_column4')) {
-				case 'Mode':    echo '<td>'; echo $row->COL_SUBMODE==null?$row->COL_MODE:$row->COL_SUBMODE; break;
-				case 'RSTS':    echo '<td>' . $row->COL_RST_SENT; if ($row->COL_STX) { echo '<span class="badge text-bg-light">'; printf("%03d", $row->COL_STX); echo '</span>';} if ($row->COL_STX_STRING) { echo '<span class="badge text-bg-light">' . $row->COL_STX_STRING . '</span>';}; break;
-				case 'RSTR':    echo '<td>' . $row->COL_RST_RCVD; if ($row->COL_SRX) { echo '<span class="badge text-bg-light">'; printf("%03d", $row->COL_SRX); echo '</span>';} if ($row->COL_SRX_STRING) { echo '<span class="badge text-bg-light">' . $row->COL_SRX_STRING . '</span>';}; break;
-				case 'Country': echo '<td>' . ucwords(strtolower(($row->COL_COUNTRY)));; break;
-				case 'IOTA':    echo '<td>' . ($row->COL_IOTA); break;
-				case 'SOTA':    echo '<td>' . ($row->COL_SOTA_REF); break;
-				case 'WWFF':    echo '<td>' . ($row->COL_WWFF_REF); break;
-				case 'POTA':    echo '<td>' . ($row->COL_POTA_REF); break;
-				case 'Grid':    echo '<td>'; echo strlen($row->COL_GRIDSQUARE)==0?$row->COL_VUCC_GRIDS:$row->COL_GRIDSQUARE; break;
-				case 'Distance':echo '<td>' . qso_format_distance($row); break;
-				case 'Band':    echo '<td>'; if($row->COL_SAT_NAME != null) { echo $row->COL_SAT_NAME; } else { echo strtolower($row->COL_BAND); }; break;
-				case 'State':   echo '<td>' . ($row->COL_STATE); break;
-				case 'Operator':   echo '<td>' . ($row->COL_OPERATOR); break;
-			}
-			echo '</td>';
-			switch($this->session->userdata('user_column5')==""?'Country':$this->session->userdata('user_column5')) {
-				case 'Mode':    echo '<td>'; echo $row->COL_SUBMODE==null?$row->COL_MODE:$row->COL_SUBMODE; break;
-				case 'RSTS':    echo '<td>' . $row->COL_RST_SENT; if ($row->COL_STX) { echo '<span class="badge text-bg-light">'; printf("%03d", $row->COL_STX); echo '</span>';} if ($row->COL_STX_STRING) { echo '<span class="badge text-bg-light">' . $row->COL_STX_STRING . '</span>';}; break;
-				case 'RSTR':    echo '<td>' . $row->COL_RST_RCVD; if ($row->COL_SRX) { echo '<span class="badge text-bg-light">'; printf("%03d", $row->COL_SRX); echo '</span>';} if ($row->COL_SRX_STRING) { echo '<span class="badge text-bg-light">' . $row->COL_SRX_STRING . '</span>';}; break;
-				case 'Country': echo '<td>' . ucwords(strtolower(($row->COL_COUNTRY)));; break;
-				case 'IOTA':    echo '<td>' . ($row->COL_IOTA); break;
-				case 'SOTA':    echo '<td>' . ($row->COL_SOTA_REF); break;
-				case 'WWFF':    echo '<td>' . ($row->COL_WWFF_REF); break;
-				case 'POTA':    echo '<td>' . ($row->COL_POTA_REF); break;
-				case 'Grid':    echo '<td>'; echo strlen($row->COL_GRIDSQUARE)==0?$row->COL_VUCC_GRIDS:$row->COL_GRIDSQUARE; break;
-				case 'Distance':echo '<td>' . qso_format_distance($row); break;
-				case 'Band':    echo '<td>'; if($row->COL_SAT_NAME != null) { echo $row->COL_SAT_NAME; } else { echo strtolower($row->COL_BAND); }; break;
-				case 'State':   echo '<td>' . ($row->COL_STATE); break;
-				case 'Operator':   echo '<td>' . ($row->COL_OPERATOR); break;
-			}
-			echo '</td>
-				<td><button onclick="addQsoToQsl(' . $row->COL_PRIMARY_KEY . ', \'' . $filename . '\')" class="btn btn-sm btn-success" type="button"> Add to QSL</button></td>';
+			echo_qslcard_search_col($row, $this->session->userdata('user_column1') == "" ? 'Mode' : $this->session->userdata('user_column1'));
+			echo_qslcard_search_col($row, $this->session->userdata('user_column2') == "" ? 'RSTS' : $this->session->userdata('user_column2'));
+			echo_qslcard_search_col($row, $this->session->userdata('user_column3') == "" ? 'RSTR' : $this->session->userdata('user_column3'));
+			echo_qslcard_search_col($row, $this->session->userdata('user_column4') == "" ? 'Band' : $this->session->userdata('user_column4'));
+			echo_qslcard_search_col($row, $this->session->userdata('user_column5') == "" ? 'Country' : $this->session->userdata('user_column5'));
+			echo '<td><button onclick="addQsoToQsl(' . (int) $row->COL_PRIMARY_KEY . ', \'' . addslashes($filename) . '\')" class="btn btn-sm btn-success" type="button"> Add to QSL</button></td>';
 			echo '</tr>';
 			$i++; } ?>
 

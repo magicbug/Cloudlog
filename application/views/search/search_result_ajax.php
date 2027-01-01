@@ -59,103 +59,98 @@ function echo_table_header_col($name)
 function echo_table_col($row, $name)
 {
 	$ci = &get_instance();
+	$contest_tip = qso_contest_tooltip((string) ($row->COL_CONTEST_ID ?? ''));
     switch ($name) {
         case 'Mode':
-            echo $row->COL_SUBMODE == null ? $row->COL_MODE : $row->COL_SUBMODE;
+            echo qso_e($row->COL_SUBMODE == null ? $row->COL_MODE : $row->COL_SUBMODE);
             break;
         case 'RSTS':
-            echo $row->COL_RST_SENT;
+            echo qso_e($row->COL_RST_SENT);
             if ($row->COL_STX) {
-                echo ' <span data-bs-toggle="tooltip" title="' . ($row->COL_CONTEST_ID != "" ? $row->COL_CONTEST_ID : "n/a") . '" class="badge text-bg-light">';
+                echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">';
                 printf("%03d", $row->COL_STX);
                 echo '</span>';
             }
             if ($row->COL_STX_STRING) {
-                echo ' <span data-bs-toggle="tooltip" title="' . ($row->COL_CONTEST_ID != "" ? $row->COL_CONTEST_ID : "n/a") . '" class="badge text-bg-light">' . $row->COL_STX_STRING . '</span>';
-            };
+                echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">' . qso_e($row->COL_STX_STRING) . '</span>';
+            }
             break;
         case 'RSTR':
-            echo $row->COL_RST_RCVD;
+            echo qso_e($row->COL_RST_RCVD);
             if ($row->COL_SRX) {
-                echo ' <span data-bs-toggle="tooltip" title="' . ($row->COL_CONTEST_ID != "" ? $row->COL_CONTEST_ID : "n/a") . '" class="badge text-bg-light">';
+                echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">';
                 printf("%03d", $row->COL_SRX);
                 echo '</span>';
             }
             if ($row->COL_SRX_STRING) {
-                echo ' <span data-bs-toggle="tooltip" title="' . ($row->COL_CONTEST_ID != "" ? $row->COL_CONTEST_ID : "n/a") . '" class="badge text-bg-light">' . $row->COL_SRX_STRING . '</span>';
-            };
+                echo ' <span data-bs-toggle="tooltip" title="' . $contest_tip . '" class="badge text-bg-light">' . qso_e($row->COL_SRX_STRING) . '</span>';
+            }
             break;
         case 'Country':
-            echo ucwords(strtolower(($row->COL_COUNTRY)));
+            echo qso_e(ucwords(strtolower((string) $row->COL_COUNTRY)));
             break;
         case 'IOTA':
-            echo ($row->COL_IOTA);
+            echo qso_e($row->COL_IOTA);
             break;
         case 'SOTA':
-            echo ($row->COL_SOTA_REF);
+            echo qso_e($row->COL_SOTA_REF);
             break;
         case 'WWFF':
-            echo ($row->COL_WWFF_REF);
+            echo qso_e($row->COL_WWFF_REF);
             break;
         case 'POTA':
-            echo ($row->COL_POTA_REF);
+            echo qso_e($row->COL_POTA_REF);
             break;
         case 'State':
-            echo ($row->COL_STATE);
-            break;			
+            echo qso_e($row->COL_STATE);
+            break;
         case 'Grid':
-            // Avoid strlen warnings on null under PHP 8 by normalizing first
             $grid = $row->COL_GRIDSQUARE ?? '';
             $vucc = $row->COL_VUCC_GRIDS ?? '';
-            echo ($grid === '' ? $vucc : $grid);
+            echo qso_e($grid === '' ? $vucc : $grid);
             break;
         case 'Distance':
             echo qso_format_distance($row);
             break;
         case 'Band':
             if ($row->COL_SAT_NAME != null) {
-                echo $row->COL_SAT_NAME;
+                echo qso_e($row->COL_SAT_NAME);
             } else {
-                echo strtolower($row->COL_BAND);
-            };
+                echo qso_e(strtolower((string) $row->COL_BAND));
+            }
             break;
-        case 'Frequency':            
+        case 'Frequency':
             $ci->load->library('frequency');
-
             if ($row->COL_SAT_NAME != null) {
-                echo '<a href="https://db.satnogs.org/search/?q=' . $row->COL_SAT_NAME . '" target="_blank">';
-
-                if ($row->COL_FREQ != null && $CI->frequency->hz_to_mhz($row->COL_FREQ) != null) {
-                    echo ' <span data-bs-toggle="tooltip" title="' . $CI->frequency->hz_to_mhz($row->COL_FREQ) . '">' . $row->COL_SAT_NAME . '</span>';
+                echo '<a href="https://db.satnogs.org/search/?q=' . rawurlencode((string) $row->COL_SAT_NAME) . '" target="_blank" rel="noopener">';
+                if ($row->COL_FREQ != null && $ci->frequency->hz_to_mhz($row->COL_FREQ) != null) {
+                    echo '<span data-bs-toggle="tooltip" title="' . qso_e($ci->frequency->hz_to_mhz($row->COL_FREQ)) . '">' . qso_e($row->COL_SAT_NAME) . '</span>';
                 } else {
-                    echo $row->COL_SAT_NAME;
+                    echo qso_e($row->COL_SAT_NAME);
                 }
-
-                echo '</a></td>';
+                echo '</a>';
+            } elseif ($row->COL_FREQ != null && $ci->frequency->hz_to_mhz($row->COL_FREQ) != null) {
+                echo '<span data-bs-toggle="tooltip" title="' . qso_e($row->COL_BAND) . '">' . qso_e($ci->frequency->hz_to_mhz($row->COL_FREQ)) . '</span>';
             } else {
-                if ($row->COL_FREQ != null && $CI->frequency->hz_to_mhz($row->COL_FREQ) != null) {
-                    echo ' <span data-bs-toggle="tooltip" title="' . $row->COL_BAND . '">' . $CI->frequency->hz_to_mhz($row->COL_FREQ) . '</span>';
-                } else {
-                    echo strtolower($row->COL_BAND);
-                }
+                echo qso_e(strtolower((string) $row->COL_BAND));
             }
             break;
         case 'Operator':
-            echo ($row->COL_OPERATOR);
-            break;			
-         case 'Location':
-            echo ($row->station_profile_name);
+            echo qso_e($row->COL_OPERATOR);
+            break;
+        case 'Location':
+            echo qso_e($row->station_profile_name);
             break;
         case 'Name':
-            echo ($row->COL_NAME);
+            echo qso_e($row->COL_NAME);
             break;
 		case 'Flag':
 			$ci->load->library('DxccFlag');
 			$flag = strtolower($ci->dxccflag->getISO($row->COL_DXCC));
-			echo '<span class="fi fi-' . $flag .'"></span>';
-			break;			
+			echo '<span class="fi fi-' . qso_e($flag) . '"></span>';
+			break;
         default:
-            echo '(unknown col)';
+            echo qso_e('(unknown col)');
     }
 }
 ?>
@@ -226,7 +221,7 @@ function echo_table_col($row, $name)
                         echo date('H:i', $timestamp); ?></td>
                 <?php } ?>
                 <td>
-                    <a id="edit_qso" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo str_replace("0", "&Oslash;", strtoupper($row->COL_CALL)); ?></a>
+                    <a id="edit_qso" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo str_replace("0", "&Oslash;", qso_e(strtoupper($row->COL_CALL))); ?></a>
                 </td>
                 <?php
 
@@ -436,7 +431,7 @@ function echo_table_col($row, $name)
 
                 <?php if (isset($row->station_callsign)) { ?>
                     <td>
-                        <span class="badge text-bg-light"><?php echo $row->station_callsign; ?></span>
+                        <span class="badge text-bg-light"><?php echo qso_e($row->station_callsign); ?></span>
                     </td>
                 <?php } ?>
 
@@ -470,13 +465,13 @@ function echo_table_col($row, $name)
 
                                 <div class="dropdown-divider"></div>
 
-                                <a class="dropdown-item" href="https://www.qrz.com/db/<?php echo $row->COL_CALL; ?>" target="_blank"><i class="fas fa-question"></i><?php echo lang('general_lookup_qrz'); ?></a>
+                                <a class="dropdown-item" href="https://www.qrz.com/db/<?php echo rawurlencode((string) $row->COL_CALL); ?>" target="_blank"><i class="fas fa-question"></i><?php echo lang('general_lookup_qrz'); ?></a>
 
-                                <a class="dropdown-item" href="https://www.hamqth.com/<?php echo $row->COL_CALL; ?>" target="_blank"><i class="fas fa-question"></i><?php echo lang('general_lookup_hamqth'); ?></a>
+                                <a class="dropdown-item" href="https://www.hamqth.com/<?php echo rawurlencode((string) $row->COL_CALL); ?>" target="_blank"><i class="fas fa-question"></i><?php echo lang('general_lookup_hamqth'); ?></a>
 
                                 <div class="dropdown-divider"></div>
 
-                                <a class="dropdown-item" href="javascript:qso_delete(<?php echo $row->COL_PRIMARY_KEY; ?>, '<?php echo $row->COL_CALL; ?>')"><i class="fas fa-trash-alt"></i> <?php echo lang('general_delete_qso'); ?></a>
+                                <a class="dropdown-item" href="javascript:qso_delete(<?php echo $row->COL_PRIMARY_KEY; ?>, '<?php echo addslashes($row->COL_CALL); ?>')"><i class="fas fa-trash-alt"></i> <?php echo lang('general_delete_qso'); ?></a>
                             </div>
                         </div>
                     </td>
