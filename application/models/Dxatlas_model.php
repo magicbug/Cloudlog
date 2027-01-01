@@ -7,13 +7,7 @@ class Dxatlas_model extends CI_Model
 	 *  Fetches worked and confirmed gridsquare from the logbook
 	 */
 	function get_gridsquares($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate) {
-		$gridArray = $this->fetchGrids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate);
-
-		if (isset($gridArray)) {
-			return $gridArray;
-		} else {
-			return 0;
-		}
+		return $this->fetchGrids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate);
 	}
 
 	/*
@@ -24,7 +18,7 @@ class Dxatlas_model extends CI_Model
 		// Getting all the worked grids
 		$col_gridsquare_worked = $this->get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, 'none', 'single');
 		if ($col_gridsquare_worked === null) {
-			return 0;
+			return null;
 		}
 
 		$workedGridArray = array();
@@ -34,7 +28,7 @@ class Dxatlas_model extends CI_Model
 
 		$col_vucc_grids_worked = $this->get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, 'none', 'multi');
 		if ($col_vucc_grids_worked === null) {
-			return 0;
+			return null;
 		}
 
 		foreach ($col_vucc_grids_worked as $gridSplit) {
@@ -51,7 +45,7 @@ class Dxatlas_model extends CI_Model
 		// Getting all the confirmed grids
 		$col_gridsquare_confirmed = $this->get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, 'both', 'single');
 		if ($col_gridsquare_confirmed === null) {
-			return 0;
+			return null;
 		}
 
 		$confirmedGridArray = array();
@@ -64,6 +58,9 @@ class Dxatlas_model extends CI_Model
 		}
 
 		$col_vucc_grids_confirmed = $this->get_grids($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate, 'both', 'multi');
+		if ($col_vucc_grids_confirmed === null) {
+			return null;
+		}
 
 		foreach ($col_vucc_grids_confirmed as $gridSplit) {
 			$grids = explode(",", $gridSplit['col_vucc_grids']);

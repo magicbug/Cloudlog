@@ -43,6 +43,11 @@ class Dxatlas extends CI_Controller {
 		// Get QSOs with Valid QRAs
 		$grids = $this->dxatlas_model->get_gridsquares($station_id, $band, $mode, $dxcc, $cqz, $propagation, $fromdate, $todate);
 
+		if (!is_array($grids)) {
+			$this->session->set_flashdata('notice', 'Grid lookup failed; export was not started.');
+			redirect('dxatlas');
+		}
+
 		$this->generateFiles($grids['worked'], $grids['confirmed'], $band);
 	}
 
