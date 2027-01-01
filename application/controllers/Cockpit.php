@@ -41,9 +41,15 @@ class Cockpit extends CI_Controller
 		$station_callsign = ($station_profile && !empty($station_profile->station_callsign))
 			? strtoupper((string) $station_profile->station_callsign)
 			: strtoupper((string) $this->session->userdata('user_callsign'));
+		$station_profile_name = ($station_profile && !empty($station_profile->station_profile_name))
+			? trim((string) $station_profile->station_profile_name)
+			: 'Active Station';
 		$station_grid = ($station_profile && !empty($station_profile->station_gridsquare))
 			? strtoupper(trim((string) $station_profile->station_gridsquare))
 			: strtoupper(trim((string) $this->session->userdata('user_locator')));
+
+		$station_profiles_q = $this->stations->all_of_user();
+		$station_profiles = ($station_profiles_q && $station_profiles_q->num_rows() > 0) ? $station_profiles_q->result() : array();
 
 		$home_lat = null;
 		$home_lng = null;
@@ -93,6 +99,8 @@ class Cockpit extends CI_Controller
 			'page_title' => 'Operating Cockpit',
 			'station_id' => $active_station_id,
 			'station_profile' => $station_profile,
+			'station_profile_name' => $station_profile_name,
+			'station_profiles' => $station_profiles,
 			'station_callsign' => $station_callsign,
 			'station_grid' => $station_grid,
 			'logbook_name' => $logbook_name ?: 'Active Logbook',
@@ -172,6 +180,32 @@ class Cockpit extends CI_Controller
 				'radios' => $radios,
 				'rotators' => $rotators,
 			)));
+	}
+
+	public function switch_station()
+	{
+		require_post();
+		$this->load->model('stations');
+
+		$new_id = (int) $this->input->post('station_id');
+		if ($new_id <= 0 || !$this->stations->check_station_is_accessible($new_id)) {
+			$this->output
+				->set_status_header(403)
+				->set_content_type('application/json')
+				->set_output(json_encode(array('ok' => false, 'error' => 'Invalid station location')));
+			return;
+		}
+
+		$current_id = (int) $this->stations->find_active();
+		if ($current_id !== $new_id) {
+			$this->stations->set_active($current_id, $new_id);
+		}
+		$this->session->set_userdata('active_station_profile', $new_id);
+		$this->session->set_userdata('station_profile_id', $new_id);
+
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode(array('ok' => true, 'station_id' => $new_id)));
 	}
 
 	public function save_layout()

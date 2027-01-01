@@ -430,10 +430,17 @@
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
 		<div class="d-flex flex-wrap align-items-center gap-2">
 			<h1 class="h5 mb-0 fw-bold">Operating Cockpit</h1>
-			<span class="badge text-bg-light border text-body fw-semibold">
-				<?php echo str_replace('0', '&Oslash;', htmlspecialchars($station_callsign, ENT_QUOTES, 'UTF-8')); ?>
-				<?php if ($station_grid !== '') { ?> &middot; <?php echo htmlspecialchars($station_grid, ENT_QUOTES, 'UTF-8'); ?><?php } ?>
-			</span>
+			<button type="button" id="cockpitStationBtn" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-2 py-1 px-2" data-bs-toggle="modal" data-bs-target="#cockpitStationModal" title="Click to change active Station Location">
+				<i class="fas fa-map-marker-alt text-primary"></i>
+				<span class="fw-semibold"><?php echo htmlspecialchars($station_profile_name, ENT_QUOTES, 'UTF-8'); ?></span>
+				<span class="text-muted">&middot;</span>
+				<span><?php echo str_replace('0', '&Oslash;', htmlspecialchars($station_callsign, ENT_QUOTES, 'UTF-8')); ?></span>
+				<?php if ($station_grid !== '') { ?>
+					<span class="text-muted">&middot;</span>
+					<span><?php echo htmlspecialchars($station_grid, ENT_QUOTES, 'UTF-8'); ?></span>
+				<?php } ?>
+				<i class="fas fa-exchange-alt fa-xs opacity-75 ms-1"></i>
+			</button>
 			<span class="badge text-bg-light border text-body"><?php echo htmlspecialchars($logbook_name, ENT_QUOTES, 'UTF-8'); ?></span>
 			<span id="cockpitCatPill" class="badge text-bg-secondary">CAT: Waiting</span>
 		</div>
@@ -495,6 +502,60 @@
 		<div class="col-12 col-lg-5 d-flex flex-column gap-3 cockpit-drop-zone" id="cockpitColLeft" data-col="left"></div>
 		<div class="col-12 col-lg-5 d-none flex-column gap-3 cockpit-drop-zone" id="cockpitColMiddle" data-col="middle"></div>
 		<div class="col-12 col-lg-7 d-flex flex-column gap-3 cockpit-drop-zone" id="cockpitColRight" data-col="right"></div>
+	</div>
+</div>
+
+<!-- Station Location Switcher Modal -->
+<div class="modal fade" id="cockpitStationModal" tabindex="-1" aria-labelledby="cockpitStationModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+		<div class="modal-content">
+			<div class="modal-header py-2 px-3">
+				<h5 class="modal-title h6 fw-bold mb-0" id="cockpitStationModalLabel">
+					<i class="fas fa-map-marker-alt text-primary me-2"></i>Change Station Location
+				</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body p-3">
+				<?php if (count($station_profiles) > 5) { ?>
+					<div class="mb-2">
+						<input type="text" id="cockpitStationFilter" class="form-control form-control-sm" placeholder="Filter by location name, callsign or grid..." autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">
+					</div>
+				<?php } ?>
+				<div class="list-group list-group-flush" id="cockpitStationList">
+					<?php foreach ($station_profiles as $sp) {
+						$is_act = ((int) $sp->station_id === (int) $station_id);
+						$sp_name = trim((string) ($sp->station_profile_name ?? ''));
+						$sp_call = strtoupper(trim((string) ($sp->station_callsign ?? '')));
+						$sp_grid = strtoupper(trim((string) ($sp->station_gridsquare ?? '')));
+						$sp_country = trim((string) ($sp->station_country ?? ''));
+						$search_hay = strtolower($sp_name . ' ' . $sp_call . ' ' . $sp_grid . ' ' . $sp_country);
+					?>
+						<button type="button"
+							class="list-group-item list-group-item-action d-flex align-items-center justify-content-between gap-2 py-2 px-2 rounded mb-1 border cockpit-station-pick<?php echo $is_act ? ' border-primary' : ''; ?>"
+							data-station-id="<?php echo (int) $sp->station_id; ?>"
+							data-search="<?php echo htmlspecialchars($search_hay, ENT_QUOTES, 'UTF-8'); ?>">
+							<div class="text-start">
+								<div class="fw-semibold"><?php echo htmlspecialchars($sp_name ?: $sp_call, ENT_QUOTES, 'UTF-8'); ?></div>
+								<div class="small text-muted">
+									<?php echo str_replace('0', '&Oslash;', htmlspecialchars($sp_call, ENT_QUOTES, 'UTF-8')); ?>
+									<?php if ($sp_grid !== '') { ?> &middot; <?php echo htmlspecialchars($sp_grid, ENT_QUOTES, 'UTF-8'); ?><?php } ?>
+									<?php if ($sp_country !== '') { ?> &middot; <?php echo htmlspecialchars(ucwords(strtolower($sp_country)), ENT_QUOTES, 'UTF-8'); ?><?php } ?>
+								</div>
+							</div>
+							<?php if ($is_act) { ?>
+								<span class="badge text-bg-primary">Active</span>
+							<?php } else { ?>
+								<span class="small text-muted">Select</span>
+							<?php } ?>
+						</button>
+					<?php } ?>
+				</div>
+			</div>
+			<div class="modal-footer py-2 px-3 d-flex justify-content-between">
+				<a href="<?php echo site_url('station'); ?>" class="btn btn-sm btn-outline-secondary">Manage Locations</a>
+				<button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+			</div>
+		</div>
 	</div>
 </div>
 
@@ -1279,6 +1340,7 @@ window.cloudlogCockpitConfig = <?php echo json_encode(array(
 		'solar' => site_url('cockpit/solar_json'),
 		'recentQsos' => site_url('cockpit/recent_qsos'),
 		'saveLayout' => site_url('cockpit/save_layout'),
+		'switchStation' => site_url('cockpit/switch_station'),
 		'saveQso' => site_url('qso/saveqso'),
 		'qsy' => site_url('dxcluster/qsy'),
 		'checkWorked' => site_url('dxcluster/check_worked'),

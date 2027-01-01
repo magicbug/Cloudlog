@@ -2102,6 +2102,40 @@
 			}
 		});
 
+		// Station Location switcher modal
+		$('#cockpitStationFilter').on('input', function() {
+			var q = String(this.value || '').trim().toLowerCase();
+			document.querySelectorAll('.cockpit-station-pick').forEach(function(btn) {
+				var hay = btn.getAttribute('data-search') || '';
+				btn.classList.toggle('d-none', q !== '' && hay.indexOf(q) === -1);
+			});
+		});
+
+		$(document).on('click', '.cockpit-station-pick', function() {
+			var newId = parseInt($(this).attr('data-station-id'), 10);
+			if (!newId || !cfg.urls || !cfg.urls.switchStation) return;
+			if (newId === cfg.stationId) {
+				var modalEl = document.getElementById('cockpitStationModal');
+				if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+					bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+				}
+				return;
+			}
+			var $btn = $(this).prop('disabled', true);
+			$.post(cfg.urls.switchStation, { station_id: newId }, function(res) {
+				if (res && res.ok) {
+					toast('Switched Station Location — reloading Cockpit…', 'success');
+					window.location.reload();
+				} else {
+					$btn.prop('disabled', false);
+					toast((res && res.error) ? res.error : 'Could not switch station location', 'danger');
+				}
+			}, 'json').fail(function() {
+				$btn.prop('disabled', false);
+				toast('Could not switch station location', 'danger');
+			});
+		});
+
 		// Save QSO via Cloudlog's real /qso/saveqso
 		$('#cockpitQsoForm').on('submit', function(e) {
 			e.preventDefault();
