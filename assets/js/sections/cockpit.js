@@ -202,7 +202,10 @@
 		var mapEl = document.getElementById('cockpitMap');
 		if (mapEl) mapEl.style.height = (h.map ? (h.map + 'px') : '');
 		var spotsEl = document.getElementById('cockpitSpotsWrap');
-		if (spotsEl) spotsEl.style.maxHeight = (h.spots ? (h.spots + 'px') : '');
+		if (spotsEl) {
+			spotsEl.style.height = (h.spots ? (h.spots + 'px') : '');
+			spotsEl.style.maxHeight = (h.spots ? (h.spots + 'px') : '');
+		}
 		var bmEl = document.getElementById('cockpitBmDisplay');
 		if (bmEl) bmEl.style.height = (h.bandmap ? (h.bandmap + 'px') : '');
 	}
@@ -2165,6 +2168,7 @@
 				function onMove(ev) {
 					var nextH = Math.max(minH, Math.min(maxH, Math.round(startH + (ev.clientY - startY))));
 					if (key === 'spots') {
+						targetEl.style.height = nextH + 'px';
 						targetEl.style.maxHeight = nextH + 'px';
 					} else {
 						targetEl.style.height = nextH + 'px';

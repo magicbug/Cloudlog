@@ -36,29 +36,36 @@
 		animation: cockpitFlash 650ms ease-out;
 	}
 	.cockpit-resize-bar {
-		height: 10px;
+		height: 14px;
 		cursor: ns-resize;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		border-top: 1px solid var(--bs-border-color, rgba(128, 128, 128, 0.2));
-		background: transparent;
+		border-top: 1px solid var(--bs-border-color, rgba(128, 128, 128, 0.28));
+		background: var(--bs-tertiary-bg, rgba(128, 128, 128, 0.08));
+		border-bottom-left-radius: calc(var(--bs-card-border-radius, 0.375rem) - 1px);
+		border-bottom-right-radius: calc(var(--bs-card-border-radius, 0.375rem) - 1px);
 		user-select: none;
 		touch-action: none;
+		transition: background-color 120ms ease;
 	}
 	.cockpit-resize-bar::after {
 		content: '';
-		width: 34px;
-		height: 3px;
-		border-radius: 999px;
-		background: var(--bs-secondary-color, #6c757d);
-		opacity: 0.4;
-		transition: opacity 120ms ease, background-color 120ms ease;
+		width: 44px;
+		height: 5px;
+		border-top: 2px solid var(--bs-secondary-color, #6c757d);
+		border-bottom: 2px solid var(--bs-secondary-color, #6c757d);
+		opacity: 0.65;
+		transition: opacity 120ms ease, border-color 120ms ease;
+	}
+	.cockpit-resize-bar:hover,
+	.cockpit-resize-bar.is-resizing {
+		background: rgba(var(--bs-primary-rgb, 13, 110, 253), 0.12);
 	}
 	.cockpit-resize-bar:hover::after,
 	.cockpit-resize-bar.is-resizing::after {
-		opacity: 0.9;
-		background: var(--bs-primary, #0d6efd);
+		opacity: 1;
+		border-color: var(--bs-primary, #0d6efd);
 	}
 	.cockpit-drop-zone {
 		min-height: 220px;
