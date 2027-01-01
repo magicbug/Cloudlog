@@ -295,8 +295,42 @@ class Cockpit extends CI_Controller
 			}
 		}
 
-		$allowed_splits = array('5-7', '6-6', '7-5', '3-4-5', '4-5-3', '4-4-4', '3-6-3');
+		$allowed_splits = array('5-7', '6-6', '7-5', '2-5-5', '3-4-5', '4-5-3', '5-5-2', '4-4-4', '3-6-3');
 		$split = in_array($decoded['split'] ?? '5-7', $allowed_splits, true) ? $decoded['split'] : '5-7';
+
+		$heights = array();
+		$height_bounds = array(
+			'bandmap' => array(260, 1400),
+			'spots' => array(200, 1200),
+			'map' => array(180, 800),
+		);
+		if (isset($decoded['heights']) && is_array($decoded['heights'])) {
+			foreach ($height_bounds as $hk => $bounds) {
+				if (isset($decoded['heights'][$hk]) && is_numeric($decoded['heights'][$hk])) {
+					$hv = (int) $decoded['heights'][$hk];
+					$heights[$hk] = max($bounds[0], min($bounds[1], $hv));
+				}
+			}
+		}
+
+		$allowed_qbands = array('160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m', '2m', '70cm', '23cm');
+		$radio_bands = array();
+		if (isset($decoded['radioBands']) && is_array($decoded['radioBands'])) {
+			foreach ($decoded['radioBands'] as $rk => $blist) {
+				$rk_clean = preg_replace('/[^0-9a-zA-Z_-]/', '', (string) $rk);
+				if ($rk_clean === '' || !is_array($blist)) {
+					continue;
+				}
+				$clean_b = array();
+				foreach ($blist as $b) {
+					if (in_array($b, $allowed_qbands, true) && !in_array($b, $clean_b, true)) {
+						$clean_b[] = $b;
+					}
+				}
+				$radio_bands[$rk_clean] = $clean_b;
+			}
+		}
+
 		$clean = array(
 			'left' => $clean_list($decoded['left']),
 			'middle' => $clean_list($decoded['middle'] ?? array()),
@@ -304,6 +338,8 @@ class Cockpit extends CI_Controller
 			'hidden' => $clean_list($decoded['hidden'] ?? array()),
 			'split' => $split,
 			'qsoFields' => $qso_fields,
+			'heights' => $heights,
+			'radioBands' => $radio_bands,
 		);
 
 		$this->user_options_model->set_option('cockpit', 'layout', array('value' => json_encode($clean)));

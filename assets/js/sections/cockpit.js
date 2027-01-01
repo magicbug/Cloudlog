@@ -48,7 +48,32 @@
 		'12m': [24890, 24990],
 		'10m': [28000, 29700],
 		'6m': [50000, 54000],
-		'2m': [144000, 148000]
+		'4m': [70000, 70500],
+		'2m': [144000, 148000],
+		'70cm': [430000, 440000],
+		'23cm': [1240000, 1300000]
+	};
+	var QUICK_BAND_DEFAULTS = {
+		'160m': { freq: '1.840', mode: 'FT8' },
+		'80m':  { freq: '3.573', mode: 'FT8' },
+		'60m':  { freq: '5.357', mode: 'FT8' },
+		'40m':  { freq: '7.074', mode: 'FT8' },
+		'30m':  { freq: '10.136', mode: 'FT8' },
+		'20m':  { freq: '14.285', mode: 'SSB' },
+		'17m':  { freq: '18.140', mode: 'SSB' },
+		'15m':  { freq: '21.028', mode: 'CW' },
+		'12m':  { freq: '24.915', mode: 'FT8' },
+		'10m':  { freq: '28.490', mode: 'SSB' },
+		'6m':   { freq: '50.313', mode: 'FT8' },
+		'4m':   { freq: '70.200', mode: 'SSB' },
+		'2m':   { freq: '144.300', mode: 'SSB' },
+		'70cm': { freq: '432.200', mode: 'SSB' },
+		'23cm': { freq: '1296.200', mode: 'SSB' }
+	};
+	var RADIO_BAND_PRESETS = {
+		hf: ['80m', '40m', '20m', '17m', '15m', '10m'],
+		vhf: ['6m', '4m', '2m', '70cm'],
+		all: ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m', '2m', '70cm', '23cm']
 	};
 
 	var layout = null;
@@ -129,7 +154,9 @@
 			right: Array.isArray(raw.right) ? raw.right.slice() : DEFAULT_LAYOUT.right.slice(),
 			hidden: Array.isArray(raw.hidden) ? raw.hidden.slice() : [],
 			split: raw.split || '5-7',
-			qsoFields: Array.isArray(raw.qsoFields) ? raw.qsoFields.slice() : DEFAULT_QSO_FIELDS.slice()
+			qsoFields: Array.isArray(raw.qsoFields) ? raw.qsoFields.slice() : DEFAULT_QSO_FIELDS.slice(),
+			heights: (raw.heights && typeof raw.heights === 'object') ? Object.assign({}, raw.heights) : {},
+			radioBands: (raw.radioBands && typeof raw.radioBands === 'object') ? Object.assign({}, raw.radioBands) : {}
 		};
 		// Ensure every known widget exists in one of the columns
 		ALL_WIDGET_IDS.forEach(function(id) {
@@ -168,6 +195,50 @@
 			}
 		} catch (e) {}
 		return normalizeLayout(DEFAULT_LAYOUT);
+	}
+
+	function applyWidgetHeights() {
+		var h = (layout && layout.heights) ? layout.heights : {};
+		var mapEl = document.getElementById('cockpitMap');
+		if (mapEl) mapEl.style.height = (h.map ? (h.map + 'px') : '');
+		var spotsEl = document.getElementById('cockpitSpotsWrap');
+		if (spotsEl) spotsEl.style.maxHeight = (h.spots ? (h.spots + 'px') : '');
+		var bmEl = document.getElementById('cockpitBmDisplay');
+		if (bmEl) bmEl.style.height = (h.bandmap ? (h.bandmap + 'px') : '');
+	}
+
+	function getSelectedRadioKey() {
+		var sel = document.getElementById('cockpitRadioSelect');
+		return sel ? String(sel.value || '0') : '0';
+	}
+
+	function renderRadioQuickBands() {
+		var wrap = document.getElementById('cockpitQuickBandsWrap');
+		var labelEl = document.getElementById('cockpitRadioBandsLabel');
+		var sel = document.getElementById('cockpitRadioSelect');
+		if (!wrap) return;
+
+		var rKey = getSelectedRadioKey();
+		if (labelEl && sel && sel.selectedOptions && sel.selectedOptions[0]) {
+			labelEl.textContent = sel.selectedOptions[0].textContent.trim();
+		}
+
+		var configured = (layout && layout.radioBands && Array.isArray(layout.radioBands[rKey]))
+			? layout.radioBands[rKey]
+			: RADIO_BAND_PRESETS.hf;
+
+		document.querySelectorAll('.cockpit-rband-toggle').forEach(function(cb) {
+			cb.checked = configured.indexOf(cb.getAttribute('data-band')) !== -1;
+		});
+
+		if (configured.length === 0) {
+			wrap.innerHTML = '<span class="small text-muted">No quick bands selected — click Bands to choose.</span>';
+			return;
+		}
+		wrap.innerHTML = configured.map(function(b) {
+			var def = QUICK_BAND_DEFAULTS[b] || { freq: '14.285', mode: 'SSB' };
+			return '<button type="button" class="btn btn-sm btn-outline-secondary cockpit-qband-btn" data-band="' + escapeHtml(b) + '" data-freq="' + escapeHtml(def.freq) + '" data-mode="' + escapeHtml(def.mode) + '">' + escapeHtml(b) + '</button>';
+		}).join('');
 	}
 
 	function applyQsoFields() {
@@ -271,6 +342,8 @@
 		}, 80);
 
 		applyQsoFields();
+		applyWidgetHeights();
+		renderRadioQuickBands();
 
 		if (shouldSave) {
 			persistLayout();
@@ -1642,6 +1715,7 @@
 			if (savedRadioInit !== null && radioElInit && Array.from(radioElInit.options).some(function(o) { return o.value === savedRadioInit; })) {
 				radioElInit.value = savedRadioInit;
 			}
+			renderRadioQuickBands();
 			var savedRotInit = localStorage.getItem('cloudlog.cockpit.rotatorId');
 			var rotElInit = document.getElementById('cockpitRotatorSelect');
 			if (savedRotInit !== null && rotElInit && Array.from(rotElInit.options).some(function(o) { return o.value === savedRotInit; })) {
@@ -2025,10 +2099,113 @@
 			catQsyGraceUntil = 0;
 			lastCatFreqHz = 0;
 			lastCatMode = '';
+			renderRadioQuickBands();
 			if (lastHardwareRadios.length > 0) {
 				applyHardwareState(lastHardwareRadios, lastHardwareRotators);
 			}
 			pollHardware();
+		});
+
+		// Per-radio quick bands picker
+		$('#cockpitRadioBandsBtn').on('click', function() {
+			$('#cockpitRadioBandsPanel').toggleClass('d-none');
+			renderRadioQuickBands();
+		});
+
+		$('.cockpit-rband-toggle').on('change', function() {
+			var rKey = getSelectedRadioKey();
+			if (!layout.radioBands) layout.radioBands = {};
+			var current = Array.isArray(layout.radioBands[rKey])
+				? layout.radioBands[rKey].slice()
+				: RADIO_BAND_PRESETS.hf.slice();
+			var band = $(this).attr('data-band');
+			if (this.checked) {
+				if (current.indexOf(band) === -1) current.push(band);
+			} else {
+				current = current.filter(function(b) { return b !== band; });
+			}
+			// Keep canonical frequency order
+			current.sort(function(a, b) {
+				return RADIO_BAND_PRESETS.all.indexOf(a) - RADIO_BAND_PRESETS.all.indexOf(b);
+			});
+			layout.radioBands[rKey] = current;
+			renderRadioQuickBands();
+			persistLayout();
+		});
+
+		$('.cockpit-rband-preset').on('click', function() {
+			var preset = $(this).attr('data-preset');
+			if (!RADIO_BAND_PRESETS[preset]) return;
+			var rKey = getSelectedRadioKey();
+			if (!layout.radioBands) layout.radioBands = {};
+			layout.radioBands[rKey] = RADIO_BAND_PRESETS[preset].slice();
+			renderRadioQuickBands();
+			persistLayout();
+			toast('Updated quick bands for ' + ($('#cockpitRadioBandsLabel').text() || 'radio'), 'info');
+		});
+
+		// Drag-to-resize widget height handles (Map, Live Spots, Bandmap)
+		document.querySelectorAll('.cockpit-resize-bar').forEach(function(bar) {
+			bar.addEventListener('pointerdown', function(e) {
+				e.preventDefault();
+				var key = bar.getAttribute('data-resize-key');
+				var targetId = bar.getAttribute('data-resize-target');
+				var minH = parseInt(bar.getAttribute('data-resize-min'), 10) || 200;
+				var maxH = parseInt(bar.getAttribute('data-resize-max'), 10) || 1200;
+				var targetEl = document.getElementById(targetId);
+				if (!targetEl) return;
+
+				var startY = e.clientY;
+				var startH = targetEl.getBoundingClientRect().height;
+				bar.classList.add('is-resizing');
+				if (bar.setPointerCapture) {
+					try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+				}
+
+				function onMove(ev) {
+					var nextH = Math.max(minH, Math.min(maxH, Math.round(startH + (ev.clientY - startY))));
+					if (key === 'spots') {
+						targetEl.style.maxHeight = nextH + 'px';
+					} else {
+						targetEl.style.height = nextH + 'px';
+					}
+					if (!layout.heights) layout.heights = {};
+					layout.heights[key] = nextH;
+				}
+
+				function onUp() {
+					bar.classList.remove('is-resizing');
+					window.removeEventListener('pointermove', onMove);
+					window.removeEventListener('pointerup', onUp);
+					window.removeEventListener('pointercancel', onUp);
+					if (key === 'map' && mapInst) {
+						try { mapInst.invalidateSize(); } catch (err) {}
+					} else if (key === 'bandmap') {
+						renderBandmap();
+					}
+					persistLayout();
+				}
+
+				window.addEventListener('pointermove', onMove);
+				window.addEventListener('pointerup', onUp);
+				window.addEventListener('pointercancel', onUp);
+			});
+		});
+
+		// One-click Full Window Height toggle for Bandmap
+		$('#cockpitBmFullHeightBtn').on('click', function() {
+			if (!layout.heights) layout.heights = {};
+			var targetFull = Math.max(420, Math.min(1300, Math.round(window.innerHeight - 210)));
+			if (layout.heights.bandmap && Math.abs(layout.heights.bandmap - targetFull) < 30) {
+				delete layout.heights.bandmap;
+				toast('Bandmap height reset to default', 'info');
+			} else {
+				layout.heights.bandmap = targetFull;
+				toast('Bandmap stretched to window height', 'info');
+			}
+			applyWidgetHeights();
+			renderBandmap();
+			persistLayout();
 		});
 
 		$('#cockpitRotatorSelect').on('change', function() {
@@ -2087,8 +2264,8 @@
 			selectSpot($(this).attr('data-spot-id'));
 		});
 
-		// Quick band buttons
-		$('.cockpit-qband-btn').on('click', function() {
+		// Quick band buttons (delegated so per-radio dynamic buttons work)
+		$(document).on('click', '.cockpit-qband-btn', function() {
 			sendCatQsy($(this).attr('data-freq'), $(this).attr('data-band'), $(this).attr('data-mode'));
 		});
 

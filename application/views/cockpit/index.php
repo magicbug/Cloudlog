@@ -35,6 +35,31 @@
 	.cockpit-widget.is-just-placed {
 		animation: cockpitFlash 650ms ease-out;
 	}
+	.cockpit-resize-bar {
+		height: 10px;
+		cursor: ns-resize;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-top: 1px solid var(--bs-border-color, rgba(128, 128, 128, 0.2));
+		background: transparent;
+		user-select: none;
+		touch-action: none;
+	}
+	.cockpit-resize-bar::after {
+		content: '';
+		width: 34px;
+		height: 3px;
+		border-radius: 999px;
+		background: var(--bs-secondary-color, #6c757d);
+		opacity: 0.4;
+		transition: opacity 120ms ease, background-color 120ms ease;
+	}
+	.cockpit-resize-bar:hover::after,
+	.cockpit-resize-bar.is-resizing::after {
+		opacity: 0.9;
+		background: var(--bs-primary, #0d6efd);
+	}
 	.cockpit-drop-zone {
 		min-height: 220px;
 		transition: background-color 140ms ease, outline-color 140ms ease;
@@ -481,8 +506,10 @@
 								<option value="7-5">2 Col: 60% / 40%</option>
 							</optgroup>
 							<optgroup label="3 Columns">
+								<option value="2-5-5">3 Col: 17% / 42% / 42%</option>
 								<option value="3-4-5">3 Col: 25% / 33% / 42%</option>
 								<option value="4-5-3">3 Col: 33% / 42% / 25%</option>
+								<option value="5-5-2">3 Col: 42% / 42% / 17%</option>
 								<option value="4-4-4">3 Col: 33% / 33% / 33%</option>
 								<option value="3-6-3">3 Col: 25% / 50% / 25%</option>
 							</optgroup>
@@ -576,7 +603,29 @@
 						<option value="<?php echo (int) $r->id; ?>"><?php echo htmlspecialchars((string) $r->radio, ENT_QUOTES, 'UTF-8'); ?></option>
 					<?php } ?>
 				</select>
+				<button type="button" id="cockpitRadioBandsBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Configure quick bands for this radio">
+					<i class="fas fa-sliders-h fa-xs me-1"></i>Bands
+				</button>
 				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
+			</div>
+		</div>
+		<!-- Collapsible Per-Radio Quick Bands Picker -->
+		<div id="cockpitRadioBandsPanel" class="border-bottom px-3 py-2 bg-body-tertiary d-none">
+			<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+				<span class="small fw-semibold text-muted">Quick Bands (<span id="cockpitRadioBandsLabel">Selected Radio</span>)</span>
+				<div class="btn-group btn-group-sm" role="group" aria-label="Radio band presets">
+					<button type="button" class="btn btn-outline-secondary py-0 px-2 cockpit-rband-preset" data-preset="hf">HF</button>
+					<button type="button" class="btn btn-outline-secondary py-0 px-2 cockpit-rband-preset" data-preset="vhf">VHF/UHF</button>
+					<button type="button" class="btn btn-outline-secondary py-0 px-2 cockpit-rband-preset" data-preset="all">All</button>
+				</div>
+			</div>
+			<div class="d-flex flex-wrap gap-2 small">
+				<?php foreach (array('160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m', '2m', '70cm', '23cm') as $rb) { ?>
+					<label class="form-check form-check-inline mb-0">
+						<input class="form-check-input cockpit-rband-toggle" type="checkbox" data-band="<?php echo $rb; ?>">
+						<span class="form-check-label"><?php echo $rb; ?></span>
+					</label>
+				<?php } ?>
 			</div>
 		</div>
 		<div class="card-body py-3 px-3">
@@ -591,20 +640,7 @@
 					<span id="cockpitCatPower" class="small text-muted"></span>
 				</div>
 			</div>
-			<div class="mt-3 d-flex flex-wrap gap-1">
-				<?php
-				$quick_bands = array(
-					array('band' => '80m', 'freq' => '3.573', 'mode' => 'FT8'),
-					array('band' => '40m', 'freq' => '7.074', 'mode' => 'FT8'),
-					array('band' => '20m', 'freq' => '14.285', 'mode' => 'SSB'),
-					array('band' => '17m', 'freq' => '18.140', 'mode' => 'SSB'),
-					array('band' => '15m', 'freq' => '21.028', 'mode' => 'CW'),
-					array('band' => '10m', 'freq' => '28.490', 'mode' => 'SSB'),
-				);
-				foreach ($quick_bands as $qb) { ?>
-					<button type="button" class="btn btn-sm btn-outline-secondary cockpit-qband-btn" data-band="<?php echo $qb['band']; ?>" data-freq="<?php echo $qb['freq']; ?>" data-mode="<?php echo $qb['mode']; ?>"><?php echo $qb['band']; ?></button>
-				<?php } ?>
-			</div>
+			<div id="cockpitQuickBandsWrap" class="mt-3 d-flex flex-wrap gap-1"></div>
 		</div>
 	</div>
 
@@ -926,6 +962,7 @@
 		<div class="card-body p-2">
 			<div id="cockpitMap"></div>
 		</div>
+		<div class="cockpit-resize-bar" data-resize-key="map" data-resize-target="cockpitMap" data-resize-min="180" data-resize-max="800" title="Drag to resize Greyline Map height"></div>
 	</div>
 
 	<!-- 6. Live Spots Widget -->
@@ -983,7 +1020,7 @@
 				<span class="cockpit-move-btns d-none align-items-center gap-1"></span>
 			</div>
 		</div>
-		<div class="cockpit-spots-wrap">
+		<div class="cockpit-spots-wrap" id="cockpitSpotsWrap">
 			<table class="table table-sm table-hover align-middle mb-0">
 				<thead>
 					<tr class="small text-muted">
@@ -1000,6 +1037,7 @@
 				</tbody>
 			</table>
 		</div>
+		<div class="cockpit-resize-bar" data-resize-key="spots" data-resize-target="cockpitSpotsWrap" data-resize-min="200" data-resize-max="1200" title="Drag to resize Live Spots height"></div>
 	</div>
 
 	<!-- 7. Bandmap Widget -->
@@ -1029,6 +1067,9 @@
 					<button type="button" id="cockpitBmZoomOut" class="btn btn-outline-secondary py-0 px-2" title="Zoom out">&minus;</button>
 					<button type="button" id="cockpitBmZoomIn" class="btn btn-outline-secondary py-0 px-2" title="Zoom in">+</button>
 				</div>
+				<button type="button" id="cockpitBmFullHeightBtn" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Fit Bandmap to browser window height">
+					<i class="fas fa-arrows-alt-v fa-xs"></i>
+				</button>
 				<a href="<?php echo site_url('dxcluster/bandmap'); ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Open full standalone Bandmap">
 					<i class="fas fa-external-link-alt fa-xs"></i>
 				</a>
@@ -1039,6 +1080,7 @@
 			<div class="cockpit-bm-scale" id="cockpitBmScale"></div>
 			<div class="cockpit-bm-canvas" id="cockpitBmCanvas"></div>
 		</div>
+		<div class="cockpit-resize-bar" data-resize-key="bandmap" data-resize-target="cockpitBmDisplay" data-resize-min="260" data-resize-max="1400" title="Drag to resize Bandmap height"></div>
 		<div class="card-footer py-1 px-2 d-flex flex-wrap align-items-center justify-content-between gap-2 small text-muted">
 			<div class="d-flex flex-wrap align-items-center gap-2">
 				<span><span class="cockpit-bm-swatch" style="background:#f59e0b;"></span> New DXCC</span>
