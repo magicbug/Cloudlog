@@ -8,7 +8,7 @@
         <div class="d-flex justify-content-between align-items-center">
             <div>
                 <h2><i class="fas fa-users me-2"></i>Manage Logbook Sharing</h2>
-                <p class="text-muted mb-0">Share "<?php echo $logbook->logbook_name; ?>" with other users</p>
+                <p class="text-muted mb-0">Share "<?php echo htmlspecialchars($logbook->logbook_name, ENT_QUOTES, 'UTF-8'); ?>" with other users</p>
             </div>
             <a href="<?php echo site_url('logbooks'); ?>" class="btn btn-secondary">
                 <i class="fas fa-arrow-left me-2"></i>Back to Logbooks

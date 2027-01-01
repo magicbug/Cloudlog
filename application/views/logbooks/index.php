@@ -65,7 +65,7 @@
                                 <td class="align-middle">
                                     <div class="d-flex align-items-center">
                                         <div>
-                                            <strong><?php echo $row->logbook_name;?></strong>
+                                            <strong><?php echo htmlspecialchars($row->logbook_name, ENT_QUOTES, 'UTF-8'); ?></strong>
                                             <?php if($this->session->userdata('active_station_logbook') == $row->logbook_id) { ?>
                                                 <span class="badge bg-success ms-2">
                                                     <i class="fas fa-check me-1"></i><?php echo lang('station_logbooks_active_logbook'); ?>
@@ -96,7 +96,7 @@
                                     <?php if($row->public_slug != '') { ?>
                                         <a target="_blank" href="<?php echo site_url('visitor')."/".$row->public_slug; ?>" 
                                            class="btn btn-info btn-sm"
-                                           title="<?php echo lang('station_logbooks_view_public') . $row->logbook_name;?>">
+                                           title="<?php echo lang('station_logbooks_view_public') . htmlspecialchars($row->logbook_name, ENT_QUOTES, 'UTF-8'); ?>">
                                             <i class="fas fa-globe me-1"></i>View Public
                                         </a>
                                     <?php } else { ?>
@@ -119,7 +119,7 @@
                                         <!-- Edit: always visible -->
                                         <a href="<?php echo site_url('logbooks/edit')."/".$row->logbook_id; ?>" 
                                            class="btn btn-primary btn-sm"
-                                           title="<?php echo lang('station_logbooks_edit_logbook') . ': ' . $row->logbook_name;?>">
+                                           title="<?php echo lang('station_logbooks_edit_logbook') . ': ' . htmlspecialchars($row->logbook_name, ENT_QUOTES, 'UTF-8'); ?>">
                                             <i class="fas fa-edit"></i>
                                         </a>
                                         <!-- Embed code: only if logbook has a public slug -->
@@ -128,7 +128,7 @@
                                                     title="Get Embed Code"
                                                     data-bs-toggle="modal" 
                                                     data-bs-target="#embedModal"
-                                                    onclick="setEmbedCode('<?php echo $row->public_slug; ?>', '<?php echo addslashes($row->logbook_name); ?>')">
+                                                    onclick="setEmbedCode('<?php echo htmlspecialchars($row->public_slug, ENT_QUOTES, 'UTF-8'); ?>', <?php echo htmlspecialchars(json_encode($row->logbook_name), ENT_QUOTES, 'UTF-8'); ?>)">
                                                 <i class="fas fa-code"></i>
                                             </button>
                                         <?php } else { ?>

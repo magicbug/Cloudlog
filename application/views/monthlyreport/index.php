@@ -37,7 +37,7 @@
 								<?php foreach ($logbooks->result() as $logbook) { ?>
 									<option value="<?php echo $logbook->logbook_id; ?>"
 										<?php if ($this->session->userdata('active_station_logbook') == $logbook->logbook_id) echo 'selected'; ?>>
-										<?php echo $logbook->logbook_name; ?>
+										<?php echo htmlspecialchars($logbook->logbook_name, ENT_QUOTES, 'UTF-8'); ?>
 									</option>
 								<?php } ?>
 							</select>
@@ -145,7 +145,7 @@
 							<?php foreach ($logbooks->result() as $logbook) { ?>
 								<option value="<?php echo $logbook->logbook_id; ?>"
 									<?php if ($email_logbook_id == $logbook->logbook_id) echo 'selected'; ?>>
-									<?php echo $logbook->logbook_name; ?>
+									<?php echo htmlspecialchars($logbook->logbook_name, ENT_QUOTES, 'UTF-8'); ?>
 								</option>
 							<?php } ?>
 						</select>

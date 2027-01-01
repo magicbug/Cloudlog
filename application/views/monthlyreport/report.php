@@ -6,7 +6,7 @@
 
 	<div class="alert alert-success" role="alert">
 		<i class="fas fa-check-circle"></i> 
-		Report generated for <strong><?php echo $logbook_name; ?></strong> - 
+		Report generated for <strong><?php echo htmlspecialchars($logbook_name, ENT_QUOTES, 'UTF-8'); ?></strong> - 
 		<strong><?php echo $month_name . ' ' . $year; ?></strong>
 	</div>
 
