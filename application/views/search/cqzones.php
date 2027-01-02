@@ -1,4 +1,4 @@
-<div class="container search awards-page">
+<div class="container search awards-page" id="searchPageWrap">
 
 	<?php $this->load->view('awards/components/topbar', array(
 		'title' => 'Incorrect CQ Zones',
@@ -10,19 +10,19 @@
 	  <div class="card-header pb-0">
 	    <ul class="nav nav-tabs card-header-tabs">
 	      <li class="nav-item">
-	        <a class="nav-link" href="<?php echo site_url('search'); ?>">Search</a>
+	        <a class="nav-link" href="<?php echo site_url('search'); ?>" hx-get="<?php echo site_url('search'); ?>" hx-select="#searchPageWrap" hx-target="#searchPageWrap" hx-swap="outerHTML" hx-push-url="true">Search</a>
 	      </li>
 	      <li class="nav-item">
 	        <a class="nav-link" href="<?php echo site_url('search/filter'); ?>">Advanced Search</a>
 	      </li>
 		  <li class="nav-item">
-	        <a class="nav-link" href="<?php echo site_url('search/duplicates'); ?>">Duplicate QSOs</a>
+	        <a class="nav-link" href="<?php echo site_url('search/duplicates'); ?>" hx-get="<?php echo site_url('search/duplicates'); ?>" hx-select="#searchPageWrap" hx-target="#searchPageWrap" hx-swap="outerHTML" hx-push-url="true">Duplicate QSOs</a>
 	      </li>
 		  <li class="nav-item">
-	        <a class="nav-link active" href="<?php echo site_url('search/incorrect_cq_zones'); ?>">Incorrect CQ Zones</a>
+	        <a class="nav-link active" href="<?php echo site_url('search/incorrect_cq_zones'); ?>" hx-get="<?php echo site_url('search/incorrect_cq_zones'); ?>" hx-select="#searchPageWrap" hx-target="#searchPageWrap" hx-swap="outerHTML" hx-push-url="true">Incorrect CQ Zones</a>
 	      </li>
 		  <li class="nav-item">
-	        <a class="nav-link" href="<?php echo site_url('search/lotw_unconfirmed'); ?>">QSOs unconfirmed on LoTW</a>
+	        <a class="nav-link" href="<?php echo site_url('search/lotw_unconfirmed'); ?>" hx-get="<?php echo site_url('search/lotw_unconfirmed'); ?>" hx-select="#searchPageWrap" hx-target="#searchPageWrap" hx-swap="outerHTML" hx-push-url="true">QSOs unconfirmed on LoTW</a>
 	      </li>
 	    </ul>
 	  </div>

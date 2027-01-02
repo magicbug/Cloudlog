@@ -58,7 +58,7 @@ foreach ($qslsnotdownloaded->result_array() as $qsl) {
 	$timestamp = strtotime($qsl['COL_TIME_ON']);
 	echo "<td>".date($custom_date_format, $timestamp)."</td>";
 	echo "<td>".date('H:i', $timestamp)."</td>";
-	echo "<td>".str_replace("0","&Oslash;",$qsl['COL_CALL'])."</td>";
+	echo "<td>".qso_callsign_html($qsl['COL_CALL'])."</td>";
 	echo "<td>".$qsl['COL_MODE']."</td>";
 	if(isset($qsl['COL_SUBMODE'])) {
 		echo "<td>".$qsl['COL_SUBMODE']."</td>";

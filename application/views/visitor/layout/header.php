@@ -51,7 +51,7 @@
 	$is_grids = ($seg1 == 'visitor' && in_array($seg2, array('satellites', 'gridsquares')));
 	$is_oqrs = ($seg1 == 'oqrs');
 	$brand_href = !empty($slug) ? site_url('visitor/'.$slug) : site_url();
-	$brand_display = str_replace('0', '&Oslash;', htmlspecialchars($brand_name, ENT_QUOTES, 'UTF-8'));
+	$brand_display = qso_callsign_html($brand_name);
 ?>
 <nav class="navbar navbar-expand-lg navbar-light bg-light main-nav visitor-nav">
 <div class="container">

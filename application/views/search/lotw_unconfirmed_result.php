@@ -24,12 +24,12 @@ if ($qsos->result() != NULL) {
 	$i = 0;
 	foreach ($qsos->result() as $qso) {
 		echo '<tr>';
-		echo '<td style=\'text-align: center\'><form id="searchcall_'.$i.'" method="POST" action="'.site_url('search'). '"><input type="hidden" value="'. strtoupper($qso->COL_CALL) .'" name="callsign"><a href="javascript:$(\'#searchcall_'.$i++.'\').submit()">' . $qso->COL_CALL . '</a></form></td>';
-		echo '<td style=\'text-align: center\'>' . $qso->COL_TIME_ON . '</td>';
-		echo '<td style=\'text-align: center\'>'; echo $qso->COL_SUBMODE==null?$qso->COL_MODE:$qso->COL_SUBMODE; echo '</td>';
-		echo '<td style=\'text-align: center\'>'; if($qso->COL_SAT_NAME != null) { echo $qso->COL_SAT_NAME; } else { echo strtolower($qso->COL_BAND); }; echo '</td>';
-		echo '<td style=\'text-align: center\'>' . $qso->lastupload . '</td>';
-		echo '<td style=\'text-align: center\'><span class="badge text-bg-light">' . $qso->station_callsign . '</span></td>';
+		echo '<td style=\'text-align: center\'><form id="searchcall_'.$i.'" method="POST" action="'.site_url('search'). '"><input type="hidden" value="'. qso_attr(strtoupper((string) $qso->COL_CALL)) .'" name="callsign"><a href="javascript:$(\'#searchcall_'.$i++.'\').submit()">' . qso_callsign_html($qso->COL_CALL) . '</a></form></td>';
+		echo '<td style=\'text-align: center\'>' . qso_e($qso->COL_TIME_ON) . '</td>';
+		echo '<td style=\'text-align: center\'>'; echo qso_e($qso->COL_SUBMODE == null ? $qso->COL_MODE : $qso->COL_SUBMODE); echo '</td>';
+		echo '<td style=\'text-align: center\'>'; if($qso->COL_SAT_NAME != null) { echo qso_e($qso->COL_SAT_NAME); } else { echo qso_e(strtolower((string) $qso->COL_BAND)); }; echo '</td>';
+		echo '<td style=\'text-align: center\'>' . qso_e($qso->lastupload) . '</td>';
+		echo '<td style=\'text-align: center\'><span class="badge text-bg-light">' . qso_e($qso->station_callsign) . '</span></td>';
 		echo '</tr>';
 	}
 

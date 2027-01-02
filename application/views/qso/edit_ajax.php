@@ -1,12 +1,11 @@
 <?php
-$qso_call = htmlspecialchars((string) $qso->COL_CALL, ENT_QUOTES, 'UTF-8');
-$qso_band = htmlspecialchars((string) $qso->COL_BAND, ENT_QUOTES, 'UTF-8');
 $qso_mode_disp = !empty($qso->COL_SUBMODE) ? $qso->COL_SUBMODE : $qso->COL_MODE;
-$qso_mode_esc = htmlspecialchars((string) $qso_mode_disp, ENT_QUOTES, 'UTF-8');
+$qso_band = qso_e($qso->COL_BAND);
+$qso_mode_esc = qso_e($qso_mode_disp);
 $qso_freq_mhz = (is_numeric($qso->COL_FREQ) && (float) $qso->COL_FREQ > 0)
     ? number_format(((float) $qso->COL_FREQ) / 1000000, 3) . ' MHz'
     : '';
-$qso_country = htmlspecialchars(ucwords(strtolower((string) $qso->COL_COUNTRY)), ENT_QUOTES, 'UTF-8');
+$qso_country = qso_e(ucwords(strtolower((string) $qso->COL_COUNTRY)));
 $qso_distance_str = trim(str_replace('&nbsp;', ' ', (string) qso_format_distance($qso)));
 
 $has_sats = !empty($qso->COL_SAT_NAME) || !empty($qso->COL_SAT_MODE);
@@ -32,13 +31,13 @@ $qslmsg_val = (string) $qso->COL_QSLMSG;
 $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
 ?>
 
-<div class="qso-edit-wrap" data-qso-callsign="<?php echo $qso_call; ?>">
+<div class="qso-edit-wrap" data-qso-callsign="<?php echo qso_attr($qso->COL_CALL); ?>">
     <?php echo validation_errors(); ?>
     <form name="qsos" id="qsoform">
         <!-- Context Hero -->
         <div class="qso-edit-hero">
             <div class="d-flex align-items-center gap-3 flex-wrap">
-                <span class="qso-edit-call-chip"><?php echo $qso_call; ?></span>
+                <span class="qso-edit-call-chip"><?php echo qso_callsign_html($qso->COL_CALL); ?></span>
                 <div>
                     <div class="d-flex align-items-center flex-wrap gap-1 mb-1">
                         <span class="fw-bold small me-1">QSO #<?php echo (int) $qso->COL_PRIMARY_KEY; ?></span>
@@ -60,7 +59,7 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                         <?php } ?>
                     </div>
                     <div class="qso-edit-hero-sub">
-                        <span><i class="far fa-clock me-1"></i><?php echo htmlspecialchars((string) $qso->COL_TIME_ON, ENT_QUOTES, 'UTF-8'); ?> UTC</span>
+                        <span><i class="far fa-clock me-1"></i><?php echo qso_e($qso->COL_TIME_ON); ?> UTC</span>
                         <?php if ($qso_country !== '') { ?>
                             <span>·</span>
                             <span><i class="fas fa-globe me-1"></i><?php echo $qso_country; ?></span>
@@ -130,11 +129,11 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                             </div>
                             <div class="col-sm-4">
                                 <label class="qso-edit-label" for="time_on">Start Date/Time (UTC)</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" name="time_on" id="time_on" value="<?php echo htmlspecialchars((string) $qso->COL_TIME_ON, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm font-monospace" name="time_on" id="time_on" value="<?php echo qso_e($qso->COL_TIME_ON); ?>">
                             </div>
                             <div class="col-sm-4">
                                 <label class="qso-edit-label" for="time_off">End Date/Time (UTC)</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" name="time_off" id="time_off" value="<?php echo htmlspecialchars((string) $qso->COL_TIME_OFF, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm font-monospace" name="time_off" id="time_off" value="<?php echo qso_e($qso->COL_TIME_OFF); ?>">
                             </div>
                         </div>
                     </div>
@@ -145,11 +144,11 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                         <div class="row g-2 mb-2">
                             <div class="col-6 col-sm-3">
                                 <label class="qso-edit-label" for="freq">TX Frequency</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" id="freq" name="freq" value="<?php echo htmlspecialchars((string) $qso->COL_FREQ, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm font-monospace" id="freq" name="freq" value="<?php echo qso_e($qso->COL_FREQ); ?>">
                             </div>
                             <div class="col-6 col-sm-3">
                                 <label class="qso-edit-label" for="freqrx">RX Frequency</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" id="freqrx" name="freq_display_rx" value="<?php if ($qso->COL_FREQ_RX != "0") { echo htmlspecialchars((string) $qso->COL_FREQ_RX, ENT_QUOTES, 'UTF-8'); } ?>" placeholder="Optional">
+                                <input type="text" class="form-control form-control-sm font-monospace" id="freqrx" name="freq_display_rx" value="<?php if ($qso->COL_FREQ_RX != "0") { echo qso_e($qso->COL_FREQ_RX); } ?>" placeholder="Optional">
                             </div>
                             <div class="col-6 col-sm-3">
                                 <label class="qso-edit-label" for="band">Band</label>
@@ -198,15 +197,15 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                             </div>
                             <div class="col-6 col-sm-3">
                                 <label class="qso-edit-label" for="transmit_power">TX Power (W)</label>
-                                <input type="number" step="0.001" class="form-control form-control-sm" id="transmit_power" name="transmit_power" value="<?php echo htmlspecialchars((string) $qso->COL_TX_PWR, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Watts">
+                                <input type="number" step="0.001" class="form-control form-control-sm" id="transmit_power" name="transmit_power" value="<?php echo qso_e($qso->COL_TX_PWR); ?>" placeholder="Watts">
                             </div>
                             <div class="col-6 col-sm-3">
                                 <label class="qso-edit-label" for="rst_sent">RST Sent</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" name="rst_sent" id="rst_sent" value="<?php echo htmlspecialchars((string) $qso->COL_RST_SENT, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm font-monospace" name="rst_sent" id="rst_sent" value="<?php echo qso_e($qso->COL_RST_SENT); ?>">
                             </div>
                             <div class="col-6 col-sm-3">
                                 <label class="qso-edit-label" for="rst_rcvd">RST Rcvd</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" name="rst_rcvd" id="rst_rcvd" value="<?php echo htmlspecialchars((string) $qso->COL_RST_RCVD, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm font-monospace" name="rst_rcvd" id="rst_rcvd" value="<?php echo qso_e($qso->COL_RST_RCVD); ?>">
                             </div>
                         </div>
                     </div>
@@ -217,21 +216,21 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                         <div class="row g-2 mb-2">
                             <div class="col-sm-6">
                                 <label class="qso-edit-label" for="name">Name</label>
-                                <input type="text" class="form-control form-control-sm" id="name" name="name" value="<?php echo htmlspecialchars((string) $qso->COL_NAME, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm" id="name" name="name" value="<?php echo qso_e($qso->COL_NAME); ?>">
                             </div>
                             <div class="col-sm-6">
                                 <label class="qso-edit-label" for="qth">QTH</label>
-                                <input type="text" class="form-control form-control-sm" id="qth" name="qth" value="<?php echo htmlspecialchars((string) $qso->COL_QTH, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm" id="qth" name="qth" value="<?php echo qso_e($qso->COL_QTH); ?>">
                             </div>
                             <div class="col-sm-6">
                                 <label class="qso-edit-label" for="locator">Gridsquare</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" id="locator" name="locator" value="<?php echo htmlspecialchars((string) $qso->COL_GRIDSQUARE, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm font-monospace" id="locator" name="locator" value="<?php echo qso_e($qso->COL_GRIDSQUARE); ?>">
                                 <small id="locator_info" class="form-text text-muted"><?php echo $qso_distance_str; ?></small>
-                                <input type="hidden" name="distance" id="distance" value="<?php print ($qso->COL_DISTANCE != "") ? htmlspecialchars((string) $qso->COL_DISTANCE, ENT_QUOTES, 'UTF-8') : "0"; ?>">
+                                <input type="hidden" name="distance" id="distance" value="<?php print ($qso->COL_DISTANCE != "") ? qso_e($qso->COL_DISTANCE) : "0"; ?>">
                             </div>
                             <div class="col-sm-6">
                                 <label class="qso-edit-label" for="vucc_grids">VUCC MultiGrids</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" id="vucc_grids" name="vucc_grids" value="<?php echo htmlspecialchars((string) $qso->COL_VUCC_GRIDS, ENT_QUOTES, 'UTF-8'); ?>" placeholder="e.g. IO75,IO85">
+                                <input type="text" class="form-control form-control-sm font-monospace" id="vucc_grids" name="vucc_grids" value="<?php echo qso_e($qso->COL_VUCC_GRIDS); ?>" placeholder="e.g. IO75,IO85">
                             </div>
                         </div>
                         <div class="row g-2 mb-2">
@@ -253,7 +252,7 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                                     }
                                     ?>
                                 </select>
-                                <input type="hidden" id="country" name="country" value="<?php echo htmlspecialchars((string) $qso->COL_COUNTRY, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="hidden" id="country" name="country" value="<?php echo qso_e($qso->COL_COUNTRY); ?>">
                             </div>
                             <div class="col-sm-4">
                                 <label class="qso-edit-label" for="continent"><?php echo lang('gen_hamradio_continent'); ?></label>
@@ -295,7 +294,7 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                         </div>
                         <div>
                             <label class="qso-edit-label" for="comment">Comment</label>
-                            <input type="text" class="form-control form-control-sm" id="comment" name="comment" value="<?php echo htmlspecialchars($qso->COL_COMMENT ? $qso->COL_COMMENT : '', ENT_QUOTES, 'UTF-8'); ?>">
+                            <input type="text" class="form-control form-control-sm" id="comment" name="comment" value="<?php echo qso_e($qso->COL_COMMENT ? $qso->COL_COMMENT : ''); ?>">
                         </div>
                     </div>
                 </div>
@@ -307,12 +306,12 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                         <div class="row g-2">
                             <div class="col-sm-6">
                                 <label class="qso-edit-label" for="sat_name_edit">Sat Name</label>
-                                <input list="satellite_names_edit" type="text" class="form-control form-control-sm" name="sat_name" id="sat_name_edit" value="<?php echo htmlspecialchars((string) $qso->COL_SAT_NAME, ENT_QUOTES, 'UTF-8'); ?>" placeholder="e.g. RS-44, QO-100">
+                                <input list="satellite_names_edit" type="text" class="form-control form-control-sm" name="sat_name" id="sat_name_edit" value="<?php echo qso_e($qso->COL_SAT_NAME); ?>" placeholder="e.g. RS-44, QO-100">
                                 <datalist id="satellite_names_edit" class="satellite_names_list_edit"></datalist>
                             </div>
                             <div class="col-sm-6">
                                 <label class="qso-edit-label" for="sat_mode_edit">Sat Mode</label>
-                                <input list="satellite_modes_edit" type="text" class="form-control form-control-sm" name="sat_mode" id="sat_mode_edit" value="<?php echo htmlspecialchars((string) $qso->COL_SAT_MODE, ENT_QUOTES, 'UTF-8'); ?>" placeholder="e.g. V/U, U/V, SX">
+                                <input list="satellite_modes_edit" type="text" class="form-control form-control-sm" name="sat_mode" id="sat_mode_edit" value="<?php echo qso_e($qso->COL_SAT_MODE); ?>" placeholder="e.g. V/U, U/V, SX">
                                 <datalist id="satellite_modes_edit" class="satellite_modes_list_edit"></datalist>
                             </div>
                         </div>
@@ -415,27 +414,27 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                             </div>
                             <div class="col-6 col-sm-4">
                                 <label class="qso-edit-label" for="pota_ref_edit">POTA</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" id="pota_ref_edit" name="pota_ref" value="<?php echo htmlspecialchars((string) $qso->COL_POTA_REF, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm font-monospace" id="pota_ref_edit" name="pota_ref" value="<?php echo qso_e($qso->COL_POTA_REF); ?>">
                             </div>
                             <div class="col-6 col-sm-4">
                                 <label class="qso-edit-label" for="sota_ref_edit">SOTA</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" id="sota_ref_edit" name="sota_ref" value="<?php echo htmlspecialchars((string) $qso->COL_SOTA_REF, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm font-monospace" id="sota_ref_edit" name="sota_ref" value="<?php echo qso_e($qso->COL_SOTA_REF); ?>">
                             </div>
                             <div class="col-6 col-sm-4">
                                 <label class="qso-edit-label" for="wwff_ref_edit">WWFF</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" id="wwff_ref_edit" name="wwff_ref" value="<?php echo htmlspecialchars((string) $qso->COL_WWFF_REF, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm font-monospace" id="wwff_ref_edit" name="wwff_ref" value="<?php echo qso_e($qso->COL_WWFF_REF); ?>">
                             </div>
                             <div class="col-6 col-sm-4">
                                 <label class="qso-edit-label" for="darc_dok_edit">DARC DOK</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" id="darc_dok_edit" name="darc_dok" value="<?php echo htmlspecialchars((string) $qso->COL_DARC_DOK, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm font-monospace" id="darc_dok_edit" name="darc_dok" value="<?php echo qso_e($qso->COL_DARC_DOK); ?>">
                             </div>
                             <div class="col-6 col-sm-4">
                                 <label class="qso-edit-label" for="sig">SIG</label>
-                                <input type="text" class="form-control form-control-sm" id="sig" name="sig" value="<?php echo htmlspecialchars((string) $qso->COL_SIG, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm" id="sig" name="sig" value="<?php echo qso_e($qso->COL_SIG); ?>">
                             </div>
                             <div class="col-sm-12">
                                 <label class="qso-edit-label" for="sig_info">SIG Info</label>
-                                <input type="text" class="form-control form-control-sm" id="sig_info" name="sig_info" value="<?php echo htmlspecialchars((string) $qso->COL_SIG_INFO, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="text" class="form-control form-control-sm" id="sig_info" name="sig_info" value="<?php echo qso_e($qso->COL_SIG_INFO); ?>">
                             </div>
                         </div>
                     </div>
@@ -477,7 +476,7 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                                 </div>
                                 <div class="mb-2">
                                     <label class="qso-edit-label" for="qsl-via">Sent Via (Manager)</label>
-                                    <input type="text" id="qsl-via" class="form-control form-control-sm font-monospace" name="qsl_via_callsign" value="<?php echo htmlspecialchars((string) $qso->COL_QSL_VIA, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Manager callsign">
+                                    <input type="text" id="qsl-via" class="form-control form-control-sm font-monospace" name="qsl_via_callsign" value="<?php echo qso_e($qso->COL_QSL_VIA); ?>" placeholder="Manager callsign">
                                 </div>
                                 <div class="mb-2">
                                     <label class="qso-edit-label">Received</label>
@@ -591,7 +590,7 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                 <div class="tab-pane fade" id="nav-qso-notes" role="tabpanel" aria-labelledby="nav-qso-notes-tab">
                     <div class="qso-edit-section mb-0">
                         <div class="qso-edit-section-title">Internal QSO Notes (not exported to eQSL)</div>
-                        <textarea class="form-control form-control-sm" id="notes" name="notes" rows="8" placeholder="Add private operating notes, antenna details, propagation remarks…"><?php echo htmlspecialchars((string) $qso->COL_NOTES, ENT_QUOTES, 'UTF-8'); ?></textarea>
+                        <textarea class="form-control form-control-sm" id="notes" name="notes" rows="8" placeholder="Add private operating notes, antenna details, propagation remarks…"><?php echo qso_e($qso->COL_NOTES); ?></textarea>
                     </div>
                 </div>
 
@@ -615,7 +614,7 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                             </div>
                             <div class="col-sm-6">
                                 <label class="qso-edit-label" for="operatorCallsign">Operator Callsign</label>
-                                <input type="text" id="operatorCallsign" class="form-control form-control-sm font-monospace" name="operator_callsign" value="<?php echo htmlspecialchars((string) $qso->COL_OPERATOR, ENT_QUOTES, 'UTF-8'); ?>" />
+                                <input type="text" id="operatorCallsign" class="form-control form-control-sm font-monospace" name="operator_callsign" value="<?php echo qso_e($qso->COL_OPERATOR); ?>" />
                             </div>
                         </div>
                     </div>
@@ -643,19 +642,19 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
                         <div class="row g-2">
                             <div class="col-6 col-sm-3">
                                 <label class="qso-edit-label" for="srx">Serial (R)</label>
-                                <input type="text" id="srx" class="form-control form-control-sm font-monospace" name="srx" value="<?php echo htmlspecialchars((string) $qso->COL_SRX, ENT_QUOTES, 'UTF-8'); ?>" />
+                                <input type="text" id="srx" class="form-control form-control-sm font-monospace" name="srx" value="<?php echo qso_e($qso->COL_SRX); ?>" />
                             </div>
                             <div class="col-6 col-sm-3">
                                 <label class="qso-edit-label" for="stx">Serial (S)</label>
-                                <input type="text" id="stx" class="form-control form-control-sm font-monospace" name="stx" value="<?php echo htmlspecialchars((string) $qso->COL_STX, ENT_QUOTES, 'UTF-8'); ?>" />
+                                <input type="text" id="stx" class="form-control form-control-sm font-monospace" name="stx" value="<?php echo qso_e($qso->COL_STX); ?>" />
                             </div>
                             <div class="col-6 col-sm-3">
                                 <label class="qso-edit-label" for="srx_string">Exchange (R)</label>
-                                <input type="text" id="srx_string" class="form-control form-control-sm font-monospace" name="srx_string" value="<?php echo htmlspecialchars((string) $qso->COL_SRX_STRING, ENT_QUOTES, 'UTF-8'); ?>" />
+                                <input type="text" id="srx_string" class="form-control form-control-sm font-monospace" name="srx_string" value="<?php echo qso_e($qso->COL_SRX_STRING); ?>" />
                             </div>
                             <div class="col-6 col-sm-3">
                                 <label class="qso-edit-label" for="stx_string">Exchange (S)</label>
-                                <input type="text" id="stx_string" class="form-control form-control-sm font-monospace" name="stx_string" value="<?php echo htmlspecialchars((string) $qso->COL_STX_STRING, ENT_QUOTES, 'UTF-8'); ?>" />
+                                <input type="text" id="stx_string" class="form-control form-control-sm font-monospace" name="stx_string" value="<?php echo qso_e($qso->COL_STX_STRING); ?>" />
                             </div>
                         </div>
                     </div>
@@ -667,7 +666,7 @@ $qslmsg_remaining = max(0, 240 - strlen($qslmsg_val));
 
         <!-- Sticky Action Footer -->
         <div class="qso-edit-footer">
-            <a class="btn btn-outline-danger btn-sm" href="javascript:qso_delete(<?php echo (int) $qso->COL_PRIMARY_KEY; ?>, '<?php echo $qso_call; ?>')">
+            <a class="btn btn-outline-danger btn-sm" href="javascript:qso_delete(<?php echo (int) $qso->COL_PRIMARY_KEY; ?>, <?php echo qso_js_json($qso->COL_CALL); ?>)">
                 <i class="fas fa-trash-alt me-1"></i>Delete QSO
             </a>
             <div class="d-flex align-items-center gap-2">

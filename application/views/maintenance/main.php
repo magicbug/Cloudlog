@@ -59,9 +59,9 @@
 									echo '<td>'.date($custom_date_format, $timestamp).'</td>';
 									$timestamp = strtotime($qso->COL_TIME_ON);
 									echo '<td>'.date('H:i', $timestamp).'</td>';
-									echo '<td>'.$qso->COL_CALL.'</td>';
-									echo '<td>'.$qso->COL_MODE.'</td>';
-									echo '<td>'.$qso->COL_BAND.'</td>';
+									echo '<td>'.qso_callsign_html($qso->COL_CALL).'</td>';
+									echo '<td>'.qso_e($qso->COL_MODE).'</td>';
+									echo '<td>'.qso_e($qso->COL_BAND).'</td>';
 									echo '</tr>';
 								} ?>
 					</tbody>
@@ -82,12 +82,12 @@
 					<tbody>
 		<?php 
 		foreach ($calls_wo_sid as $call) {
-			echo '<tr><td><div id="station_call">'.$call['COL_STATION_CALLSIGN'].'</div></td><td><select name="station_profile" id="station_profile" onChange="updateCallsign(this)">';
+			echo '<tr><td><div id="station_call">'.qso_e($call['COL_STATION_CALLSIGN']).'</div></td><td><select name="station_profile" id="station_profile" onChange="updateCallsign(this)">';
 			$options='';
 			foreach ($stations->result() as $station) {
-				$options.='<option value='.$station->station_id.'>'.$station->station_profile_name.' ('.$station->station_callsign.')</option>';
+				$options.='<option value="'.(int)$station->station_id.'">'.qso_e($station->station_profile_name).' ('.qso_e($station->station_callsign).')</option>';
 			}
-			echo $options.'</select></td><td><button class="btn btn-warning" onClick="reassign(\''.$call['COL_STATION_CALLSIGN'].'\',$(\'#station_profile option:selected\').val());"><i class="fas fa-sync"></i> Reassign</a></button></td></tr>';
+			echo $options.'</select></td><td><button class="btn btn-warning" onClick="reassign('.qso_js_json($call['COL_STATION_CALLSIGN']).',$(\'#station_profile option:selected\').val());"><i class="fas fa-sync"></i> Reassign</a></button></td></tr>';
 		} ?>
 					</tbody>
 				</table>

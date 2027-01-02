@@ -693,7 +693,10 @@ class Logbook_model extends CI_Model
     }
 
     if (strtolower($mode) != 'all' && $mode != '') {
-      $this->db->where("(COL_MODE='" . $mode . "' OR COL_SUBMODE='" . $mode . "')");
+      $this->db->group_start();
+      $this->db->where('COL_MODE', $mode);
+      $this->db->or_where('COL_SUBMODE', $mode);
+      $this->db->group_end();
     }
     $this->db->order_by("COL_TIME_ON", "desc");
 
@@ -2015,9 +2018,73 @@ class Logbook_model extends CI_Model
       || strtotime((string)$qso->COL_TIME_ON) !== strtotime((string)$data['COL_TIME_ON']);
   }
 
+  private function sanitize_adif_gridsquare_field($gridsquare)
+  {
+    if ($gridsquare === null || trim((string) $gridsquare) === '') {
+      return '';
+    }
+    $record = array('gridsquare' => (string) $gridsquare);
+    $a_grids = explode(',', $record['gridsquare']);
+    foreach ($a_grids as $singlegrid) {
+      $singlegrid = strtoupper(trim($singlegrid));
+      if (strlen($singlegrid) == 4) {
+        $singlegrid .= 'LL';
+      }
+      if (strlen($singlegrid) == 6) {
+        $singlegrid .= '55';
+      }
+      if (strlen($singlegrid) == 8) {
+        $singlegrid .= 'LL';
+      }
+      if (strlen($singlegrid) % 2 != 0) {
+        $record['gridsquare'] = '';
+      } else {
+        if (!preg_match('/^[A-R]{2}[0-9]{2}[A-X]{2}[0-9]{2}[A-X]{2}$/', $singlegrid)) {
+          $record['gridsquare'] = '';
+        }
+      }
+    }
+
+    return strtoupper(trim($record['gridsquare']));
+  }
+
+  private function sanitize_adif_vucc_grids_field($vucc_grids)
+  {
+    if ($vucc_grids === null || trim((string) $vucc_grids) === '') {
+      return '';
+    }
+    $record = array('vucc_grids' => (string) $vucc_grids);
+    $a_grids = explode(',', $record['vucc_grids']);
+    foreach ($a_grids as $singlegrid) {
+      $singlegrid = strtoupper(trim($singlegrid));
+      if (strlen($singlegrid) == 4) {
+        $singlegrid .= 'LL';
+      }
+      if (strlen($singlegrid) == 6) {
+        $singlegrid .= '55';
+      }
+      if (strlen($singlegrid) == 8) {
+        $singlegrid .= 'LL';
+      }
+      if (strlen($singlegrid) % 2 != 0) {
+        $record['vucc_grids'] = '';
+      } else {
+        if (!preg_match('/^[A-R]{2}[0-9]{2}[A-X]{2}[0-9]{2}[A-X]{2}$/', $singlegrid)) {
+          $record['vucc_grids'] = '';
+        }
+      }
+    }
+
+    return strtoupper(preg_replace('/\s+/', '', $record['vucc_grids']));
+  }
+
   /* Edit QSO */
   function edit()
   {
+    if (!$this->check_qso_is_writable($this->input->post('id'))) {
+      return;
+    }
+
     $qso = $this->get_qso($this->input->post('id'))->row();
 
     $entity = $this->get_entity($this->input->post('dxcc_id'));
@@ -2182,8 +2249,8 @@ class Logbook_model extends CI_Model
       'COL_SUBMODE' => $submode,
       'COL_RST_RCVD' => $this->input->post('rst_rcvd'),
       'COL_RST_SENT' => $this->input->post('rst_sent'),
-      'COL_GRIDSQUARE' => strtoupper(trim($this->input->post('locator'))),
-      'COL_VUCC_GRIDS' => strtoupper(preg_replace('/\s+/', '', $this->input->post('vucc_grids'))),
+      'COL_GRIDSQUARE' => $this->sanitize_adif_gridsquare_field($this->input->post('locator')),
+      'COL_VUCC_GRIDS' => $this->sanitize_adif_vucc_grids_field($this->input->post('vucc_grids')),
       'COL_DISTANCE' => $this->input->post('distance'),
       'COL_COMMENT' => $this->input->post('comment'),
       'COL_NAME' => $this->input->post('name'),
@@ -2285,14 +2352,17 @@ class Logbook_model extends CI_Model
   /* QSL received */
   function qsl_rcvd()
   {
+    $qso_id = $this->input->post('id');
+    if (!$this->check_qso_is_writable($qso_id)) {
+      return;
+    }
 
     $data = array(
       'COL_QSLRDATE' => date('Y-m-d H:i:s'),
       'COL_QSL_RCVD' => "Y"
     );
 
-    $this->scopeQsosToUser($this->session->userdata('user_id'));
-    $this->db->where('COL_PRIMARY_KEY', $this->input->post('id'));
+    $this->db->where('COL_PRIMARY_KEY', $qso_id);
     $this->db->update($this->config->item('table_name'), $data);
   }
 
@@ -2693,7 +2763,6 @@ class Logbook_model extends CI_Model
   }
 
 
-  // Owner-only write scope; matches Logbookadvanced_model::scopeQsosToUser() and bulk QSL updates in #3477.
   private function scopeQsosToUser($user_id)
   {
     $this->db->where("station_id IN (SELECT station_id FROM station_profile WHERE user_id = " . $this->db->escape($user_id) . ")", null, false);
@@ -2702,13 +2771,16 @@ class Logbook_model extends CI_Model
   // Set Paper to received
   function paperqsl_update($qso_id, $method)
   {
+    if (!$this->check_qso_is_writable($qso_id)) {
+      return false;
+    }
+
     $data = array(
       'COL_QSLRDATE' => date('Y-m-d H:i:s'),
       'COL_QSL_RCVD' => 'Y',
       'COL_QSL_RCVD_VIA' => $method
     );
 
-    $this->scopeQsosToUser($this->session->userdata('user_id'));
     $this->db->where('COL_PRIMARY_KEY', $qso_id);
     $this->db->update($this->config->item('table_name'), $data);
 
@@ -2732,7 +2804,10 @@ class Logbook_model extends CI_Model
       );
     }
 
-    $this->scopeQsosToUser($this->session->userdata('user_id'));
+    if (!$this->check_qso_is_writable($qso_id)) {
+      return false;
+    }
+
     $this->db->where('COL_PRIMARY_KEY', $qso_id);
     $this->db->update($this->config->item('table_name'), $data);
 
@@ -2743,7 +2818,7 @@ class Logbook_model extends CI_Model
   // Set Paper to requested
   function paperqsl_requested($qso_id, $method)
   {
-    if ($this->logbook_model->check_qso_is_writable($qso_id)) {
+    if ($this->check_qso_is_writable($qso_id)) {
 
       $data = array(
         'COL_QSLSDATE' => date('Y-m-d H:i:s'),
@@ -2762,7 +2837,7 @@ class Logbook_model extends CI_Model
 
   function paperqsl_ignore($qso_id, $method)
   {
-    if ($this->logbook_model->check_qso_is_writable($qso_id)) {
+    if ($this->check_qso_is_writable($qso_id)) {
 
       $data = array(
         'COL_QSLSDATE' => date('Y-m-d H:i:s'),
@@ -3291,35 +3366,40 @@ class Logbook_model extends CI_Model
 
     if ($band != 'All') {
       if ($band == 'SAT') {
-        $this->db->where('COL_PROP_MODE = \'' . $band . '\'');
+        $this->db->where('COL_PROP_MODE', 'SAT');
       } else {
-        $this->db->where('COL_PROP_MODE != \'SAT\'');
-        $this->db->where('COL_BAND = \'' . $band . '\'');
+        $this->db->where('COL_PROP_MODE !=', 'SAT');
+        $this->db->where('COL_BAND', $band);
       }
     }
 
     if ($mode != 'All') {
-      $this->db->where('COL_MODE = \'' . $mode . '\'');
+      $this->db->where('COL_MODE', $mode);
     }
 
     if ($dxcc != 'All') {
-      $this->db->where('COL_DXCC = ' . $dxcc);
+      $this->db->where('COL_DXCC', $dxcc);
     }
 
     if ($cqz != 'All') {
-      $this->db->where('COL_CQZ = ' . $cqz);
+      $this->db->where('COL_CQZ', $cqz);
     }
 
     if ($propagation != 'All') {
-      $this->db->where('COL_PROP_MODE = ' . $propagation);
+      $this->db->where('COL_PROP_MODE', $propagation);
     }
 
+    $table = $this->config->item('table_name');
+    if (($fromdate != "" && !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $fromdate))
+      || ($todate != "" && !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $todate))) {
+      return null;
+    }
     // If date is set, we add it to the where-statement (sargable range)
     if ($fromdate != "") {
-      $this->db->where($this->config->item('table_name') . ".COL_TIME_ON >=", $fromdate . " 00:00:00");
+      $this->db->where($table . ".COL_TIME_ON >=", $fromdate . " 00:00:00");
     }
     if ($todate != "") {
-      $this->db->where($this->config->item('table_name') . ".COL_TIME_ON <=", $todate . " 23:59:59");
+      $this->db->where($table . ".COL_TIME_ON <=", $todate . " 23:59:59");
     }
 
     $query = $this->db->get($this->config->item('table_name'));
@@ -3454,8 +3534,13 @@ class Logbook_model extends CI_Model
       return null;
     }
 
-    $this->db->join('dxcc_entities', $this->config->item('table_name') . '.col_dxcc = dxcc_entities.adif', 'left');
-    $this->db->where("COL_TIME_ON BETWEEN '" . $start . " 00:00:00' AND '" . $end . " 23:59:59'");
+    $table = $this->config->item('table_name');
+    $this->db->join('dxcc_entities', $table . '.col_dxcc = dxcc_entities.adif', 'left');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $start) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $end)) {
+      return null;
+    }
+    $this->db->where($table . '.COL_TIME_ON >=', $start . ' 00:00:00');
+    $this->db->where($table . '.COL_TIME_ON <=', $end . ' 23:59:59');
     $this->db->where_in("station_id", $logbooks_locations_array);
 
     if ($band != "All" && $band != "SAT") {
@@ -4653,7 +4738,7 @@ class Logbook_model extends CI_Model
    * County-line contacts stay apart: a confirmation is applied to the QSO with
    * that county, or to one that has no county yet, and each QSO is used once.
    */
-  function match_lotw_confirmations(array $records, $verbose = false)
+  function match_lotw_confirmations(array $records, $user_id, $verbose = false)
   {
     $this->load->library('logged_county');
     $empty = array();
@@ -4707,6 +4792,7 @@ class Logbook_model extends CI_Model
     $loaded_calls = 0;
     foreach (array_chunk($call_list, 400) as $chunk) {
       $this->db->select('COL_PRIMARY_KEY, COL_TIME_ON, COL_CALL, COL_BAND, COL_MODE, COL_SUBMODE, COL_STATION_CALLSIGN, COL_CNTY');
+      $this->scopeQsosToUser($user_id);
       $this->db->where_in('COL_CALL', $chunk);
       $query = $this->db->get($table);
       $loaded_calls += count($chunk);
@@ -5943,6 +6029,23 @@ class Logbook_model extends CI_Model
     return $my_error;
   }
 
+  private function dcl_dok_cell_html($dok)
+  {
+    $dok = (string) $dok;
+    if ($dok === '') {
+      return 'n/a';
+    }
+    if (preg_match('/^[A-Y]\d{2}$/', $dok)) {
+      $safe = htmlspecialchars($dok, ENT_QUOTES, 'UTF-8');
+      return '<a href="https://www.darc.de/' . $safe . '" target="_blank">' . $safe . '</a>';
+    }
+    if (preg_match('/^Z\d{2}$/', $dok)) {
+      $safe = htmlspecialchars($dok, ENT_QUOTES, 'UTF-8');
+      return '<a href="https://' . $safe . '.vfdb.org" target="_blank">' . $safe . '</a>';
+    }
+    return htmlspecialchars($dok, ENT_QUOTES, 'UTF-8');
+  }
+
   function update_dok($record, $ignoreAmbiguous, $onlyConfirmed, $overwriteDok)
   {
     $this->load->model('logbooks_model');
@@ -5993,7 +6096,7 @@ class Logbook_model extends CI_Model
         if ($ignoreAmbiguous == '1') {
           return array();
         } else {
-          return array(2, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td>" . str_replace('0', 'Ø', $call) . "</td><td>" . $band . "</td><td>" . $mode . "</td><td></td><td>" . (preg_match('/^[A-Y]\d{2}$/', $darc_dok) ? '<a href="https://www.darc.de/' . $darc_dok . '" target="_blank">' . $darc_dok . '</a>' : (preg_match('/^Z\d{2}$/', $darc_dok) ? '<a href="https://' . $darc_dok . '.vfdb.org" target="_blank">' . $darc_dok . '</a>' : $darc_dok)) . "</td><td>" . lang('dcl_no_match') . "</td></tr>");
+          return array(2, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td>" . qso_callsign_html($call) . "</td><td>" . html_escape((string) ($band ?? '')) . "</td><td>" . html_escape((string) $mode) . "</td><td></td><td>" . $this->dcl_dok_cell_html($darc_dok) . "</td><td>" . lang('dcl_no_match') . "</td></tr>");
         }
       } else {
         $dcl_qsl_status = '';
@@ -6027,17 +6130,17 @@ class Logbook_model extends CI_Model
                 $this->set_dok($check->row()->COL_PRIMARY_KEY, $darc_dok);
                 return array(0, '');
               } else {
-                return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . str_replace('0', 'Ø', $call) . "</a></td><td>" . $band . "</td><td>" . $mode . "</td><td>" . ($check->row()->COL_DARC_DOK == '' ? 'n/a' : (preg_match('/^[A-Y]\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://www.darc.de/' . $check->row()->COL_DARC_DOK . '" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : (preg_match('/^Z\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://' . $check->row()->COL_DARC_DOK . '.vfdb.org" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : $check->row()->COL_DARC_DOK))) . "</td><td>" . (preg_match('/^[A-Y]\d{2}$/', $darc_dok) ? '<a href="https://www.darc.de/' . $darc_dok . '" target="_blank">' . $darc_dok . '</a>' : (preg_match('/^Z\d{2}$/', $darc_dok) ? '<a href="https://' . $darc_dok . '.vfdb.org" target="_blank">' . $darc_dok . '</a>' : $darc_dok)) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
+                return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . qso_callsign_html($call) . "</a></td><td>" . html_escape((string) ($band ?? '')) . "</td><td>" . html_escape((string) $mode) . "</td><td>" . $this->dcl_dok_cell_html($check->row()->COL_DARC_DOK) . "</td><td>" . $this->dcl_dok_cell_html($darc_dok) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
               }
             } else {
-              return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . str_replace('0', 'Ø', $call) . "</a></td><td>" . $band . "</td><td>" . $mode . "</td><td>" . ($check->row()->COL_DARC_DOK == '' ? 'n/a' : (preg_match('/^[A-Y]\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://www.darc.de/' . $check->row()->COL_DARC_DOK . '" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : (preg_match('/^Z\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://' . $check->row()->COL_DARC_DOK . '.vfdb.org" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : $check->row()->COL_DARC_DOK))) . "</td><td>" . (preg_match('/^[A-Y]\d{2}$/', $darc_dok) ? '<a href="https://www.darc.de/' . $darc_dok . '" target="_blank">' . $darc_dok . '</a>' : (preg_match('/^Z\d{2}$/', $darc_dok) ? '<a href="https://' . $darc_dok . '.vfdb.org" target="_blank">' . $darc_dok . '</a>' : $darc_dok)) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
+              return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . qso_callsign_html($call) . "</a></td><td>" . html_escape((string) ($band ?? '')) . "</td><td>" . html_escape((string) $mode) . "</td><td>" . $this->dcl_dok_cell_html($check->row()->COL_DARC_DOK) . "</td><td>" . $this->dcl_dok_cell_html($darc_dok) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
             }
           } else {
             if ($check->row()->COL_DARC_DOK == '' || $overwriteDok == '1') {
               $this->set_dok($check->row()->COL_PRIMARY_KEY, $darc_dok);
               return array(0, '');
             } else {
-              return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . str_replace('0', 'Ø', $call) . "</a></td><td>" . $band . "</td><td>" . $mode . "</td><td>" . ($check->row()->COL_DARC_DOK == '' ? 'n/a' : (preg_match('/^[A-Y]\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://www.darc.de/' . $check->row()->COL_DARC_DOK . '" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : (preg_match('/^Z\d{2}$/', $check->row()->COL_DARC_DOK) ? '<a href="https://' . $check->row()->COL_DARC_DOK . '.vfdb.org" target="_blank">' . $check->row()->COL_DARC_DOK . '</a>' : $check->row()->COL_DARC_DOK))) . "</td><td>" . (preg_match('/^[A-Y]\d{2}$/', $darc_dok) ? '<a href="https://www.darc.de/' . $darc_dok . '" target="_blank">' . $darc_dok . '</a>' : (preg_match('/^Z\d{2}$/', $darc_dok) ? '<a href="https://' . $darc_dok . '.vfdb.org" target="_blank">' . $darc_dok . '</a>' : $darc_dok)) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
+              return array(1, $result['message'] = "<tr><td>" . date($custom_date_format, strtotime($record['qso_date'])) . "</td><td>" . date('H:i', strtotime($record['time_on'])) . "</td><td><a id=\"edit_qso\" href=\"javascript:displayQso(" . $check->row()->COL_PRIMARY_KEY . ")\">" . qso_callsign_html($call) . "</a></td><td>" . html_escape((string) ($band ?? '')) . "</td><td>" . html_escape((string) $mode) . "</td><td>" . $this->dcl_dok_cell_html($check->row()->COL_DARC_DOK) . "</td><td>" . $this->dcl_dok_cell_html($darc_dok) . "</td><td>" . $dcl_qsl_status . "</td></tr>");
             }
           }
         }

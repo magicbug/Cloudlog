@@ -340,7 +340,7 @@ $total_count = count($rows);
 						<?php } ?>
 					</td>
 					<td>
-						<div class="small text-muted dxped-notes-cell"><?php echo xss_clean($rove['comment'] ?? '&mdash;'); ?></div>
+						<div class="small text-muted dxped-notes-cell"><?php echo isset($rove['comment']) ? htmlspecialchars((string) $rove['comment'], ENT_QUOTES, 'UTF-8') : '&mdash;'; ?></div>
 					</td>
 					<td class="text-end pe-3 text-nowrap">
 						<a href="<?php echo htmlspecialchars($rove['url'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" class="btn btn-sm btn-outline-secondary dxped-act-btn" title="Track pass on hams.at">

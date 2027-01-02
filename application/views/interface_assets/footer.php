@@ -34,7 +34,7 @@
 </script>
 <?php
 $uri_seg1 = $this->uri->segment(1);
-$load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'map', 'search', 'activators', 'activatorsmap', 'emeinitials'], true)
+$load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'cockpit', 'map', 'search', 'activators', 'activatorsmap', 'emeinitials', 'yearinreview'], true)
     || ($uri_seg1 == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
 $load_datatables = in_array($uri_seg1, ['accumulated', 'activated_gridmap', 'activated_grids', 'activators', 'awards', 'band', 'callhistory', 'contesting', 'distances', 'eqsl', 'gridmap', 'gridsquares', 'logbookadvanced', 'logbooks', 'mode', 'mostworked', 'oqrs', 'plugin_awards', 'qsl', 'qslprint', 'qso', 'search', 'station', 'statistics', 'timeline'], true);
 $load_selectize = in_array($uri_seg1, ['qso', 'station'], true);
@@ -194,23 +194,47 @@ if ($this->session->userdata('user_id') != null) {
 <?php if ($this->uri->segment(1) == "mostworked") { ?>
 <script>
 $(document).ready(function() {
-    $('#mostworked_table').DataTable({
-        "pageLength": 25,
-        "responsive": true,
-        "order": [[ 0, "asc" ]],
-        "columnDefs": [
-            { "orderable": false, "targets": 0 },
-            { "type": "num", "targets": 2 }
-        ],
-        "language": {
-            url: getDataTablesLanguageUrl()
+    function initMostWorkedTable() {
+        var $tbl = $('#mostworked_table');
+        if (!$tbl.length || $.fn.DataTable.isDataTable($tbl)) {
+            return;
+        }
+        $tbl.DataTable({
+            "pageLength": 25,
+            "responsive": true,
+            "order": [[ 0, "asc" ]],
+            "columnDefs": [
+                { "orderable": false, "targets": 0 },
+                { "type": "num", "targets": 2 }
+            ],
+            "language": {
+                url: getDataTablesLanguageUrl()
+            }
+        });
+    }
+
+    initMostWorkedTable();
+
+    document.body.addEventListener('htmx:afterSwap', function(e) {
+        if (e.detail && e.detail.target && e.detail.target.id === 'mostworked-results') {
+            initMostWorkedTable();
         }
     });
-    
+
     // Clear filters button
     $('#clear_filters').click(function() {
-        $('#mostworked_filter_form')[0].reset();
-        $('#mostworked_filter_form').submit();
+        var form = $('#mostworked_filter_form')[0];
+        if (!form) return;
+        form.reset();
+        $('#mostworked_filter_form select').each(function() {
+            this.selectedIndex = 0;
+        });
+        $('#mostworked_filter_form input[type="date"]').val('');
+        if (typeof htmx !== 'undefined') {
+            htmx.trigger(form, 'submit');
+        } else {
+            form.submit();
+        }
     });
 });
 </script>
@@ -1129,45 +1153,47 @@ $(document).ready(function() {
             setRst($(".mode").val());
 
             /* On Page Load */
+            var qsoEntryCallsign = function() {
+                var $field = $('#qso_input').find('[name="callsign"]').first();
+                return $field.length ? $.trim($field.val() || '') : '';
+            };
+
+            var qsoEntryHasUnsavedChanges = function() {
+                var $form = $('#qso_input');
+                if (!$form.length || !qsoEntryCallsign()) {
+                    return false;
+                }
+                var initial = $form.data('initialForm');
+                if (typeof initial === 'undefined') {
+                    return true;
+                }
+                return initial != $form.serialize();
+            };
+
             var catcher = function(e) {
-                // Skip warning if callsign field is empty
-                var callsignField = $('#callsign');
-                if (callsignField.length > 0 && !callsignField.val().trim()) {
-                    return; // No warning if callsign is empty
+                if (!qsoEntryHasUnsavedChanges()) {
+                    return;
                 }
-                
-                var changed = false;
-                $('form').each(function() {
-                    if ($(this).data('initialForm') != $(this).serialize()) {
-                        changed = true;
-                        $(this).addClass('changed');
-                    } else {
-                        $(this).removeClass('changed');
-                    }
-                });
-                if (changed) {
-                    // For external navigation (closing tab/window), browsers require native dialog
-                    e.preventDefault();
-                    e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
-                    return e.returnValue;
-                }
+
+                $('#qso_input').addClass('changed');
+                // For external navigation (closing tab/window), browsers require native dialog
+                e.preventDefault();
+                e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+                return e.returnValue;
             };
 
             $(function() {
                 $('form').each(function() {
                     $(this).data('initialForm', $(this).serialize());
                 }).submit(function(e) {
-                    var formEl = this;
-                    var changed = false;
-                    $('form').each(function() {
-                        if (this != formEl && $(this).data('initialForm') != $(this).serialize()) {
-                            changed = true;
-                            $(this).addClass('changed');
-                        } else {
-                            $(this).removeClass('changed');
-                        }
-                    });
-                    if (changed && !confirm('You have an unsaved QSO. Continue with QSO?')) {
+                    // Saving the QSO is not leaving an unsaved contact. Other forms on
+                    // this page, such as navbar search or the QSO drawer, must not
+                    // trigger the unsaved-QSO prompt.
+                    if (this.id === 'qso_input') {
+                        $(window).unbind('beforeunload', catcher);
+                        return;
+                    }
+                    if (qsoEntryHasUnsavedChanges() && !confirm('You have an unsaved QSO. Continue with QSO?')) {
                         e.preventDefault();
                     } else {
                         $(window).unbind('beforeunload', catcher);
@@ -1184,43 +1210,30 @@ $(document).ready(function() {
                         return true;
                     }
                     
-                    // Skip warning if callsign field is empty
-                    var callsignField = $('#callsign');
-                    if (callsignField.length > 0 && !callsignField.val().trim()) {
-                        return true; // No warning if callsign is empty
+                    if (!qsoEntryHasUnsavedChanges()) {
+                        return true;
                     }
-                    
-                    // Check if form has unsaved changes
-                    var hasChanges = false;
-                    $('form').each(function() {
-                        if ($(this).data('initialForm') != $(this).serialize()) {
-                            hasChanges = true;
-                            return false;
+
+                    e.preventDefault();
+
+                    // Check if custom modal element exists in DOM at click time
+                    var modalEl = document.getElementById('leaveQsoModal');
+                    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                        // Use custom modal
+                        window.pendingNavigation = href;
+                        var modal = bootstrap.Modal.getInstance(modalEl);
+                        if (!modal) {
+                            modal = new bootstrap.Modal(modalEl);
                         }
-                    });
-                    
-                    if (hasChanges) {
-                        e.preventDefault();
-                        
-                        // Check if custom modal element exists in DOM at click time
-                        var modalEl = document.getElementById('leaveQsoModal');
-                        if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-                            // Use custom modal
-                            window.pendingNavigation = href;
-                            var modal = bootstrap.Modal.getInstance(modalEl);
-                            if (!modal) {
-                                modal = new bootstrap.Modal(modalEl);
-                            }
-                            modal.show();
-                        } else {
-                            // Fallback to confirm dialog on pages without custom modal
-                            if (confirm('You have unsaved changes. Are you sure you want to leave QSO entry?')) {
-                                $(window).unbind('beforeunload', catcher);
-                                window.location.href = href;
-                            }
+                        modal.show();
+                    } else {
+                        // Fallback to confirm dialog on pages without custom modal
+                        if (confirm('You have unsaved changes. Are you sure you want to leave QSO entry?')) {
+                            $(window).unbind('beforeunload', catcher);
+                            window.location.href = href;
                         }
-                        return false;
                     }
+                    return false;
                 });
             });
 
@@ -1989,71 +2002,668 @@ $(document).ready(function() {
     <script src="<?php echo base_url(); ?>assets/js/sections/webadif.js"></script>
 <?php } ?>
 
+<div id="cloudlogToastContainer" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;" aria-live="polite" aria-atomic="true"></div>
+
 <script>
-    function displayQso(id) {
-        var baseURL = "<?php echo base_url(); ?>";
-        $.ajax({
-            url: baseURL + 'index.php/logbook/view/' + id,
-            type: 'post',
-            success: function(html) {
-                BootstrapDialog.show({
-                    title: lang_general_word_qso_data,
-                    cssClass: 'qso-dialog',
-                    size: BootstrapDialog.SIZE_WIDE,
-                    nl2br: false,
-                    message: html,
-                    onshown: function(dialog) {
-                        var qsoid = $("#qsoid").text();
-                        $(".editButton").html('<a class="btn btn-sm btn-primary" id="edit_qso" href="javascript:qso_edit(' + qsoid + ')"><i class="fas fa-edit me-1"></i><?php echo lang('general_edit_qso'); ?></a>');
-                        var lat = $("#lat").text();
-                        var long = $("#long").text();
-                        var callsign = $("#callsign").text();
-                        var mymap = L.map('mapqso').setView([lat, long], 5);
+    window.cloudlogToast = function(message, variant) {
+        var container = document.getElementById('cloudlogToastContainer');
+        if (!container || typeof bootstrap === 'undefined' || !bootstrap.Toast) {
+            return;
+        }
+        var tone = variant || 'primary';
+        var iconMap = {
+            success: 'fas fa-check-circle text-success',
+            danger: 'fas fa-exclamation-circle text-danger',
+            warning: 'fas fa-exclamation-triangle text-warning',
+            info: 'fas fa-info-circle text-info',
+            primary: 'fas fa-bell text-primary'
+        };
+        var iconClass = iconMap[tone] || iconMap.primary;
 
-                        var tiles = L.tileLayer(<?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>, {
-                            maxZoom: 18,
-                            attribution: <?php echo json_encode($this->optionslib->get_option('option_map_tile_server_copyright')); ?>,
-                        }).addTo(mymap);
+        var toastEl = document.createElement('div');
+        toastEl.className = 'toast cloudlog-toast border-0 shadow-lg';
+        toastEl.setAttribute('role', 'status');
+        toastEl.setAttribute('aria-live', 'polite');
+        toastEl.setAttribute('aria-atomic', 'true');
 
+        var bodyWrap = document.createElement('div');
+        bodyWrap.className = 'd-flex align-items-center';
 
-                        var printer = L.easyPrint({
-                            tileLayer: tiles,
-                            sizeModes: ['Current'],
-                            filename: 'myMap',
-                            exportOnly: true,
-                            hideControlContainer: true
-                        }).addTo(mymap);
+        var body = document.createElement('div');
+        body.className = 'toast-body d-flex align-items-center gap-2 small fw-medium';
+        var icon = document.createElement('i');
+        icon.className = iconClass;
+        var textSpan = document.createElement('span');
+        textSpan.textContent = String(message || '');
+        body.appendChild(icon);
+        body.appendChild(textSpan);
 
-                        var redIcon = L.icon({
-                            iconUrl: icon_dot_url,
-                            iconSize: [18, 18], // size of the icon
-                        });
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close me-2 m-auto';
+        closeBtn.setAttribute('data-bs-dismiss', 'toast');
+        closeBtn.setAttribute('aria-label', 'Close');
 
-                        L.marker([lat, long], {
-                                icon: redIcon
-                            }).addTo(mymap)
-                            .bindPopup(callsign);
+        bodyWrap.appendChild(body);
+        bodyWrap.appendChild(closeBtn);
+        toastEl.appendChild(bodyWrap);
+        container.appendChild(toastEl);
 
-                        if (typeof QraUtils !== 'undefined' && typeof QraUtils.drawLocatorGrids === 'function') {
-                            var qsoGrids = $("#qso_map_grids").text();
-                            var gridLayer = QraUtils.drawLocatorGrids(mymap, qsoGrids);
-                            if (gridLayer && typeof gridLayer.getBounds === 'function' && gridLayer.getLayers().length > 0) {
-                                var gridBounds = gridLayer.getBounds();
-                                if (lat && long) {
-                                    gridBounds.extend([lat, long]);
-                                }
-                                mymap.fitBounds(gridBounds.pad(0.2), { maxZoom: 8 });
-                            }
-                        }
-
-                    },
-                });
-
-            }
+        toastEl.addEventListener('hidden.bs.toast', function() {
+            toastEl.remove();
         });
-    }
+
+        bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 3200 }).show();
+    };
 </script>
 
+<div class="offcanvas offcanvas-end qso-drawer" tabindex="-1" id="qsoSlideoverDrawer" data-bs-scroll="true" data-bs-backdrop="false" aria-labelledby="qsoDrawerTitle">
+    <div class="offcanvas-header qso-drawer-header">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+            <button type="button" id="qsoDrawerBackBtn" class="btn btn-sm btn-outline-secondary qso-drawer-back-btn d-none" title="Back to QSO details" aria-label="Back to QSO details">
+                <i class="fas fa-arrow-left me-1"></i>Back
+            </button>
+            <h5 class="offcanvas-title qso-drawer-title mb-0" id="qsoDrawerTitle"><?php echo lang('general_word_qso_data'); ?></h5>
+            <span id="qsoDrawerIndex" class="badge text-bg-secondary qso-drawer-index d-none"></span>
+        </div>
+        <div class="d-flex align-items-center gap-1">
+            <button type="button" id="qsoDrawerPrevBtn" class="btn btn-sm btn-outline-secondary qso-drawer-nav-btn d-none" title="Previous QSO (↑)" aria-label="Previous QSO">
+                <i class="fas fa-chevron-up"></i>
+            </button>
+            <button type="button" id="qsoDrawerNextBtn" class="btn btn-sm btn-outline-secondary qso-drawer-nav-btn d-none" title="Next QSO (↓)" aria-label="Next QSO">
+                <i class="fas fa-chevron-down"></i>
+            </button>
+            <button type="button" class="btn-close ms-1" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+    </div>
+    <div class="offcanvas-body qso-drawer-body p-0">
+        <div id="qsoDrawerBody" class="bootstrap-dialog-message"></div>
+    </div>
+    <div id="qsoDrawerFooter" class="qso-drawer-footer d-none"></div>
+</div>
+
+<?php if ($this->config->item('use_auth') && ($this->session->userdata('user_type') >= 2)) { ?>
+<div class="modal fade cmdp-modal" id="cloudlogCommandPalette" tabindex="-1" aria-labelledby="cmdpInput" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable cmdp-dialog">
+        <div class="modal-content cmdp-content">
+            <div class="cmdp-input-wrap">
+                <i class="fas fa-search cmdp-search-icon"></i>
+                <input type="text" id="cmdpInput" class="cmdp-input" placeholder="Jump to page, switch station/logbook, or enter a callsign&hellip;" autocomplete="off" spellcheck="false" />
+                <kbd class="cmdp-esc-kbd">ESC</kbd>
+            </div>
+            <div id="cmdpResults" class="cmdp-results" role="listbox"></div>
+            <div class="cmdp-footer">
+                <span id="cmdpStatus" class="small text-muted">&uarr;&darr; Navigate &middot; Enter Open &middot; Esc Close</span>
+                <span class="small text-muted font-monospace">Cloudlog</span>
+            </div>
+        </div>
+    </div>
+</div>
+<script defer src="<?php echo base_url(); ?>assets/js/sections/commandpalette.js?v=<?php echo @filemtime(FCPATH . 'assets/js/sections/commandpalette.js'); ?>"></script>
+<?php } ?>
+
+<script>
+    (function() {
+        if (window.__cloudlogQsoDrawerInit) {
+            return;
+        }
+        window.__cloudlogQsoDrawerInit = true;
+
+        var activeQsoId = null;
+        var drawerMode = 'view';
+        var openedEditDirectly = false;
+        var activeXhr = null;
+        var drawerMap = null;
+        var drawerInstance = null;
+
+        function getDrawerEl() {
+            return document.getElementById('qsoSlideoverDrawer');
+        }
+
+        function getDrawerInstance() {
+            var el = getDrawerEl();
+            if (!el || typeof bootstrap === 'undefined' || !bootstrap.Offcanvas) {
+                return null;
+            }
+            if (!drawerInstance) {
+                drawerInstance = bootstrap.Offcanvas.getOrCreateInstance(el);
+            }
+            return drawerInstance;
+        }
+
+        function destroyDrawerMap() {
+            if (drawerMap) {
+                try {
+                    drawerMap.remove();
+                } catch (e) {}
+                drawerMap = null;
+            }
+        }
+
+        function collectVisibleQsoIds() {
+            var ids = [];
+            var seen = {};
+            var regex = /displayQso\(\s*['"]?(\d+)['"]?\s*\)/;
+            var nodes = document.querySelectorAll('a[href*="displayQso("], button[onclick*="displayQso("]');
+            for (var i = 0; i < nodes.length; i++) {
+                var node = nodes[i];
+                if (node.closest('#qsoSlideoverDrawer')) {
+                    continue;
+                }
+                if (node.offsetParent === null) {
+                    continue;
+                }
+                var attr = node.getAttribute('href') || node.getAttribute('onclick') || '';
+                var match = attr.match(regex);
+                if (match && match[1]) {
+                    var qid = parseInt(match[1], 10);
+                    if (!seen[qid]) {
+                        seen[qid] = true;
+                        ids.push(qid);
+                    }
+                }
+            }
+            return ids;
+        }
+
+        function clearActiveRowHighlight() {
+            var highlighted = document.querySelectorAll('.qso-drawer-active-row');
+            for (var i = 0; i < highlighted.length; i++) {
+                highlighted[i].classList.remove('qso-drawer-active-row');
+            }
+        }
+
+        function highlightActiveRow(id) {
+            clearActiveRowHighlight();
+            if (!id) {
+                return;
+            }
+            var selector = 'a[href*="displayQso(' + id + ')"], button[onclick*="displayQso(' + id + ')"]';
+            var links = document.querySelectorAll(selector);
+            for (var i = 0; i < links.length; i++) {
+                if (links[i].closest('#qsoSlideoverDrawer')) {
+                    continue;
+                }
+                var row = links[i].closest('tr');
+                if (row) {
+                    row.classList.add('qso-drawer-active-row');
+                    try {
+                        row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    } catch (e) {}
+                    break;
+                }
+            }
+        }
+
+        function setDrawerHeaderMode(mode, titleText) {
+            drawerMode = mode;
+            var titleEl = document.getElementById('qsoDrawerTitle');
+            var backBtn = document.getElementById('qsoDrawerBackBtn');
+            var prevBtn = document.getElementById('qsoDrawerPrevBtn');
+            var nextBtn = document.getElementById('qsoDrawerNextBtn');
+            var indexBadge = document.getElementById('qsoDrawerIndex');
+            var footerEl = document.getElementById('qsoDrawerFooter');
+
+            if (titleEl) {
+                titleEl.textContent = titleText || (typeof lang_general_word_qso_data !== 'undefined' ? lang_general_word_qso_data : 'QSO Data');
+            }
+
+            if (mode === 'edit') {
+                if (backBtn) backBtn.classList.toggle('d-none', openedEditDirectly);
+                if (prevBtn) prevBtn.classList.add('d-none');
+                if (nextBtn) nextBtn.classList.add('d-none');
+                if (indexBadge) indexBadge.classList.add('d-none');
+                if (footerEl) {
+                    footerEl.innerHTML = '';
+                    footerEl.classList.add('d-none');
+                }
+            } else {
+                if (backBtn) backBtn.classList.add('d-none');
+                updateDrawerNavState();
+            }
+        }
+
+        function updateDrawerNavState() {
+            var prevBtn = document.getElementById('qsoDrawerPrevBtn');
+            var nextBtn = document.getElementById('qsoDrawerNextBtn');
+            var indexBadge = document.getElementById('qsoDrawerIndex');
+            if (drawerMode === 'edit') {
+                return;
+            }
+            var ids = collectVisibleQsoIds();
+            var idx = ids.indexOf(activeQsoId);
+
+            if (ids.length > 1 && idx !== -1) {
+                if (prevBtn) {
+                    prevBtn.classList.remove('d-none');
+                    prevBtn.disabled = (idx <= 0);
+                }
+                if (nextBtn) {
+                    nextBtn.classList.remove('d-none');
+                    nextBtn.disabled = (idx >= ids.length - 1);
+                }
+                if (indexBadge) {
+                    indexBadge.textContent = (idx + 1) + ' / ' + ids.length;
+                    indexBadge.classList.remove('d-none');
+                }
+            } else {
+                if (prevBtn) prevBtn.classList.add('d-none');
+                if (nextBtn) nextBtn.classList.add('d-none');
+                if (indexBadge) indexBadge.classList.add('d-none');
+            }
+        }
+
+        function stepQsoDrawer(delta) {
+            if (!activeQsoId || drawerMode !== 'view') {
+                return;
+            }
+            var ids = collectVisibleQsoIds();
+            var idx = ids.indexOf(activeQsoId);
+            if (ids.length < 2 || idx === -1) {
+                return;
+            }
+            var nextIdx = idx + delta;
+            if (nextIdx < 0 || nextIdx >= ids.length) {
+                return;
+            }
+            window.displayQso(ids[nextIdx]);
+        }
+
+        function initDrawerMap() {
+            destroyDrawerMap();
+            if (typeof L === 'undefined' || !document.getElementById('mapqso')) {
+                return;
+            }
+            var latVal = parseFloat($("#qsoDrawerBody #lat").text());
+            var lngVal = parseFloat($("#qsoDrawerBody #long").text());
+            if (isNaN(latVal) || isNaN(lngVal)) {
+                return;
+            }
+            var callsign = $("#qsoDrawerBody #callsign").text();
+            drawerMap = L.map('mapqso').setView([latVal, lngVal], 5);
+
+            var tiles = L.tileLayer(<?php echo json_encode($this->optionslib->get_option('option_map_tile_server')); ?>, {
+                maxZoom: 18,
+                attribution: <?php echo json_encode($this->optionslib->get_option('option_map_tile_server_copyright')); ?>,
+            }).addTo(drawerMap);
+
+            if (typeof L.easyPrint === 'function') {
+                L.easyPrint({
+                    tileLayer: tiles,
+                    sizeModes: ['Current'],
+                    filename: 'myMap',
+                    exportOnly: true,
+                    hideControlContainer: true
+                }).addTo(drawerMap);
+            }
+
+            var redIcon = L.icon({
+                iconUrl: icon_dot_url,
+                iconSize: [18, 18],
+            });
+
+            L.marker([latVal, lngVal], {
+                icon: redIcon
+            }).addTo(drawerMap).bindPopup(callsign);
+
+            var fitBoundsObj = L.latLngBounds([[latVal, lngVal]]);
+            var hasMultiBounds = false;
+
+            if (typeof QraUtils !== 'undefined' && typeof QraUtils.drawLocatorGrids === 'function') {
+                var qsoGrids = $("#qsoDrawerBody #qso_map_grids").text();
+                var gridLayer = QraUtils.drawLocatorGrids(drawerMap, qsoGrids);
+                if (gridLayer && typeof gridLayer.getBounds === 'function' && gridLayer.getLayers().length > 0) {
+                    fitBoundsObj.extend(gridLayer.getBounds());
+                    hasMultiBounds = true;
+                }
+            }
+
+            var stnLatText = $.trim($("#qsoDrawerBody #station_lat").text());
+            var stnLngText = $.trim($("#qsoDrawerBody #station_long").text());
+            var stnCall = $.trim($("#qsoDrawerBody #station_call").text());
+            var stnLat = stnLatText !== '' ? parseFloat(stnLatText) : NaN;
+            var stnLng = stnLngText !== '' ? parseFloat(stnLngText) : NaN;
+
+            if (!isNaN(stnLat) && !isNaN(stnLng) && (Math.abs(stnLat - latVal) > 0.001 || Math.abs(stnLng - lngVal) > 0.001)) {
+                L.circleMarker([stnLat, stnLng], {
+                    radius: 5,
+                    color: '#0d6efd',
+                    fillColor: '#0d6efd',
+                    fillOpacity: 0.9,
+                    weight: 2
+                }).addTo(drawerMap).bindPopup(stnCall || 'My QTH');
+
+                var pathOpts = {
+                    weight: 2.2,
+                    opacity: 0.78,
+                    color: '#0d6efd',
+                    dashArray: '5, 5',
+                    steps: 40
+                };
+                if (typeof L.geodesic === 'function') {
+                    L.geodesic([[stnLat, stnLng], [latVal, lngVal]], pathOpts).addTo(drawerMap);
+                } else {
+                    L.polyline([[stnLat, stnLng], [latVal, lngVal]], pathOpts).addTo(drawerMap);
+                }
+
+                fitBoundsObj.extend([stnLat, stnLng]);
+                hasMultiBounds = true;
+            }
+
+            if (hasMultiBounds) {
+                drawerMap.fitBounds(fitBoundsObj.pad(0.18), { maxZoom: 8 });
+            }
+
+            setTimeout(function() {
+                if (drawerMap) {
+                    drawerMap.invalidateSize();
+                }
+            }, 260);
+        }
+
+        window.closeQsoDrawer = function() {
+            var inst = getDrawerInstance();
+            if (inst) {
+                inst.hide();
+            }
+        };
+
+        window.getActiveQsoDrawerId = function() {
+            return activeQsoId;
+        };
+
+        window.isQsoDrawerOpen = function() {
+            var el = getDrawerEl();
+            return !!(el && el.classList.contains('show'));
+        };
+
+        window.openQsoDrawerEdit = function(id, html, onReady) {
+            var parsedId = parseInt(id, 10);
+            var drawerEl = getDrawerEl();
+            var bodyEl = document.getElementById('qsoDrawerBody');
+            var inst = getDrawerInstance();
+            if (!drawerEl || !bodyEl || !inst) {
+                return false;
+            }
+
+            openedEditDirectly = !drawerEl.classList.contains('show');
+            activeQsoId = parsedId;
+            highlightActiveRow(parsedId);
+            destroyDrawerMap();
+
+            var $parsed = $('<div>').html(html);
+            var editCall = $.trim($parsed.find('.qso-edit-wrap').attr('data-qso-callsign') || $parsed.find('#callsign').val() || '');
+            var titleText = editCall ? ('Editing ' + editCall) : 'Editing QSO';
+
+            setDrawerHeaderMode('edit', titleText);
+            $(bodyEl).removeClass('is-loading').html(html);
+
+            // Wire Cancel button in edit_ajax.php to return to view mode or close drawer
+            $(bodyEl).find('.qso-edit-footer [data-bs-dismiss="modal"]').removeAttr('data-bs-dismiss').on('click', function(e) {
+                e.preventDefault();
+                if (openedEditDirectly) {
+                    window.closeQsoDrawer();
+                } else if (activeQsoId) {
+                    window.displayQso(activeQsoId);
+                }
+            });
+
+            if (!drawerEl.classList.contains('show')) {
+                inst.show();
+            }
+
+            var bodyContainer = drawerEl.querySelector('.qso-drawer-body');
+            if (bodyContainer) {
+                bodyContainer.scrollTop = 0;
+            }
+
+            if (typeof onReady === 'function') {
+                onReady('#qsoDrawerBody');
+            }
+            return true;
+        };
+
+        window.displayQso = function(id) {
+            var parsedId = parseInt(id, 10);
+            var baseURL = "<?php echo base_url(); ?>";
+            var drawerEl = getDrawerEl();
+            var bodyEl = document.getElementById('qsoDrawerBody');
+            var footerEl = document.getElementById('qsoDrawerFooter');
+            var inst = getDrawerInstance();
+
+            if (!drawerEl || !bodyEl || !inst) {
+                return;
+            }
+
+            openedEditDirectly = false;
+            activeQsoId = parsedId;
+            setDrawerHeaderMode('view');
+            highlightActiveRow(parsedId);
+            updateDrawerNavState();
+
+            if (activeXhr && activeXhr.readyState !== 4) {
+                activeXhr.abort();
+            }
+
+            if (!drawerEl.classList.contains('show')) {
+                bodyEl.innerHTML = '<div class="qso-drawer-loading d-flex align-items-center justify-content-center py-5 text-muted"><div class="spinner-border spinner-border-sm me-2" role="status"></div><span>Loading QSO&hellip;</span></div>';
+                if (footerEl) {
+                    footerEl.innerHTML = '';
+                    footerEl.classList.add('d-none');
+                }
+                inst.show();
+            } else {
+                bodyEl.classList.add('is-loading');
+            }
+
+            activeXhr = $.ajax({
+                url: baseURL + 'index.php/logbook/view/' + parsedId,
+                type: 'post',
+                success: function(html) {
+                    destroyDrawerMap();
+                    $(bodyEl).removeClass('is-loading').html(html);
+
+                    var qsoid = $("#qsoDrawerBody #qsoid").text() || parsedId;
+                    $("#qsoDrawerBody .editButton").html(
+                        '<a class="btn btn-sm btn-primary" id="edit_qso" href="javascript:qso_edit(' + qsoid + ')"><i class="fas fa-edit me-1"></i><?php echo lang('general_edit_qso'); ?></a>'
+                    );
+
+                    // Pin the QSO action bar into the sticky drawer footer
+                    if (footerEl) {
+                        var actionsBar = bodyEl.querySelector('.qso-view-actions');
+                        footerEl.innerHTML = '';
+                        if (actionsBar) {
+                            footerEl.appendChild(actionsBar);
+                            footerEl.classList.remove('d-none');
+                        } else {
+                            footerEl.classList.add('d-none');
+                        }
+                    }
+
+                    var bodyContainer = drawerEl.querySelector('.qso-drawer-body');
+                    if (bodyContainer) {
+                        bodyContainer.scrollTop = 0;
+                    }
+
+                    initDrawerMap();
+                },
+                error: function(xhr, status) {
+                    if (status === 'abort') {
+                        return;
+                    }
+                    $(bodyEl).removeClass('is-loading').html(
+                        '<div class="p-4"><div class="alert alert-danger mb-0">Unable to load QSO details. Please try again.</div></div>'
+                    );
+                }
+            });
+        };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            var drawerEl = getDrawerEl();
+            if (!drawerEl) {
+                return;
+            }
+
+            var prevBtn = document.getElementById('qsoDrawerPrevBtn');
+            var nextBtn = document.getElementById('qsoDrawerNextBtn');
+            var backBtn = document.getElementById('qsoDrawerBackBtn');
+            if (prevBtn) {
+                prevBtn.addEventListener('click', function() {
+                    this.blur();
+                    stepQsoDrawer(-1);
+                });
+            }
+            if (nextBtn) {
+                nextBtn.addEventListener('click', function() {
+                    this.blur();
+                    stepQsoDrawer(1);
+                });
+            }
+            if (backBtn) {
+                backBtn.addEventListener('click', function() {
+                    this.blur();
+                    if (activeQsoId) {
+                        window.displayQso(activeQsoId);
+                    }
+                });
+            }
+
+            drawerEl.addEventListener('shown.bs.offcanvas', function() {
+                if (drawerMap) {
+                    drawerMap.invalidateSize();
+                }
+            });
+
+            drawerEl.addEventListener('hidden.bs.offcanvas', function() {
+                destroyDrawerMap();
+                clearActiveRowHighlight();
+                activeQsoId = null;
+                drawerMode = 'view';
+                openedEditDirectly = false;
+                var footerEl = document.getElementById('qsoDrawerFooter');
+                if (footerEl) {
+                    footerEl.innerHTML = '';
+                    footerEl.classList.add('d-none');
+                }
+                if (typeof restoreQsoActionsMenus === 'function') {
+                    restoreQsoActionsMenus();
+                }
+            });
+
+            document.body.addEventListener('htmx:afterSwap', function() {
+                if (activeQsoId && drawerEl.classList.contains('show')) {
+                    highlightActiveRow(activeQsoId);
+                    updateDrawerNavState();
+                }
+            });
+
+            document.addEventListener('keydown', function(e) {
+                if (!activeQsoId || !drawerEl.classList.contains('show')) {
+                    return;
+                }
+                if (document.querySelector('.modal.show')) {
+                    return;
+                }
+                var tag = document.activeElement ? document.activeElement.tagName : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (document.activeElement && document.activeElement.isContentEditable)) {
+                    return;
+                }
+                if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    stepQsoDrawer(-1);
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    stepQsoDrawer(1);
+                }
+            });
+        });
+    })();
+</script>
+
+
+<?php if ($this->uri->segment(1) == "awards") { ?>
+<script>
+(function() {
+    if (window.__cloudlogAwardsHtmxInit) {
+        return;
+    }
+    window.__cloudlogAwardsHtmxInit = true;
+
+    function enhanceAwardForms() {
+        if (typeof htmx === 'undefined') {
+            return;
+        }
+        var containers = document.querySelectorAll('.container.awards-page');
+        for (var i = 0; i < containers.length; i++) {
+            var forms = containers[i].querySelectorAll('form[method="post"], form[method="POST"]');
+            for (var j = 0; j < forms.length; j++) {
+                var form = forms[j];
+                var action = (form.getAttribute('action') || '').trim();
+                if (!action || action.indexOf('/awards/') === -1) {
+                    continue;
+                }
+                if (action.indexOf('counties_fix') !== -1 || action.indexOf('export') !== -1 || form.hasAttribute('hx-post') || form.hasAttribute('onsubmit')) {
+                    continue;
+                }
+                form.setAttribute('hx-post', action);
+                form.setAttribute('hx-select', '.container.awards-page');
+                form.setAttribute('hx-target', 'closest .container.awards-page');
+                form.setAttribute('hx-swap', 'outerHTML');
+                htmx.process(form);
+            }
+        }
+    }
+
+    function reinitAwardTables() {
+        if (typeof $.fn.DataTable !== 'function') {
+            return;
+        }
+        ['.tabledxcc', '.tablewaja', '.tableiota'].forEach(function(sel) {
+            $(sel).each(function() {
+                if (!$.fn.DataTable.isDataTable(this)) {
+                    $(this).DataTable({
+                        pageLength: 25,
+                        responsive: false,
+                        ordering: false,
+                        scrollY: '400px',
+                        scrollCollapse: true,
+                        paging: false,
+                        scrollX: true,
+                        language: { url: getDataTablesLanguageUrl() },
+                        dom: 'Bfrtip',
+                        buttons: ['csv']
+                    });
+                }
+            });
+        });
+        $('.tablesummary').each(function() {
+            if (!$.fn.DataTable.isDataTable(this)) {
+                $(this).DataTable({
+                    info: false,
+                    searching: false,
+                    ordering: false,
+                    paging: false,
+                    language: { url: getDataTablesLanguageUrl() },
+                    dom: 'Bfrtip',
+                    buttons: ['csv']
+                });
+            }
+        });
+        if (typeof isDarkModeTheme === 'function' && isDarkModeTheme()) {
+            $('.buttons-csv').css('color', 'white');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', enhanceAwardForms);
+    document.body.addEventListener('htmx:afterSwap', function(e) {
+        if (e.detail && e.detail.target && e.detail.target.classList && e.detail.target.classList.contains('awards-page')) {
+            enhanceAwardForms();
+            reinitAwardTables();
+        }
+    });
+})();
+</script>
+<?php } ?>
 
 <?php if ($this->uri->segment(2) == "dxcc") { ?>
     <script>
@@ -2245,8 +2855,32 @@ $(document).ready(function() {
                     $(".edit-dialog").modal('hide');
                     $(".qso-dialog").modal('hide');
                 }
-                <?php if ($this->uri->segment(1) != "search" && $this->uri->segment(2) != "filter" && $this->uri->segment(1) != "qso" && $this->uri->segment(1) != "logbookadvanced") { ?>location.reload();
-            <?php } ?>
+                var editedId = (typeof getActiveQsoDrawerId === 'function') ? getActiveQsoDrawerId() : null;
+                var dashboardLogbookEl = document.getElementById('logbook_display_component');
+                if (typeof htmx !== 'undefined' && dashboardLogbookEl && dashboardLogbookEl.getAttribute('hx-get')) {
+                    htmx.ajax('GET', dashboardLogbookEl.getAttribute('hx-get'), { target: '#logbook_display_component' });
+                    var kpiEl = document.getElementById('dashboard_kpi_cards');
+                    if (kpiEl && kpiEl.getAttribute('hx-get')) {
+                        htmx.ajax('GET', kpiEl.getAttribute('hx-get'), { target: '#dashboard_kpi_cards' });
+                    }
+                    if (editedId && typeof isQsoDrawerOpen === 'function' && isQsoDrawerOpen()) {
+                        displayQso(editedId);
+                    }
+                    if (typeof window.cloudlogToast === 'function') {
+                        window.cloudlogToast('QSO changes saved', 'success');
+                    }
+                } else {
+                <?php if ($this->uri->segment(1) != "search" && $this->uri->segment(2) != "filter" && $this->uri->segment(1) != "qso" && $this->uri->segment(1) != "logbookadvanced") { ?>
+                    location.reload();
+                <?php } else { ?>
+                    if (editedId && typeof isQsoDrawerOpen === 'function' && isQsoDrawerOpen()) {
+                        displayQso(editedId);
+                    }
+                    if (typeof window.cloudlogToast === 'function') {
+                        window.cloudlogToast('QSO changes saved', 'success');
+                    }
+                <?php } ?>
+                }
             },
             error: function(xhr, status, error) {
                 console.log(xhr.responseText);

@@ -84,7 +84,7 @@ if ($timeline_array) {
                         <tbody>
                             <?php foreach ($timeline_array as $line) {
                                 $date_as_timestamp = strtotime($line->date);
-                                $escaped_call = htmlspecialchars((string) $line->callsign, ENT_QUOTES, 'UTF-8');
+                                $escaped_call = qso_callsign_html($line->callsign);
                                 $raw_grid = strtoupper(trim((string) $line->gridsquare));
                                 $grid4 = (strlen($raw_grid) >= 4 && preg_match('/^[A-R]{2}[0-9]{2}/', $raw_grid)) ? substr($raw_grid, 0, 4) : '';
                                 $alias_badges = '';
@@ -101,9 +101,9 @@ if ($timeline_array) {
                                     <td class="text-muted small"><?php echo $i++; ?></td>
                                     <td class="text-start fw-semibold">
                                         <?php if (!empty($line->qso_id)) { ?>
-                                            <a id="edit_qso" class="text-decoration-none" href="javascript:displayQso(<?php echo (int) $line->qso_id; ?>)"><?php echo str_replace('0', '&Oslash;', $escaped_call); ?></a><?php echo $alias_badges; ?>
+                                            <a id="edit_qso" class="text-decoration-none" href="javascript:displayQso(<?php echo (int) $line->qso_id; ?>)"><?php echo $escaped_call; ?></a><?php echo $alias_badges; ?>
                                         <?php } else { ?>
-                                            <?php echo str_replace('0', '&Oslash;', $escaped_call) . $alias_badges; ?>
+                                            <?php echo $escaped_call . $alias_badges; ?>
                                         <?php } ?>
                                     </td>
                                     <td class="small text-nowrap"><?php echo date($custom_date_format, $date_as_timestamp); ?></td>

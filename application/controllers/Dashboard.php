@@ -96,122 +96,143 @@ class Dashboard extends CI_Controller
 			$this->load->view('interface_assets/footer');
 		} else {
 
-			$this->load->model('vucc');
-
-			// Load cache driver for dashboard statistics caching (15 minutes)
-			$this->load->driver('cache', array('adapter' => 'file'));
-
-			// Create cache key based on user and active logbook
-			$cache_key = 'dashboard_stats_' . $this->session->userdata('user_id') . '_' . $this->session->userdata('active_station_logbook');
-			$cache_ttl = 900; // 15 minutes
-			
-			// Try to get QSO statistics from cache
-			$qso_stats = $this->cache->get($cache_key . '_qso');
-			if (!$qso_stats || !isset($qso_stats['prev_month_mtd_qsos'])) {
-				// Cache miss - query database
-				$qso_stats = $this->logbook_model->get_qso_statistics_consolidated($logbooks_locations_array);
-				$this->cache->save($cache_key . '_qso', $qso_stats, $cache_ttl);
-			}
-			$data['todays_qsos'] = $qso_stats['todays_qsos'];
-			$data['total_qsos'] = $qso_stats['total_qsos'];
-			$data['month_qsos'] = $qso_stats['month_qsos'];
-			$data['prev_month_mtd_qsos'] = $qso_stats['prev_month_mtd_qsos'];
-			$data['year_qsos'] = $qso_stats['year_qsos'];
-
-			// Try to get countries statistics from cache
-			$countries_stats = $this->cache->get($cache_key . '_countries');
-			if (!$countries_stats) {
-				// Cache miss - query database
-				$countries_stats = $this->logbook_model->get_countries_statistics_consolidated($logbooks_locations_array);
-				$this->cache->save($cache_key . '_countries', $countries_stats, $cache_ttl);
-			}
-			
-			$data['total_countries'] = $countries_stats['Countries_Worked'];
-			$data['total_countries_confirmed_paper'] = $countries_stats['Countries_Worked_QSL'];
-			$data['total_countries_confirmed_eqsl'] = $countries_stats['Countries_Worked_EQSL'];
-			$data['total_countries_confirmed_lotw'] = $countries_stats['Countries_Worked_LOTW'];
-			$current_countries = $countries_stats['Countries_Current'];
-
-			$data['dashboard_upcoming_dx_card'] = false;
-			$data['dashboard_qslcard_card'] = false;
-			$data['dashboard_eqslcard_card'] = false;
-			$data['dashboard_lotw_card'] = false;
-			$data['dashboard_vuccgrids_card'] = false;
-			$data['dashboard_hamsat_card'] = false;
-			$data['dashboard_map_greyline'] = true;
-			$data['dashboard_map_moon'] = false;
-
-			$options_map = $this->user_options_model->get_dashboard_options_map();
-
-			// Quick lookups instead of nested loops
-			$data['dashboard_upcoming_dx_card'] = isset($options_map['dashboard_upcoming_dx_card']['enabled']) && $options_map['dashboard_upcoming_dx_card']['enabled'] == 'true';
-			$data['dashboard_qslcard_card'] = isset($options_map['dashboard_qslcards_card']['enabled']) && $options_map['dashboard_qslcards_card']['enabled'] == 'true';
-			$data['dashboard_eqslcard_card'] = isset($options_map['dashboard_eqslcards_card']['enabled']) && $options_map['dashboard_eqslcards_card']['enabled'] == 'true';
-			$data['dashboard_lotw_card'] = isset($options_map['dashboard_lotw_card']['enabled']) && $options_map['dashboard_lotw_card']['enabled'] == 'true';
-			$data['dashboard_vuccgrids_card'] = isset($options_map['dashboard_vuccgrids_card']['enabled']) && $options_map['dashboard_vuccgrids_card']['enabled'] == 'true';
-			$data['dashboard_hamsat_card'] = isset($options_map['dashboard_hamsat_card']['enabled']) && $options_map['dashboard_hamsat_card']['enabled'] == 'true';
-			$data['dashboard_map_greyline'] = !isset($options_map['dashboard_map_greyline']['enabled']) || $options_map['dashboard_map_greyline']['enabled'] == 'true';
-			$data['dashboard_map_moon'] = isset($options_map['dashboard_map_moon']['enabled']) && $options_map['dashboard_map_moon']['enabled'] == 'true';
-
-			// Only load VUCC data if the card is actually enabled
-			if ($data['dashboard_vuccgrids_card']) {
-				// Try to get VUCC data from cache
-				$vucc_data = $this->cache->get($cache_key . '_vucc');
-				if (!$vucc_data) {
-					// Cache miss - query database
-					$vucc_data = array(
-						'vucc' => $this->vucc->fetchVuccSummary(),
-						'vuccSAT' => $this->vucc->fetchVuccSummary('SAT')
-					);
-					$this->cache->save($cache_key . '_vucc', $vucc_data, $cache_ttl);
-				}
-				$data['vucc'] = $vucc_data['vucc'];
-				$data['vuccSAT'] = $vucc_data['vuccSAT'];
-			}
-
-			// Try to get QSL statistics from cache
-			$QSLStatsBreakdownArray = $this->cache->get($cache_key . '_qsl');
-			if (!$QSLStatsBreakdownArray) {
-				// Cache miss - query database
-				$QSLStatsBreakdownArray = $this->logbook_model->get_QSLStats($logbooks_locations_array);
-				$this->cache->save($cache_key . '_qsl', $QSLStatsBreakdownArray, $cache_ttl);
-			}
-
-			$data['total_qsl_sent'] = $QSLStatsBreakdownArray['QSL_Sent'];
-			$data['total_qsl_rcvd'] = $QSLStatsBreakdownArray['QSL_Received'];
-			$data['total_qsl_requested'] = $QSLStatsBreakdownArray['QSL_Requested'];
-			$data['qsl_sent_today'] = $QSLStatsBreakdownArray['QSL_Sent_today'];
-			$data['qsl_rcvd_today'] = $QSLStatsBreakdownArray['QSL_Received_today'];
-			$data['qsl_requested_today'] = $QSLStatsBreakdownArray['QSL_Requested_today'];
-
-			$data['total_eqsl_sent'] = $QSLStatsBreakdownArray['eQSL_Sent'];
-			$data['total_eqsl_rcvd'] = $QSLStatsBreakdownArray['eQSL_Received'];
-			$data['eqsl_sent_today'] = $QSLStatsBreakdownArray['eQSL_Sent_today'];
-			$data['eqsl_rcvd_today'] = $QSLStatsBreakdownArray['eQSL_Received_today'];
-
-			$data['total_lotw_sent'] = $QSLStatsBreakdownArray['LoTW_Sent'];
-			$data['total_lotw_rcvd'] = $QSLStatsBreakdownArray['LoTW_Received'];
-			$data['lotw_sent_today'] = $QSLStatsBreakdownArray['LoTW_Sent_today'];
-			$data['lotw_rcvd_today'] = $QSLStatsBreakdownArray['LoTW_Received_today'];
-
-			$data['total_qrz_sent'] = $QSLStatsBreakdownArray['QRZ_Sent'];
-			$data['total_qrz_rcvd'] = $QSLStatsBreakdownArray['QRZ_Received'];
-			$data['qrz_sent_today'] = $QSLStatsBreakdownArray['QRZ_Sent_today'];
-			$data['qrz_rcvd_today'] = $QSLStatsBreakdownArray['QRZ_Received_today'];
-
+			$data = array_merge($data, $this->load_dashboard_stats($logbooks_locations_array));
 			$data['page_title'] = "Dashboard";
-
-			// Optimize DXCC calculation - get count directly instead of loading all records
-			$this->load->model('dxcc');
-			$total_dxcc_count = $this->dxcc->get_total_dxcc_count();
-			$data['total_dxcc_count'] = $total_dxcc_count;
-			$data['current_countries'] = $current_countries;
-			$data['total_countries_needed'] = max(0, $total_dxcc_count - $current_countries);
 
 			$this->load->view('interface_assets/header', $data);
 			$this->load->view('dashboard/index');
 			$this->load->view('interface_assets/footer');
 		}
+	}
+
+	public function kpi_cards_component() {
+		if ($this->user_model->validate_session() == 0) {
+			return;
+		}
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
+
+		$logbooks_locations_array = $this->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
+		$data = $this->load_dashboard_stats($logbooks_locations_array);
+		$this->load->view('components/dashboard_kpi_cards', $data);
+	}
+
+	private function load_dashboard_stats($logbooks_locations_array)
+	{
+		$data = array();
+
+		$this->load->model('vucc');
+
+		// Load cache driver for dashboard statistics caching (15 minutes)
+		$this->load->driver('cache', array('adapter' => 'file'));
+
+		// Create cache key based on user and active logbook
+		$cache_key = 'dashboard_stats_' . $this->session->userdata('user_id') . '_' . $this->session->userdata('active_station_logbook');
+		$cache_ttl = 900; // 15 minutes
+
+		// Try to get QSO statistics from cache
+		$qso_stats = $this->cache->get($cache_key . '_qso');
+		if (!$qso_stats || !isset($qso_stats['prev_month_mtd_qsos'])) {
+			// Cache miss - query database
+			$qso_stats = $this->logbook_model->get_qso_statistics_consolidated($logbooks_locations_array);
+			$this->cache->save($cache_key . '_qso', $qso_stats, $cache_ttl);
+		}
+		$data['todays_qsos'] = $qso_stats['todays_qsos'];
+		$data['total_qsos'] = $qso_stats['total_qsos'];
+		$data['month_qsos'] = $qso_stats['month_qsos'];
+		$data['prev_month_mtd_qsos'] = $qso_stats['prev_month_mtd_qsos'];
+		$data['year_qsos'] = $qso_stats['year_qsos'];
+
+		// Try to get countries statistics from cache
+		$countries_stats = $this->cache->get($cache_key . '_countries');
+		if (!$countries_stats) {
+			// Cache miss - query database
+			$countries_stats = $this->logbook_model->get_countries_statistics_consolidated($logbooks_locations_array);
+			$this->cache->save($cache_key . '_countries', $countries_stats, $cache_ttl);
+		}
+
+		$data['total_countries'] = $countries_stats['Countries_Worked'];
+		$data['total_countries_confirmed_paper'] = $countries_stats['Countries_Worked_QSL'];
+		$data['total_countries_confirmed_eqsl'] = $countries_stats['Countries_Worked_EQSL'];
+		$data['total_countries_confirmed_lotw'] = $countries_stats['Countries_Worked_LOTW'];
+		$current_countries = $countries_stats['Countries_Current'];
+
+		$data['dashboard_upcoming_dx_card'] = false;
+		$data['dashboard_qslcard_card'] = false;
+		$data['dashboard_eqslcard_card'] = false;
+		$data['dashboard_lotw_card'] = false;
+		$data['dashboard_vuccgrids_card'] = false;
+		$data['dashboard_hamsat_card'] = false;
+		$data['dashboard_map_greyline'] = true;
+		$data['dashboard_map_moon'] = false;
+
+		$options_map = $this->user_options_model->get_dashboard_options_map();
+
+		// Quick lookups instead of nested loops
+		$data['dashboard_upcoming_dx_card'] = isset($options_map['dashboard_upcoming_dx_card']['enabled']) && $options_map['dashboard_upcoming_dx_card']['enabled'] == 'true';
+		$data['dashboard_qslcard_card'] = isset($options_map['dashboard_qslcards_card']['enabled']) && $options_map['dashboard_qslcards_card']['enabled'] == 'true';
+		$data['dashboard_eqslcard_card'] = isset($options_map['dashboard_eqslcards_card']['enabled']) && $options_map['dashboard_eqslcards_card']['enabled'] == 'true';
+		$data['dashboard_lotw_card'] = isset($options_map['dashboard_lotw_card']['enabled']) && $options_map['dashboard_lotw_card']['enabled'] == 'true';
+		$data['dashboard_vuccgrids_card'] = isset($options_map['dashboard_vuccgrids_card']['enabled']) && $options_map['dashboard_vuccgrids_card']['enabled'] == 'true';
+		$data['dashboard_hamsat_card'] = isset($options_map['dashboard_hamsat_card']['enabled']) && $options_map['dashboard_hamsat_card']['enabled'] == 'true';
+		$data['dashboard_map_greyline'] = !isset($options_map['dashboard_map_greyline']['enabled']) || $options_map['dashboard_map_greyline']['enabled'] == 'true';
+		$data['dashboard_map_moon'] = isset($options_map['dashboard_map_moon']['enabled']) && $options_map['dashboard_map_moon']['enabled'] == 'true';
+
+		// Only load VUCC data if the card is actually enabled
+		if ($data['dashboard_vuccgrids_card']) {
+			// Try to get VUCC data from cache
+			$vucc_data = $this->cache->get($cache_key . '_vucc');
+			if (!$vucc_data) {
+				// Cache miss - query database
+				$vucc_data = array(
+					'vucc' => $this->vucc->fetchVuccSummary(),
+					'vuccSAT' => $this->vucc->fetchVuccSummary('SAT')
+				);
+				$this->cache->save($cache_key . '_vucc', $vucc_data, $cache_ttl);
+			}
+			$data['vucc'] = $vucc_data['vucc'];
+			$data['vuccSAT'] = $vucc_data['vuccSAT'];
+		}
+
+		// Try to get QSL statistics from cache
+		$QSLStatsBreakdownArray = $this->cache->get($cache_key . '_qsl');
+		if (!$QSLStatsBreakdownArray) {
+			// Cache miss - query database
+			$QSLStatsBreakdownArray = $this->logbook_model->get_QSLStats($logbooks_locations_array);
+			$this->cache->save($cache_key . '_qsl', $QSLStatsBreakdownArray, $cache_ttl);
+		}
+
+		$data['total_qsl_sent'] = $QSLStatsBreakdownArray['QSL_Sent'];
+		$data['total_qsl_rcvd'] = $QSLStatsBreakdownArray['QSL_Received'];
+		$data['total_qsl_requested'] = $QSLStatsBreakdownArray['QSL_Requested'];
+		$data['qsl_sent_today'] = $QSLStatsBreakdownArray['QSL_Sent_today'];
+		$data['qsl_rcvd_today'] = $QSLStatsBreakdownArray['QSL_Received_today'];
+		$data['qsl_requested_today'] = $QSLStatsBreakdownArray['QSL_Requested_today'];
+
+		$data['total_eqsl_sent'] = $QSLStatsBreakdownArray['eQSL_Sent'];
+		$data['total_eqsl_rcvd'] = $QSLStatsBreakdownArray['eQSL_Received'];
+		$data['eqsl_sent_today'] = $QSLStatsBreakdownArray['eQSL_Sent_today'];
+		$data['eqsl_rcvd_today'] = $QSLStatsBreakdownArray['eQSL_Received_today'];
+
+		$data['total_lotw_sent'] = $QSLStatsBreakdownArray['LoTW_Sent'];
+		$data['total_lotw_rcvd'] = $QSLStatsBreakdownArray['LoTW_Received'];
+		$data['lotw_sent_today'] = $QSLStatsBreakdownArray['LoTW_Sent_today'];
+		$data['lotw_rcvd_today'] = $QSLStatsBreakdownArray['LoTW_Received_today'];
+
+		$data['total_qrz_sent'] = $QSLStatsBreakdownArray['QRZ_Sent'];
+		$data['total_qrz_rcvd'] = $QSLStatsBreakdownArray['QRZ_Received'];
+		$data['qrz_sent_today'] = $QSLStatsBreakdownArray['QRZ_Sent_today'];
+		$data['qrz_rcvd_today'] = $QSLStatsBreakdownArray['QRZ_Received_today'];
+
+		// Optimize DXCC calculation - get count directly instead of loading all records
+		$this->load->model('dxcc');
+		$total_dxcc_count = $this->dxcc->get_total_dxcc_count();
+		$data['total_dxcc_count'] = $total_dxcc_count;
+		$data['current_countries'] = $current_countries;
+		$data['total_countries_needed'] = max(0, $total_dxcc_count - $current_countries);
+
+		return $data;
 	}
 
 	public function todays_qso_component() {

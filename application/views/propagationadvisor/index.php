@@ -37,7 +37,7 @@
           <select class="form-select" id="propagation-mode" name="mode">
             <option value=""><?php echo lang('general_word_all'); ?></option>
             <?php foreach ($modes as $mode) { ?>
-              <option value="<?php echo $mode->COL_MODE; ?>"><?php echo $mode->COL_MODE; ?></option>
+              <option value="<?php echo qso_attr($mode->COL_MODE); ?>"><?php echo qso_e($mode->COL_MODE); ?></option>
             <?php } ?>
           </select>
         </div>

@@ -179,7 +179,7 @@
 							</tr>
 						<?php } ?>
 						<tr id="hamsat-dash-empty-workable" style="display:none;">
-							<td colspan="3" class="text-muted text-center py-3">No workable passes right now.</td>
+							<td colspan="3" class="text-muted text-center py-3">No workable rovers right now.</td>
 						</tr>
 					<?php } ?>
 				</tbody>

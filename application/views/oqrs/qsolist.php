@@ -31,12 +31,12 @@ if ($qsos->result() != NULL) {
 
 	foreach ($qsos->result() as $qsl) {
 		echo '<tr id ="qsolist_'.$qsl->COL_PRIMARY_KEY.'">';
-		echo '<td style=\'text-align: center\'>' . $qsl->COL_CALL . '</td>';
+		echo '<td style=\'text-align: center\'>' . qso_callsign_html($qsl->COL_CALL) . '</td>';
 		echo '<td style=\'text-align: center\'>'; $timestamp = strtotime($qsl->COL_TIME_ON); echo date($custom_date_format, $timestamp); echo '</td>';
 		echo '<td style=\'text-align: center\'>'; $timestamp = strtotime($qsl->COL_TIME_ON); echo date('H:i', $timestamp); echo '</td>';
-		echo '<td style=\'text-align: center\'>'; echo $qsl->COL_SUBMODE==null?$qsl->COL_MODE:$qsl->COL_SUBMODE; echo '</td>';
-		echo '<td style=\'text-align: center\'>'; if($qsl->COL_SAT_NAME != null) { echo $qsl->COL_SAT_NAME; } else { echo strtolower($qsl->COL_BAND); }; echo '</td>';
-		echo '<td style=\'text-align: center\'><span class="badge text-bg-light">' . $qsl->station_callsign . '</span></td>';
+		echo '<td style=\'text-align: center\'>'; echo qso_e($qsl->COL_SUBMODE == null ? $qsl->COL_MODE : $qsl->COL_SUBMODE); echo '</td>';
+		echo '<td style=\'text-align: center\'>'; if($qsl->COL_SAT_NAME != null) { echo qso_e($qsl->COL_SAT_NAME); } else { echo qso_e(strtolower((string) $qsl->COL_BAND)); }; echo '</td>';
+		echo '<td style=\'text-align: center\'><span class="badge text-bg-light">' . qso_e($qsl->station_callsign) . '</span></td>';
 		echo '<td style=\'text-align: center\' class="qsl">';
 		echo '<span ';
 		if ($qsl->COL_QSL_SENT != "N") {
@@ -72,7 +72,7 @@ if ($qsos->result() != NULL) {
 				echo " (".lang('general_word_qslcard_direct').")";
 				break;
 			case "M":
-				echo " (".lang('general_word_qslcard_via').": ".($qsl->COL_QSL_VIA!="" ? $qsl->COL_QSL_VIA:"n/a").")";
+				echo " (".lang('general_word_qslcard_via').": ".qso_attr($qsl->COL_QSL_VIA != "" ? $qsl->COL_QSL_VIA : "n/a").")";
 				break;
 			case "E":
 				echo " (".lang('general_word_qslcard_electronic').")";

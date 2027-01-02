@@ -32,16 +32,16 @@
 			<?php  echo '<tr class="tr'.($i & 1).'">'; ?>
 			<td><?php $timestamp = strtotime($row->COL_TIME_ON); echo date('d/m/y', $timestamp); ?></td>
 			<td><?php $timestamp = strtotime($row->COL_TIME_ON); echo date('H:i', $timestamp); ?></td>
-			<td><a id="edit_qso" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo str_replace("0","&Oslash;",strtoupper($row->COL_CALL)); ?></a></td>
-			<td><?php echo $row->COL_SUBMODE==null?$row->COL_MODE:$row->COL_SUBMODE; ?></td>
-			<td><?php echo $row->COL_RST_SENT; ?> <?php if ($row->COL_STX_STRING) { ?><span class="label"><?php echo $row->COL_STX_STRING;?></span><?php } ?></td>
-			<td><?php echo $row->COL_RST_RCVD; ?> <?php if ($row->COL_SRX_STRING) { ?><span class="label"><?php echo $row->COL_SRX_STRING;?></span><?php } ?></td>
+			<td><a id="edit_qso" href="javascript:displayQso(<?php echo $row->COL_PRIMARY_KEY; ?>)"><?php echo qso_callsign_html($row->COL_CALL); ?></a></td>
+			<td><?php echo qso_e($row->COL_SUBMODE == null ? $row->COL_MODE : $row->COL_SUBMODE); ?></td>
+			<td><?php echo qso_e($row->COL_RST_SENT); ?> <?php if ($row->COL_STX_STRING) { ?><span class="label"><?php echo qso_e($row->COL_STX_STRING); ?></span><?php } ?></td>
+			<td><?php echo qso_e($row->COL_RST_RCVD); ?> <?php if ($row->COL_SRX_STRING) { ?><span class="label"><?php echo qso_e($row->COL_SRX_STRING); ?></span><?php } ?></td>
 			<?php if($row->COL_SAT_NAME != null) { ?>
-			<td><?php echo $row->COL_SAT_NAME; ?></td>
+			<td><?php echo qso_e($row->COL_SAT_NAME); ?></td>
 			<?php } else { ?>
-			<td><?php echo $row->COL_BAND; ?></td>
+			<td><?php echo qso_e($row->COL_BAND); ?></td>
 			<?php } ?>
-			<td><?php echo ucwords(strtolower(($row->COL_COUNTRY))); ?></td>
+			<td><?php echo qso_e(ucwords(strtolower((string) $row->COL_COUNTRY))); ?></td>
 			<?php if(($this->config->item('use_auth')) && ($this->session->userdata('user_type') >= 2)) { ?>
 			<td>
 				<span class="qsl-<?php echo ($row->COL_QSL_SENT=='Y')?'green':'red'?>">&#9650;</span>

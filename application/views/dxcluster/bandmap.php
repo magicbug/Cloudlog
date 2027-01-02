@@ -986,13 +986,14 @@ $bandmap_theme = ($this->optionslib->get_theme() === 'darkly') ? 'dark' : 'light
         function showTooltip(event, spot) {
             const tooltip = spotTooltip;
             const age = Math.floor((Date.now() - spot.receivedAt) / 60000);
-            
+            const esc = (v) => { const d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; };
+
             tooltip.innerHTML = `
-                <div><strong>${spot.dx}</strong></div>
-                <div>Frequency: ${spot.frequency} kHz</div>
-                <div>Spotter: ${spot.spotter}</div>
-                <div>Time: ${spot.time}Z</div>
-                <div>Comment: ${spot.comment}</div>
+                <div><strong>${esc(spot.dx)}</strong></div>
+                <div>Frequency: ${esc(spot.frequency)} kHz</div>
+                <div>Spotter: ${esc(spot.spotter)}</div>
+                <div>Time: ${esc(spot.time)}Z</div>
+                <div>Comment: ${esc(spot.comment)}</div>
                 <div>Age: ${age} min ago</div>
             `;
             

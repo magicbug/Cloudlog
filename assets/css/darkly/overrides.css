@@ -658,6 +658,157 @@ kbd {
 	text-shadow: none;
 }
 
+/* Inline QSO Slide-Over Drawer Dark Mode */
+.qso-drawer.offcanvas-end {
+	background-color: #252525;
+	color: #f1f3f5;
+	border-left-color: rgba(255, 255, 255, 0.15);
+	box-shadow: -12px 0 42px rgba(0, 0, 0, 0.55);
+}
+
+.qso-drawer-header {
+	background-color: #1e1e1e;
+	border-bottom-color: rgba(255, 255, 255, 0.13);
+}
+
+.qso-drawer-footer {
+	background-color: #1e1e1e;
+	border-top-color: rgba(255, 255, 255, 0.13);
+}
+
+.qso-drawer-nav-btn:focus:not(:focus-visible),
+.qso-drawer-back-btn:focus:not(:focus-visible) {
+	color: #adb5bd;
+}
+
+.qso-drawer-title {
+	color: #adb5bd;
+}
+
+.qso-drawer-header .btn-close {
+	filter: none;
+	opacity: 0.8;
+}
+
+.qso-drawer-header .btn-close:hover {
+	opacity: 1;
+}
+
+.qso-drawer-active-row > td {
+	background-color: rgba(122, 179, 239, 0.14) !important;
+}
+
+.qso-drawer-active-row > td:first-child {
+	box-shadow: inset 3px 0 0 #7ab3ef;
+}
+
+/* Global Command Palette Dark Mode */
+.cmdp-content {
+	background-color: #252525;
+	color: #f1f3f5;
+	border-color: rgba(255, 255, 255, 0.15);
+	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.cmdp-input-wrap,
+.cmdp-footer {
+	border-color: rgba(255, 255, 255, 0.12);
+}
+
+.cmdp-footer {
+	background-color: #1e1e1e;
+}
+
+.cmdp-input {
+	color: #f1f3f5;
+}
+
+.cmdp-item.is-selected {
+	background-color: rgba(122, 179, 239, 0.16);
+}
+
+.cmdp-item.is-selected .cmdp-item-icon {
+	background-color: rgba(122, 179, 239, 0.22);
+	color: #7ab3ef;
+}
+
+.cmdp-item-icon,
+.cmdp-cat,
+.nav-cmdp-kbd,
+.cmdp-esc-kbd {
+	background-color: #1e1e1e;
+	border-color: rgba(255, 255, 255, 0.14);
+	color: #adb5bd;
+}
+
+/* Consistent Bootstrap 5 Component Polish — Dark Mode */
+.cloudlog-toast {
+	background-color: #252525;
+	color: #f1f3f5;
+	border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+.cloudlog-toast .btn-close {
+	filter: none;
+	opacity: 0.8;
+}
+
+.cloudlog-toast .btn-close:hover {
+	opacity: 1;
+}
+
+.bootstrap-dialog .modal-content {
+	background-color: #252525;
+	color: #f1f3f5;
+	border-color: rgba(255, 255, 255, 0.15);
+	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.selectize-control .selectize-input,
+.selectize-control .selectize-input.full {
+	background-color: #1e1e1e;
+	border-color: rgba(255, 255, 255, 0.18);
+	color: #f1f3f5;
+}
+
+.selectize-control .selectize-input > input {
+	color: #f1f3f5;
+}
+
+.selectize-dropdown {
+	background-color: #252525;
+	border-color: rgba(255, 255, 255, 0.18);
+	color: #f1f3f5;
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.selectize-dropdown .active {
+	background-color: rgba(122, 179, 239, 0.2);
+	color: #ffffff;
+}
+
+.ql-toolbar.ql-snow,
+.ql-container.ql-snow,
+.note-editor.note-frame {
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+.ql-toolbar.ql-snow {
+	background-color: #1e1e1e;
+}
+
+.ql-snow .ql-stroke {
+	stroke: #ced4da;
+}
+
+.ql-snow .ql-fill {
+	fill: #ced4da;
+}
+
+.ql-snow .ql-picker {
+	color: #ced4da;
+}
+
 .qso-modal-callsign {
 	color: #ffffff;
 }
@@ -683,10 +834,15 @@ kbd {
 .qso-lookup-pill,
 .qso-sig-pill,
 .qso-qsl-tile,
-.qso-meta-box {
+.qso-meta-box,
+.qso-core-cell {
 	background-color: #1e1e1e;
 	border-color: rgba(255, 255, 255, 0.13);
 	color: #f1f3f5;
+}
+
+.qso-core-label {
+	color: #adb5bd;
 }
 
 .qso-lookup-pill {

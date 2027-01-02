@@ -225,14 +225,14 @@ class eqsl extends CI_Controller
 						}
 						$rows .= "<td>" . date($custom_date_format, $timestamp) . "</td>";
 						$rows .= "<td>" . date('H:i', $timestamp) . "</td>";
-						$rows .= "<td>" . str_replace("0", "&Oslash;", $qsl['COL_CALL']) . "</td>";
-						$rows .= "<td>" . $qsl['COL_MODE'] . "</td>";
+						$rows .= "<td>" . qso_callsign_html($qsl['COL_CALL']) . "</td>";
+						$rows .= "<td>" . qso_e($qsl['COL_MODE']) . "</td>";
 						if (isset($qsl['COL_SUBMODE'])) {
-							$rows .= "<td>" . $qsl['COL_SUBMODE'] . "</td>";
+							$rows .= "<td>" . qso_e($qsl['COL_SUBMODE']) . "</td>";
 						} else {
 							$rows .= "<td></td>";
 						}
-						$rows .= "<td>" . $qsl['COL_BAND'] . "</td>";
+						$rows .= "<td>" . qso_e($qsl['COL_BAND']) . "</td>";
 						$rows .= "<td>" . $status . "</td>";
 						$rows .= "</tr>";
 					}
@@ -265,14 +265,14 @@ class eqsl extends CI_Controller
 					}
 					$rows .= "<td>" . date($custom_date_format, $timestamp) . "</td>";
 					$rows .= "<td>" . date('H:i', $timestamp) . "</td>";
-					$rows .= "<td>" . str_replace("0", "&Oslash;", $qsl['COL_CALL']) . "</td>";
-					$rows .= "<td>" . $qsl['COL_MODE'] . "</td>";
+					$rows .= "<td>" . qso_callsign_html($qsl['COL_CALL']) . "</td>";
+					$rows .= "<td>" . qso_e($qsl['COL_MODE']) . "</td>";
 					if (isset($qsl['COL_SUBMODE'])) {
-						$rows .= "<td>" . $qsl['COL_SUBMODE'] . "</td>";
+						$rows .= "<td>" . qso_e($qsl['COL_SUBMODE']) . "</td>";
 					} else {
 						$rows .= "<td></td>";
 					}
-					$rows .= "<td>" . $qsl['COL_BAND'] . "</td>";
+					$rows .= "<td>" . qso_e($qsl['COL_BAND']) . "</td>";
 					$rows .= "<td>" . $status . "</td>";
 					$rows .= "</tr>";
 				}
@@ -654,15 +654,15 @@ class eqsl extends CI_Controller
 			$table .= "<td>" . $this->format_eqsl_qso_date($custom_date_format, $qsl['COL_TIME_ON'] ?? '') . "</td>";
 			$table .= "<td>" . $this->format_eqsl_qso_time($qsl['COL_TIME_ON'] ?? '') . "</td>";
 			$callsign = strtoupper((string) ($qsl['COL_CALL'] ?? ''));
-			$table .= "<td><a href=\"javascript:displayQso(" . (int) $qsl['COL_PRIMARY_KEY'] . ")\">" . str_replace("0", "&Oslash;", $callsign) . "</a></td>";
-			$table .= "<td>" . $qsl['COL_MODE'] . "</td>";
+			$table .= "<td><a href=\"javascript:displayQso(" . (int) $qsl['COL_PRIMARY_KEY'] . ")\">" . qso_callsign_html($callsign) . "</a></td>";
+			$table .= "<td>" . qso_e($qsl['COL_MODE']) . "</td>";
 
 			if (isset($qsl['COL_SUBMODE'])) {
-				$table .= "<td>" . $qsl['COL_SUBMODE'] . "</td>";
+				$table .= "<td>" . qso_e($qsl['COL_SUBMODE']) . "</td>";
 			} else {
 				$table .= "<td></td>";
 			}
-			$table .= "<td>" . $qsl['COL_BAND'] . "</td>";
+			$table .= "<td>" . qso_e($qsl['COL_BAND']) . "</td>";
 			$table .= "<td>" . htmlspecialchars((string) ($qsl['eqslqthnickname'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td>";
 			$table .= "</tr>";
 		}
@@ -708,12 +708,17 @@ class eqsl extends CI_Controller
 
 	function image($id)
 	{
+		$this->load->model('user_model');
+		$this->load->model('logbook_model');
+		$id = (int) $id;
+		if (!$this->user_model->authorize(2) || !$this->logbook_model->check_qso_is_accessible($id)) {
+			show_404();
+		}
+
 		$this->load->library('electronicqsl');
 		$this->load->model('Eqsl_images');
 
 		if ($this->Eqsl_images->get_image($id) == "No Image") {
-			$this->load->model('logbook_model');
-			$this->load->model('user_model');
 			$qso_query = $this->logbook_model->get_qso($id);
 			$qso = $qso_query->row();
 			$qso_timestamp = strtotime($qso->COL_TIME_ON);

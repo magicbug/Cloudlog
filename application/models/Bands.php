@@ -377,7 +377,7 @@ class Bands extends CI_Model {
 		$clean_id = $this->security->xss_clean($id);
 
 		// Delete Mode
-		$this->db->delete('bandxuser', array('id' => $clean_id));
+		$this->db->delete('bandxuser', array('id' => $clean_id, 'userid' => (int) $this->session->userdata('user_id')));
 	}
 
 	function saveBand($id, $band) {
@@ -464,7 +464,7 @@ class Bands extends CI_Model {
 
 		// get all worked slots from database
 		$data = $this->db->query(
-			"SELECT distinct LOWER(`COL_BAND`) as `COL_BAND` FROM `".$this->config->item('table_name')."` WHERE station_id = ? AND COL_PROP_MODE != \"SAT\"",
+			"SELECT distinct LOWER(`COL_BAND`) as `COL_BAND` FROM `".$this->config->item('table_name')."` WHERE station_id = ? AND coalesce(COL_PROP_MODE, '') != \"SAT\"",
 			array($station_id)
 		);
 		$worked_slots = array();

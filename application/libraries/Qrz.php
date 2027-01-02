@@ -14,7 +14,7 @@ class Qrz {
 	// Return session key
 	public function session($username, $password) {
 		// URL to the XML Source
-		$xml_feed_url = 'http://xmldata.qrz.com/xml/current/?username='.$username.';password='.urlencode($password).';agent=cloudlog';
+		$xml_feed_url = 'https://xmldata.qrz.com/xml/current/?username='.$username.';password='.urlencode($password).';agent=cloudlog';
 		$xml = $this->fetch($xml_feed_url);
 		if ($xml === false) {
 			return '';
@@ -45,7 +45,7 @@ class Qrz {
 
 	public function search($callsign, $key, $use_fullname = false)
 	{
-		$xml_feed_url = 'http://xmldata.qrz.com/xml/current/?s=' . $key . ';callsign=' . $callsign . '';
+		$xml_feed_url = 'https://xmldata.qrz.com/xml/current/?s=' . $key . ';callsign=' . $callsign . '';
 		$xml_raw = $this->fetch($xml_feed_url);
 		if ($xml_raw === false) {
 			return array('error' => 'request_failed');

@@ -12,7 +12,7 @@
 
 	<?php
 	$uri_seg1 = $this->uri->segment(1);
-	$load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'map', 'search', 'activators', 'activatorsmap', 'emeinitials'], true)
+	$load_leaflet = in_array($uri_seg1, [NULL, '', 'dashboard', 'logbook', 'logbookadvanced', 'gridmap', 'activated_gridmap', 'qso', 'cockpit', 'map', 'search', 'activators', 'activatorsmap', 'emeinitials', 'yearinreview'], true)
 		|| ($uri_seg1 == 'awards' && in_array($this->uri->segment(2), ['cq', 'iota', 'dxcc', 'ffma', 'gridmaster', 'wab', 'wae', 'waja', 'was', 'wpx', 'sota', 'pota', 'rac', 'rda', 'counties', 'vucc_band'], true));
 	$load_datatables = in_array($uri_seg1, ['accumulated', 'activated_gridmap', 'activated_grids', 'activators', 'awards', 'band', 'callhistory', 'contesting', 'distances', 'eqsl', 'gridmap', 'gridsquares', 'logbookadvanced', 'logbooks', 'mode', 'mostworked', 'oqrs', 'plugin_awards', 'qsl', 'qslprint', 'qso', 'search', 'station', 'statistics', 'timeline'], true);
 	$load_selectize = in_array($uri_seg1, ['qso', 'station'], true);
@@ -80,7 +80,7 @@
 	<link rel="icon" href="<?php echo base_url(); ?>favicon.ico">
 
 	<title><?php if (isset($page_title)) {
-				echo $page_title;
+				echo htmlspecialchars((string) $page_title, ENT_QUOTES, 'UTF-8');
 			} ?> - Cloudlog</title>
 </head>
 
@@ -111,9 +111,9 @@
 	$nav_seg2 = (string) $this->uri->segment(2);
 
 	$nav_is_logbook = in_array($nav_seg1, ['logbook', 'logbookadvanced', 'qsl', 'eqsl', 'sstv'], true);
-	$nav_is_qso = in_array($nav_seg1, ['qso', 'simplefle'], true) || ($nav_seg1 === 'contesting' && $nav_seg2 !== 'add');
+	$nav_is_qso = in_array($nav_seg1, ['qso', 'cockpit', 'simplefle'], true) || ($nav_seg1 === 'contesting' && $nav_seg2 !== 'add');
 	$nav_is_notes = ($nav_seg1 === 'notes');
-	$nav_is_analytics = in_array($nav_seg1, ['statistics', 'monthlyreport', 'gridmap', 'activated_gridmap', 'activators', 'activatorsmap', 'distances', 'dayswithqso', 'timeline', 'accumulated', 'timeplotter', 'mostworked', 'map', 'continents', 'emeinitials'], true);
+	$nav_is_analytics = in_array($nav_seg1, ['statistics', 'monthlyreport', 'yearinreview', 'gridmap', 'activated_gridmap', 'activators', 'activatorsmap', 'distances', 'dayswithqso', 'timeline', 'accumulated', 'timeplotter', 'mostworked', 'map', 'continents', 'emeinitials'], true);
 	$nav_is_awards = in_array($nav_seg1, ['awards', 'award'], true);
 	$nav_is_tools = in_array($nav_seg1, ['propagationadvisor', 'dxcluster', 'workabledxcc', 'hamsat'], true);
 	$nav_is_admin = in_array($nav_seg1, ['user', 'options', 'mode', 'themes', 'update', 'maintenance', 'cronmanager', 'plugins', 'debug'], true)
@@ -199,6 +199,7 @@
 							<div class="dropdown-menu" aria-labelledby="navQsoDesktop">
 								<h6 class="dropdown-header"><?php echo lang('menu_qso'); ?></h6>
 								<a class="dropdown-item" href="<?php echo site_url('qso?manual=0'); ?>" title="Log Live QSOs"><i class="fas fa-pencil-alt"></i> <?php echo lang('menu_live_qso'); ?></a>
+								<a class="dropdown-item" href="<?php echo site_url('cockpit'); ?>" title="Unified Live Operating Cockpit"><i class="fas fa-sliders-h"></i> Cockpit</a>
 								<a class="dropdown-item" href="<?php echo site_url('contesting?manual=0'); ?>" title="Contest QSOs"><i class="fas fa-trophy"></i> <?php echo lang('menu_live_contest_logging'); ?></a>
 								<a class="dropdown-item" href="<?php echo site_url('simplefle'); ?>" title="Simple Fast Log Entry"><i class="fas fa-edit"></i> <?php echo lang('menu_fast_log_entry'); ?></a>
 							</div>
@@ -220,6 +221,7 @@
 										<h6 class="dropdown-header">Reports &amp; Trends</h6>
 										<a class="dropdown-item" href="<?php echo site_url('statistics'); ?>" title="Statistics"><i class="fas fa-chart-pie"></i> <?php echo lang('menu_statistics'); ?></a>
 										<a class="dropdown-item" href="<?php echo site_url('monthlyreport'); ?>" title="Monthly Report"><i class="fas fa-calendar-alt"></i> Monthly Report</a>
+										<a class="dropdown-item" href="<?php echo site_url('yearinreview'); ?>" title="Year in Review / Shack Wrapped"><i class="fas fa-award"></i> Year in Review</a>
 										<a class="dropdown-item" href="<?php echo site_url('timeline'); ?>" title="Timeline"><i class="fas fa-stream"></i> <?php echo lang('menu_timeline'); ?></a>
 										<a class="dropdown-item" href="<?php echo site_url('accumulated'); ?>" title="Accumulated Statistics"><i class="fas fa-chart-line"></i> <?php echo lang('menu_accumulated_statistics'); ?></a>
 										<a class="dropdown-item" href="<?php echo site_url('dayswithqso'); ?>" title="Days with QSOs"><i class="fas fa-chart-area"></i> <?php echo lang('menu_days_with_qsos'); ?></a>
@@ -400,8 +402,13 @@
 					<?php } ?>
 				</ul>
 
-				<!-- Right Utility Cluster: Search + Admin + User + Extras -->
+				<!-- Right Utility Cluster: Search + Command Palette + Admin + User + Extras -->
 				<div class="nav-utilities d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-2 mt-lg-0">
+					<?php if ($nav_is_logged_in) { ?>
+						<button type="button" id="navCmdPaletteBtn" class="btn btn-sm btn-outline-secondary nav-cmdp-trigger d-none d-lg-inline-flex align-items-center justify-content-center" title="Command Palette (Ctrl+K)" aria-label="Open Command Palette (Ctrl+K)">
+							<i class="fas fa-terminal fa-xs"></i>
+						</button>
+					<?php } ?>
 					<?php if ($this->session->userdata('user_quicklog') == 1) { ?>
 						<script>
 							function submitForm(action) {
@@ -437,17 +444,17 @@
 								}
 							</script>
 						<?php } ?>
-						<form id="quicklog-form" class="nav-search-form" onsubmit="return false;">
+						<form id="quicklog-form" class="nav-search-form" onsubmit="return false;" autocomplete="off">
 							<div class="input-group input-group-sm nav-search-group">
-								<input class="form-control" id="nav-bar-search-input" type="text" name="callsign" placeholder="<?php echo lang('menu_search_text_quicklog'); ?>" aria-label="Quicklog" onkeypress="handleKeyPress(event)">
+								<input class="form-control" id="nav-bar-search-input" type="text" name="callsign" placeholder="<?php echo lang('menu_search_text_quicklog'); ?>" aria-label="Quicklog" autocomplete="off" onkeypress="handleKeyPress(event)">
 								<button title="<?php echo lang('menu_search_button_qicksearch_log'); ?>" class="btn btn-outline-secondary" type="button" onclick="logQuicklog()"><i class="fas fa-plus"></i></button>
 								<button title="<?php echo lang('menu_search_button'); ?>" class="btn btn-outline-secondary" type="button" onclick="submitForm('search')"><i class="fas fa-search"></i></button>
 							</div>
 						</form>
 					<?php } else { ?>
-						<form method="get" class="nav-search-form" action="<?php echo site_url('search'); ?>">
+						<form method="get" class="nav-search-form" action="<?php echo site_url('search'); ?>" autocomplete="off">
 							<div class="input-group input-group-sm nav-search-group">
-								<input class="form-control" id="nav-bar-search-input" type="search" name="callsign" placeholder="<?php echo lang('menu_search_text'); ?>" aria-label="Search">
+								<input class="form-control" id="nav-bar-search-input" type="search" name="callsign" placeholder="<?php echo lang('menu_search_text'); ?>" aria-label="Search" autocomplete="off">
 								<button title="<?php echo lang('menu_search_button'); ?>" class="btn btn-outline-secondary" type="submit"><i class="fas fa-search"></i></button>
 							</div>
 						</form>
@@ -533,6 +540,7 @@
 
 										<div class="nav-mega-col">
 											<h6 class="dropdown-header">Sync &amp; Logbooks</h6>
+											<a class="dropdown-item" href="<?php echo site_url('synccenter'); ?>" title="Logbook Health &amp; Sync Centre"><i class="fas fa-heartbeat"></i> Logbook Health &amp; Sync Centre</a>
 											<a class="dropdown-item" href="<?php echo site_url('adif'); ?>" title="Amateur Data Interchange Format (ADIF) import / export"><i class="fas fa-sync-alt"></i> <?php echo lang('menu_adif_import_export'); ?></a>
 											<a class="dropdown-item" href="<?php echo site_url('lotw'); ?>" title="Synchronise with Logbook of the World (LoTW)"><i class="fas fa-sync"></i> <?php echo lang('menu_logbook_of_the_world'); ?></a>
 											<a class="dropdown-item" href="<?php echo site_url('eqsl/import'); ?>" title="eQSL import / export"><i class="fas fa-sync"></i> <?php echo lang('menu_eqsl_import_export'); ?></a>

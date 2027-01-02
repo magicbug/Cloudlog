@@ -74,6 +74,21 @@ class Logbook extends CI_Controller
 		// load the view
 		$data['page_title'] = "Logbook";
 
+		$is_htmx_table = (strtolower((string) $this->input->get_request_header('HX-Request')) === 'true')
+			&& ($this->input->get_request_header('HX-Target') === 'logbook-table-wrap');
+
+		if ($is_htmx_table) {
+			$page_rows = ($data['results'] && is_object($data['results'])) ? (int) $data['results']->num_rows() : 0;
+			$range_start = $page_rows > 0 ? ($data['offset'] + 1) : 0;
+			$range_end = $data['offset'] + $page_rows;
+			$this->load->view('view_log/partial/log_ajax', $data);
+			if ($data['total_qsos'] > 0 && $page_rows > 0) {
+				echo '<span id="logbook-header-range" hx-swap-oob="true" class="small fw-normal text-muted">Showing ' . number_format($range_start) . '&ndash;' . number_format($range_end) . ' of ' . number_format($data['total_qsos']) . '</span>';
+				echo '<span id="logbook-map-range" hx-swap-oob="true" class="badge text-bg-secondary fw-normal">Page: ' . number_format($range_start) . '&ndash;' . number_format($range_end) . '</span>';
+			}
+			return;
+		}
+
 		$this->load->view('interface_assets/header', $data);
 		$this->load->view('view_log/index');
 		$this->load->view('interface_assets/footer');
@@ -222,6 +237,7 @@ class Logbook extends CI_Controller
 			$return['bearing'] = $this->bearing($return['callsign_qra'], $measurement_base, $station_id);
 		}
 
+		header('Content-Type: application/json');
 		echo json_encode($return, JSON_PRETTY_PRINT);
 
 		return;
@@ -661,9 +677,13 @@ class Logbook extends CI_Controller
 		$data['primary_subdivision'] = $this->subdivisions->get_primary_subdivision_name($data['query']->result()[0]->COL_DXCC);
 		$data['secondary_subdivision'] = $this->subdivisions->get_secondary_subdivision_name($data['query']->result()[0]->COL_DXCC);
 		$data['max_upload'] = ini_get('upload_max_filesize');
-		$this->load->view('interface_assets/mini_header', $data);
-		$this->load->view('view_log/qso');
-		$this->load->view('interface_assets/footer');
+		if ($this->input->is_ajax_request()) {
+			$this->load->view('view_log/qso', $data);
+		} else {
+			$this->load->view('interface_assets/mini_header', $data);
+			$this->load->view('view_log/qso');
+			$this->load->view('interface_assets/footer');
+		}
 	}
 
 	function partial($id)
@@ -764,7 +784,7 @@ class Logbook extends CI_Controller
 
 				$html .= "<tr>";
 				$html .= "<td>" . date($custom_date_format, $timestamp) . date(' H:i', strtotime($row->COL_TIME_ON)) . "</td>";
-				$html .= "<td><a id='edit_qso' href='javascript:displayQso(" . $row->COL_PRIMARY_KEY . ");'>" . str_replace('0', '&Oslash;', strtoupper($row->COL_CALL)) . "</a></td>";
+				$html .= "<td><a id='edit_qso' href='javascript:displayQso(" . (int) $row->COL_PRIMARY_KEY . ");'>" . qso_callsign_html($row->COL_CALL) . "</a></td>";
 				$html .= $this->part_table_col($row, $this->session->userdata('user_column1') == "" ? 'Mode' : $this->session->userdata('user_column1'));
 				$html .= $this->part_table_col($row, $this->session->userdata('user_column2') == "" ? 'RSTS' : $this->session->userdata('user_column2'));
 				$html .= $this->part_table_col($row, $this->session->userdata('user_column3') == "" ? 'RSTR' : $this->session->userdata('user_column3'));

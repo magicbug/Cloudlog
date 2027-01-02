@@ -8,7 +8,7 @@ $(function () {
 
 	$note.summernote({
 		placeholder: 'Compose an epic...',
-		height: Math.max(480, Math.round(window.innerHeight * 0.55)),
+		minHeight: Math.max(480, Math.round(window.innerHeight * 0.55)),
 		dialogsInBody: true,
 		disableResizeEditor: false,
 		toolbar: [
@@ -31,6 +31,9 @@ $(function () {
 	}
 
 	$('#notes_add').on('submit', function () {
+		if ($note.summernote('codeview.isActivated')) {
+			$note.summernote('codeview.deactivate');
+		}
 		$note.val($note.summernote('code'));
 	});
 });

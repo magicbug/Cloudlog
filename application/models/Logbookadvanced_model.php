@@ -190,8 +190,17 @@ class Logbookadvanced_model extends CI_Model {
                 }
         }
 
-		if (($searchCriteria['ids'] ?? '') !== '') {
-			$conditions[] = "qsos.COL_PRIMARY_KEY in (".implode(",",$searchCriteria['ids']).")";
+		if (array_key_exists('ids', $searchCriteria)) {
+			$idList = $this->normalisePrimaryKeyList($searchCriteria['ids']);
+			if (empty($idList)) {
+				$conditions[] = '1=0';
+			} else {
+				$placeholders = implode(',', array_fill(0, count($idList), '?'));
+				$conditions[] = 'qsos.COL_PRIMARY_KEY IN (' . $placeholders . ')';
+				foreach ($idList as $id) {
+					$binding[] = $id;
+				}
+			}
 		}
 
 		$where = trim(implode(" AND ", $conditions));
@@ -258,8 +267,16 @@ class Logbookadvanced_model extends CI_Model {
 
     public function getQsosForAdif($ids, $user_id, $sortorder = null) : object {
 		$binding = [$user_id];
-        $conditions[] = "COL_PRIMARY_KEY in ?";
-        $binding[] = json_decode($ids, true);
+		$idList = $this->normalisePrimaryKeyList($ids);
+		if (empty($idList)) {
+			$conditions[] = '1=0';
+		} else {
+			$placeholders = implode(',', array_fill(0, count($idList), '?'));
+			$conditions[] = 'qsos.COL_PRIMARY_KEY IN (' . $placeholders . ')';
+			foreach ($idList as $id) {
+				$binding[] = $id;
+			}
+		}
 
 		$where = trim(implode(" AND ", $conditions));
 		if ($where != "") {
@@ -286,66 +303,154 @@ class Logbookadvanced_model extends CI_Model {
     }
 
 	public function getSortOrder($sortorder) {
-		if ($sortorder == null) {
+		if ($sortorder === null || $sortorder === '') {
 			return 'ORDER BY qsos.COL_TIME_ON desc';
+		}
+
+		$parts = explode(',', (string) $sortorder);
+		$column = isset($parts[0]) ? (int) $parts[0] : 1;
+		$direction = $this->normaliseSortDirection($parts[1] ?? null);
+
+		$hasLotw = $this->session->userdata('user_lotw_name') != '';
+		$hasEqsl = $this->session->userdata('user_eqsl_name') != '';
+
+		if ($hasLotw && $hasEqsl) {
+			$countryCol = 16;
+			$stateCol = 17;
+			$cqzCol = 18;
+			$iotaCol = 19;
+		} elseif ($hasLotw || $hasEqsl) {
+			$countryCol = 15;
+			$stateCol = 16;
+			$cqzCol = 17;
+			$iotaCol = 18;
 		} else {
-			$sortorder = explode(',', $sortorder);
+			$countryCol = 14;
+			$stateCol = 15;
+			$cqzCol = 16;
+			$iotaCol = 17;
+		}
 
-			if ($this->session->userdata('user_lotw_name') != "" && $this->session->userdata('user_eqsl_name') != ""){
-				switch($sortorder[0]) {
-					case 1: return 'ORDER BY qsos.COL_TIME_ON ' . $sortorder[1];
-					case 2: return 'ORDER BY station_profile.station_callsign ' . $sortorder[1];
-					case 3: return 'ORDER BY qsos.COL_CALL ' . $sortorder[1];
-					case 4: return 'ORDER BY qsos.COL_MODE' .  $sortorder[1] . ', qsos.COL_SUBMODE ' . $sortorder[1];
-					case 7: return 'ORDER BY qsos.COL_BAND ' . $sortorder[1] . ', qsos.COL_SAT_NAME ' . $sortorder[1];
-					case 16: return 'ORDER BY qsos.COL_COUNTRY ' . $sortorder[1];
-					case 17: return 'ORDER BY qsos.COL_STATE ' . $sortorder[1];
-					case 18: return 'ORDER BY qsos.COL_CQZ ' . $sortorder[1];
-					case 19: return 'ORDER BY qsos.COL_IOTA ' . $sortorder[1];
-					default: return 'ORDER BY qsos.COL_TIME_ON desc';
-				}
-			}
-
-			else if (($this->session->userdata('user_eqsl_name') != "" && $this->session->userdata('user_lotw_name') == "") || ($this->session->userdata('user_eqsl_name') == "" && $this->session->userdata('user_lotw_name') != "")) {
-				switch($sortorder[0]) {
-					case 1: return 'ORDER BY qsos.COL_TIME_ON ' . $sortorder[1];
-					case 2: return 'ORDER BY station_profile.station_callsign ' . $sortorder[1];
-					case 3: return 'ORDER BY qsos.COL_CALL ' . $sortorder[1];
-					case 4: return 'ORDER BY qsos.COL_MODE' .  $sortorder[1] . ', qsos.COL_SUBMODE ' . $sortorder[1];
-					case 7: return 'ORDER BY qsos.COL_BAND ' . $sortorder[1] . ', qsos.COL_SAT_NAME ' . $sortorder[1];
-					case 15: return 'ORDER BY qsos.COL_COUNTRY ' . $sortorder[1];
-					case 16: return 'ORDER BY qsos.COL_STATE ' . $sortorder[1];
-					case 17: return 'ORDER BY qsos.COL_CQZ ' . $sortorder[1];
-					case 18: return 'ORDER BY qsos.COL_IOTA ' . $sortorder[1];
-					default: return 'ORDER BY qsos.COL_TIME_ON desc';
-				}
-			}
-
-			else if ($this->session->userdata('user_eqsl_name') == "" && $this->session->userdata('user_lotw_name') == ""){
-				switch($sortorder[0]) {
-					case 1: return 'ORDER BY qsos.COL_TIME_ON ' . $sortorder[1];
-					case 2: return 'ORDER BY station_profile.station_callsign ' . $sortorder[1];
-					case 3: return 'ORDER BY qsos.COL_CALL ' . $sortorder[1];
-					case 4: return 'ORDER BY qsos.COL_MODE' .  $sortorder[1] . ', qsos.COL_SUBMODE ' . $sortorder[1];
-					case 7: return 'ORDER BY qsos.COL_BAND ' . $sortorder[1] . ', qsos.COL_SAT_NAME ' . $sortorder[1];
-					case 14: return 'ORDER BY qsos.COL_COUNTRY ' . $sortorder[1];
-					case 15: return 'ORDER BY qsos.COL_STATE ' . $sortorder[1];
-					case 16: return 'ORDER BY qsos.COL_CQZ ' . $sortorder[1];
-					case 17: return 'ORDER BY qsos.COL_IOTA ' . $sortorder[1];
-					default: return 'ORDER BY qsos.COL_TIME_ON desc';
-				}
-			}
+		switch ($column) {
+			case 1:
+				return 'ORDER BY qsos.COL_TIME_ON ' . $direction;
+			case 2:
+				return 'ORDER BY station_profile.station_callsign ' . $direction;
+			case 3:
+				return 'ORDER BY qsos.COL_CALL ' . $direction;
+			case 4:
+				return 'ORDER BY qsos.COL_MODE ' . $direction . ', qsos.COL_SUBMODE ' . $direction;
+			case 7:
+				return 'ORDER BY qsos.COL_BAND ' . $direction . ', qsos.COL_SAT_NAME ' . $direction;
+			case $countryCol:
+				return 'ORDER BY qsos.COL_COUNTRY ' . $direction;
+			case $stateCol:
+				return 'ORDER BY qsos.COL_STATE ' . $direction;
+			case $cqzCol:
+				return 'ORDER BY qsos.COL_CQZ ' . $direction;
+			case $iotaCol:
+				return 'ORDER BY qsos.COL_IOTA ' . $direction;
+			default:
+				return 'ORDER BY qsos.COL_TIME_ON desc';
 		}
 	}
 
-	// authorize(2) only proves a user is logged in, but bulk actions here address QSOs by
-	// primary key, and a primary key says nothing about ownership. Scopes the pending query
-	// to the station profiles that user owns, reusing the owner rule the read side already
-	// applies in getQsosForAdif().
-	// shortcut: owner-only, matching the read side, so shared-logbook writes stay out of scope.
-	private function scopeQsosToUser($user_id)
+	/**
+	 * Accept only positive integer QSO primary keys from request payloads.
+	 *
+	 * @param mixed $ids JSON string, comma-separated string, or array from POST
+	 * @return int[]
+	 */
+	private function normalisePrimaryKeyList($ids) : array
 	{
-		$this->db->where("station_id IN (SELECT station_id FROM station_profile WHERE user_id = " . $this->db->escape($user_id) . ")", null, false);
+		if ($ids === null || $ids === '' || $ids === []) {
+			return [];
+		}
+
+		if (is_string($ids)) {
+			$ids = trim($ids);
+			if ($ids === '') {
+				return [];
+			}
+
+			// Export and bulk actions post a JSON list. A truncated payload such as
+			// "[1,2" must not fall through to CSV parsing and keep a trailing ID.
+			if ($ids[0] === '[' || $ids[0] === '{') {
+				$decoded = json_decode($ids, true);
+				if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
+					return [];
+				}
+				$ids = $decoded;
+			} elseif (strpos($ids, ',') !== false) {
+				$ids = explode(',', $ids);
+			} else {
+				$ids = [$ids];
+			}
+		}
+
+		if (!is_array($ids)) {
+			return [];
+		}
+
+		$normalised = [];
+		foreach ($ids as $id) {
+			$key = $this->positiveIntegerId($id);
+			if ($key !== null) {
+				$normalised[$key] = $key;
+			}
+		}
+
+		return array_values($normalised);
+	}
+
+	/**
+	 * Accept only a positive integer ID. Floats, nested arrays, and partial
+	 * strings such as "1.9" or "1abc" are rejected rather than cast.
+	 *
+	 * @param mixed $value
+	 */
+	private function positiveIntegerId($value) : ?int
+	{
+		if (is_int($value)) {
+			return $value > 0 ? $value : null;
+		}
+
+		if (!is_string($value)) {
+			return null;
+		}
+
+		$value = trim($value);
+		if ($value === '' || !ctype_digit($value)) {
+			return null;
+		}
+
+		$key = (int) $value;
+		return $key > 0 ? $key : null;
+	}
+
+	/**
+	 * Restrict sort direction to ASC or DESC; anything else matches the default.
+	 */
+	private function normaliseSortDirection($direction) : string
+	{
+		$direction = strtoupper(trim((string) $direction));
+		return ($direction === 'ASC') ? 'ASC' : 'DESC';
+	}
+
+	/**
+	 * Bulk updates address QSOs by primary key; keep only rows the session may write.
+	 */
+	private function filterWritablePrimaryKeys(array $idList): array
+	{
+		$this->load->model('logbook_model');
+		$writable = array();
+		foreach ($idList as $id) {
+			if ($this->logbook_model->check_qso_is_writable($id)) {
+				$writable[] = $id;
+			}
+		}
+
+		return $writable;
 	}
 
 	public function updateQsl($ids, $user_id, $method, $sent) {
@@ -366,8 +471,11 @@ class Logbookadvanced_model extends CI_Model {
 					'COL_QSL_SENT' => $sent,
 				);
 			}
-			$this->scopeQsosToUser($user_id);
-			$this->db->where_in('COL_PRIMARY_KEY', json_decode($ids, true));
+			$idList = $this->filterWritablePrimaryKeys($this->normalisePrimaryKeyList($ids));
+			if (empty($idList)) {
+				return array('message' => 'OK');
+			}
+			$this->db->where_in('COL_PRIMARY_KEY', $idList);
 			$this->db->update($this->config->item('table_name'), $data);
 
 			return array('message' => 'OK');
@@ -385,8 +493,11 @@ class Logbookadvanced_model extends CI_Model {
                 'COL_QSL_RCVD' => $sent,
                 'COL_QSL_RCVD_VIA' => $method
             );
-            $this->scopeQsosToUser($user_id);
-            $this->db->where_in('COL_PRIMARY_KEY', json_decode($ids, true));
+			$idList = $this->filterWritablePrimaryKeys($this->normalisePrimaryKeyList($ids));
+			if (empty($idList)) {
+				return array('message' => 'OK');
+			}
+            $this->db->where_in('COL_PRIMARY_KEY', $idList);
             $this->db->update($this->config->item('table_name'), $data);
 
             return array('message' => 'OK');
@@ -408,8 +519,11 @@ class Logbookadvanced_model extends CI_Model {
 			$data = array(
 				'station_id' => $station_id
 			);
-			$this->scopeQsosToUser($user_id);
-			$this->db->where_in('COL_PRIMARY_KEY', json_decode($ids, true));
+			$idList = $this->filterWritablePrimaryKeys($this->normalisePrimaryKeyList($ids));
+			if (empty($idList)) {
+				return array('message' => 'OK');
+			}
+			$this->db->where_in('COL_PRIMARY_KEY', $idList);
 			$this->db->update($this->config->item('table_name'), $data);
 
 			return array('message' => 'OK');
@@ -445,8 +559,11 @@ class Logbookadvanced_model extends CI_Model {
 				'COL_PROP_MODE' => 'SAT'
 			);
 			
-			$this->scopeQsosToUser($user_id);
-			$this->db->where_in('COL_PRIMARY_KEY', json_decode($ids, true));
+			$idList = $this->filterWritablePrimaryKeys($this->normalisePrimaryKeyList($ids));
+			if (empty($idList)) {
+				return array('message' => 'OK');
+			}
+			$this->db->where_in('COL_PRIMARY_KEY', $idList);
 			$this->db->update($this->config->item('table_name'), $data);
 
 			return array('message' => 'OK');
@@ -454,6 +571,10 @@ class Logbookadvanced_model extends CI_Model {
 	}
 
 	public function updateQsoWithCallbookInfo($qsoID, $qso, $callbook) {
+		$this->load->model('logbook_model');
+		if (!$this->logbook_model->check_qso_is_writable($qsoID)) {
+			return false;
+		}
 		$updatedData = array();
 		if (!empty($callbook['name']) && empty($qso['COL_NAME'])) {
 			$updatedData['COL_NAME'] = $callbook['name'];
@@ -574,6 +695,11 @@ class Logbookadvanced_model extends CI_Model {
 	}
 
 	function getQslsForQsoIds($ids) {
+		$idList = $this->normalisePrimaryKeyList($ids);
+		if (empty($idList)) {
+			return [];
+		}
+
 		$CI =& get_instance();
         $CI->load->model('logbooks_model');
         $logbooks_locations_array = $CI->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
@@ -581,7 +707,7 @@ class Logbookadvanced_model extends CI_Model {
         $this->db->select('*');
 		$this->db->from($this->config->item('table_name'));
         $this->db->join('qsl_images', 'qsl_images.qsoid = ' . $this->config->item('table_name') . '.col_primary_key');
-        $this->db->where_in('qsoid', $ids);
+        $this->db->where_in('qsoid', $idList);
 		$this->db->where_in('station_id', $logbooks_locations_array);
         $this->db->order_by("id", "desc");
 

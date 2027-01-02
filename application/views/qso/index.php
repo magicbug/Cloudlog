@@ -840,7 +840,7 @@
           </div>
 
           <div class="card-footer qso-entry-footer d-flex align-items-center justify-content-between gap-2 py-2 px-3">
-            <button type="reset" class="btn btn-sm btn-outline-secondary" onclick="reset_fields()"><?php echo lang('qso_btn_reset_qso'); ?></button>
+            <button type="reset" tabindex="-1" class="btn btn-sm btn-outline-secondary" onclick="reset_fields()"><?php echo lang('qso_btn_reset_qso'); ?></button>
             <button type="submit" class="btn btn-sm btn-primary px-4 fw-semibold"><i class="fas fa-save me-1"></i> <?php echo lang('qso_btn_save_qso'); ?></button>
           </div>
         </form>
@@ -1617,10 +1617,10 @@
           { title: 'DX Call'                 },
           { title: 'Freq',    width: '78px'  },
           { title: 'Comment'                 },
-          { title: '', visible: false },   // col[4]: raw callsign for click handler
-          { title: '', visible: false },   // col[5]: raw freq MHz for click handler
-          { title: '', visible: false },   // col[6]: raw spotter for RBN detection
-          { title: '', visible: false }    // col[7]: raw comment for mode detection
+          { title: '', visible: false, render: $.fn.dataTable.render.text() },   // col[4]: raw callsign for click handler
+          { title: '', visible: false, render: $.fn.dataTable.render.text() },   // col[5]: raw freq MHz for click handler
+          { title: '', visible: false, render: $.fn.dataTable.render.text() },   // col[6]: raw spotter for RBN detection
+          { title: '', visible: false, render: $.fn.dataTable.render.text() }    // col[7]: raw comment for mode detection
         ],
         createdRow: function(row) {
           $(row).css('cursor', 'pointer');

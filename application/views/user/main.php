@@ -14,6 +14,11 @@
 		),
 	)); ?>
 
+	<?php $user_admin_csrf_token = isset($user_admin_csrf_token) ? (string)$user_admin_csrf_token : ''; ?>
+	<?php if ($user_admin_csrf_token !== '') { ?>
+		<input type="hidden" id="user-admin-csrf" value="<?php echo htmlspecialchars($user_admin_csrf_token, ENT_QUOTES, 'UTF-8'); ?>">
+	<?php } ?>
+
 	<?php if ($this->session->flashdata('notice')) { ?>
 		<!-- Display Message -->
 		<div class="alert alert-info alert-dismissible fade show" role="alert">
@@ -87,13 +92,13 @@
 							<tr>
 							<td class="align-middle">
 								<a href="<?php echo site_url('user/edit') . "/" . $row->user_id; ?>" class="fw-bold text-decoration-none">
-									<?php echo $row->user_name; ?>
+									<?php echo htmlspecialchars((string) $row->user_name, ENT_QUOTES, 'UTF-8'); ?>
 								</a>
 							</td>
 							<td class="align-middle">
-								<span class="badge bg-secondary"><?php echo $row->user_callsign; ?></span>
+								<span class="badge bg-secondary"><?php echo htmlspecialchars((string) $row->user_callsign, ENT_QUOTES, 'UTF-8'); ?></span>
 							</td>
-							<td class="align-middle"><?php echo $row->user_email; ?></td>
+							<td class="align-middle"><?php echo htmlspecialchars((string) $row->user_email, ENT_QUOTES, 'UTF-8'); ?></td>
 							<td class="align-middle">
 								<?php 
 								$l = $this->config->item('auth_level');
@@ -138,6 +143,7 @@
 								<?php if ($_SESSION['user_id'] != $row->user_id) { ?>
 									<button class="btn btn-danger btn-sm" 
 											hx-post="<?php echo site_url('user/delete_new/' . $row->user_id); ?>"
+											hx-vals='js:{"user_admin_csrf_token": document.getElementById("user-admin-csrf").value}'
 											hx-confirm="Delete this user?"
 											title="Delete User">
 										<i class="fas fa-user-minus"></i>

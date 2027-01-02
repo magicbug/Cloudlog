@@ -214,22 +214,38 @@ class Rotator extends CI_Controller {
 			return;
 		}
 
-		$command_id = $this->rotator_model->queue_command(array(
+		$elevation_raw = $this->input->post('elevation');
+		$has_elevation = ($elevation_raw !== null && $elevation_raw !== '' && is_numeric($elevation_raw));
+		$elevation = null;
+		if ($has_elevation) {
+			$elevation = max(0.0, min(90.0, (float) $elevation_raw));
+		}
+
+		$cmd_payload = array(
 			'rotator_id' => (int) $rotator_id,
 			'user_id' => $this->session->userdata('user_id'),
 			'station_id' => $this->session->userdata('active_station_profile'),
-			'command_type' => 'SET_AZ',
+			'command_type' => $has_elevation ? 'SET_AZ_EL' : 'SET_AZ',
 			'azimuth' => round($azimuth, 1),
 			'expires_at' => date('Y-m-d H:i:s', strtotime('+30 minutes')),
-		));
+		);
+		if ($has_elevation) {
+			$cmd_payload['elevation'] = round($elevation, 1);
+		}
+
+		$command_id = $this->rotator_model->queue_command($cmd_payload);
 
 		if ($command_id) {
-			echo json_encode(array(
+			$resp = array(
 				'success' => true,
 				'message' => 'Rotator command queued',
 				'command_id' => $command_id,
 				'azimuth' => round($azimuth, 1),
-			));
+			);
+			if ($has_elevation) {
+				$resp['elevation'] = round($elevation, 1);
+			}
+			echo json_encode($resp);
 			return;
 		}
 

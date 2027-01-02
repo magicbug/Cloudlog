@@ -47,7 +47,7 @@ class Clublog extends CI_Controller {
 
 		// Validate that username is an email address for Clublog
 		if (!empty($clean_username) && !filter_var($clean_username, FILTER_VALIDATE_EMAIL)) {
-			echo "Error: Clublog username must be a valid email address. Clublog no longer accepts callsigns as usernames for " . $clean_username . "<br>";
+			echo "Error: Clublog username must be a valid email address. Clublog no longer accepts callsigns as usernames for " . htmlspecialchars((string) $clean_username, ENT_QUOTES, 'UTF-8') . "<br>";
 			log_message('error', 'Clublog upload failed for user ID ' . $clean_userid . ': invalid email format for username ' . $clean_username);
 			return false;
 		}

@@ -50,9 +50,16 @@
     }
 
     function toggleWinkeyVisibility() {
-        const modeSelected = document.getElementById('mode');
+        const modeSelected = document.getElementById('mode') || document.getElementById('cockpitMode');
         const winkeyElement = document.getElementById('winkey');
-        if (!modeSelected || !winkeyElement) {
+        if (!winkeyElement) {
+            return;
+        }
+        if (winkeyElement.classList.contains('cockpit-widget')) {
+            updateCwRadioLabel();
+            return;
+        }
+        if (!modeSelected) {
             return;
         }
 
@@ -512,7 +519,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         toggleWinkeyVisibility();
 
-        const modeSelected = document.getElementById('mode');
+        const modeSelected = document.getElementById('mode') || document.getElementById('cockpitMode');
         if (modeSelected) {
             modeSelected.addEventListener('change', toggleWinkeyVisibility);
         }
@@ -544,7 +551,7 @@
         }
 
         document.addEventListener('keydown', function (event) {
-            const mode = document.getElementById('mode');
+            const mode = document.getElementById('mode') || document.getElementById('cockpitMode');
             if (!mode || mode.value !== 'CW') {
                 return;
             }

@@ -7,8 +7,7 @@
 
 	$can_edit = ($this->config->item('use_auth') && ($this->session->userdata('user_type') >= 2)) || $this->config->item('use_auth') === FALSE;
 	$show_time = $can_edit || ($this->config->item('show_time'));
-	$call_upper = strtoupper($row->COL_CALL);
-	$call_display = str_replace("0", "&Oslash;", htmlspecialchars($call_upper, ENT_QUOTES, 'UTF-8'));
+	$call_display = qso_callsign_html($row->COL_CALL);
 	$mode_display = $row->COL_SUBMODE == null ? $row->COL_MODE : $row->COL_SUBMODE;
 
 	$ts_on = strtotime($row->COL_TIME_ON);
@@ -38,13 +37,23 @@
 	);
 	$continent_label = ($row->COL_CONT != null && isset($continent_map[$row->COL_CONT])) ? $continent_map[$row->COL_CONT] : '';
 
-	// Distance calculation
+	// Distance & bearing calculation
 	$distance = null;
+	$bearing_deg = null;
 	$grid_for_dist = null;
 	if ($row->COL_GRIDSQUARE != null && strlen($row->COL_GRIDSQUARE) >= 4) {
 		$grid_for_dist = $row->COL_GRIDSQUARE;
 	} elseif ($row->COL_VUCC_GRIDS != null) {
 		$grid_for_dist = $row->COL_VUCC_GRIDS;
+	}
+	$station_lat = null;
+	$station_lng = null;
+	if (!empty($row->station_gridsquare) && strlen(trim($row->station_gridsquare)) >= 4) {
+		$my_loc = $this->qra->qra2latlong(trim($row->station_gridsquare));
+		if (is_array($my_loc) && count($my_loc) >= 2 && ($my_loc[0] != 0 || $my_loc[1] != 0)) {
+			$station_lat = (float) $my_loc[0];
+			$station_lng = (float) $my_loc[1];
+		}
 	}
 	if ($grid_for_dist !== null && !empty($row->station_gridsquare)) {
 		$dist_val = $this->qra->distance($row->station_gridsquare, $grid_for_dist, $measurement_base);
@@ -53,6 +62,15 @@
 			case 'K': $distance = $dist_val . ' km'; break;
 			case 'N': $distance = $dist_val . ' nmi'; break;
 			default:  $distance = $dist_val; break;
+		}
+		if ($station_lat !== null && $station_lng !== null && function_exists('get_bearing')) {
+			$target_grid = strpos($grid_for_dist, ',') !== false ? trim(explode(',', $grid_for_dist)[0]) : trim($grid_for_dist);
+			$target_loc = $this->qra->qra2latlong($target_grid);
+			if (is_array($target_loc) && count($target_loc) >= 2 && ($target_loc[0] != 0 || $target_loc[1] != 0)) {
+				if (abs($station_lat - (float) $target_loc[0]) > 0.001 || abs($station_lng - (float) $target_loc[1]) > 0.001) {
+					$bearing_deg = get_bearing($station_lat, $station_lng, (float) $target_loc[0], (float) $target_loc[1]);
+				}
+			}
 		}
 	}
 
@@ -155,22 +173,8 @@
 				<?php } ?>
 				<?php if ($row->COL_NAME != null) { ?>
 					<?php if ($country_name !== '') { ?><span class="opacity-50">&bull;</span><?php } ?>
-					<span><i class="far fa-user me-1"></i><strong><?php echo htmlspecialchars($row->COL_NAME, ENT_QUOTES, 'UTF-8'); ?></strong></span>
+					<span><i class="far fa-user me-1"></i><strong><?php echo qso_e($row->COL_NAME); ?></strong></span>
 				<?php } ?>
-			</div>
-		</div>
-
-		<div class="qso-modal-hero-right d-flex flex-column align-items-md-end gap-1">
-			<div class="d-flex flex-wrap gap-1 justify-content-md-end">
-				<span class="qso-sig-pill is-primary"><?php echo htmlspecialchars($row->COL_SAT_NAME != null ? $row->COL_SAT_NAME : $row->COL_BAND, ENT_QUOTES, 'UTF-8'); ?></span>
-				<span class="qso-sig-pill is-primary"><?php echo htmlspecialchars($mode_display, ENT_QUOTES, 'UTF-8'); ?></span>
-				<?php if ($this->config->item('display_freq') == true && !empty($row->COL_FREQ)) { ?>
-					<span class="qso-sig-pill"><?php echo $this->frequency->hz_to_mhz($row->COL_FREQ); ?></span>
-				<?php } ?>
-				<span class="qso-sig-pill">RST <?php echo htmlspecialchars($row->COL_RST_SENT, ENT_QUOTES, 'UTF-8'); ?> / <?php echo htmlspecialchars($row->COL_RST_RCVD, ENT_QUOTES, 'UTF-8'); ?></span>
-			</div>
-			<div class="small text-muted qso-modal-datetime">
-				<i class="far fa-calendar-alt me-1"></i><?php echo $date_str; ?><?php if ($time_range !== '') { ?> &middot; <?php echo $time_range; ?><?php } ?>
 			</div>
 		</div>
 	</div>
@@ -231,44 +235,38 @@
 		<!-- Tab 1: QSO Details -->
 		<div class="tab-pane fade show active" id="qsodetails" role="tabpanel" aria-labelledby="table-tab">
 			<div class="row g-3 align-items-start">
-				<!-- Left Column: Confirmation Strip + Metadata -->
+				<!-- Left Column: Date/Time → Core QSO Data → Metadata -->
 				<div class="col-12 col-lg-6">
-					<!-- 4-Tile Confirmation Strip -->
-					<div class="qso-qsl-strip mb-3">
-						<div class="qso-qsl-tile <?php echo $lotw_confirmed ? 'is-confirmed' : ''; ?>">
-							<div class="qso-qsl-tile-name"><?php echo lang('lotw_short'); ?></div>
-							<div class="qso-qsl-tile-status">
-								<?php echo $lotw_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?>
-							</div>
-							<div class="qso-qsl-tile-date">
-								<?php echo ($lotw_confirmed && $row->COL_LOTW_QSLRDATE != null) ? date($custom_date_format, strtotime($row->COL_LOTW_QSLRDATE)) : ($lotw_confirmed ? 'Confirmed' : 'Not matched'); ?>
-							</div>
-						</div>
+					<!-- Date & Time Bar (First, before Band & Mode) -->
+					<div class="qso-core-cell mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+						<span class="qso-core-label mb-0"><i class="far fa-calendar-alt me-1"></i>Date / Time</span>
+						<span class="qso-core-value mt-0" style="font-size: 0.98rem;"><?php echo $date_str; ?><?php if ($time_range !== '') { ?> &middot; <?php echo $time_range; ?><?php } ?></span>
+					</div>
 
-						<div class="qso-qsl-tile <?php echo $qsl_tile_class; ?>">
-							<div class="qso-qsl-tile-name">Paper QSL</div>
-							<div class="qso-qsl-tile-status"><?php echo $qsl_status_text; ?></div>
-							<div class="qso-qsl-tile-date"><?php echo htmlspecialchars($qsl_sub_text, ENT_QUOTES, 'UTF-8'); ?></div>
+					<!-- Core QSO Data Grid (Band, Mode, Frequency, RST) -->
+					<div class="qso-core-grid mb-3">
+						<div class="qso-core-cell">
+							<div class="qso-core-label"><?php echo $row->COL_SAT_NAME != null ? 'Satellite' : lang('gen_hamradio_band'); ?></div>
+							<div class="qso-core-value text-primary"><?php echo htmlspecialchars($row->COL_SAT_NAME != null ? $row->COL_SAT_NAME : $row->COL_BAND, ENT_QUOTES, 'UTF-8'); ?></div>
 						</div>
-
-						<div class="qso-qsl-tile <?php echo $eqsl_confirmed ? 'is-confirmed' : ''; ?>">
-							<div class="qso-qsl-tile-name">eQSL</div>
-							<div class="qso-qsl-tile-status">
-								<?php echo $eqsl_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?>
-							</div>
-							<div class="qso-qsl-tile-date">
-								<?php echo ($eqsl_confirmed && $row->COL_EQSL_QSLRDATE != null) ? date($custom_date_format, strtotime($row->COL_EQSL_QSLRDATE)) : ($eqsl_confirmed ? 'Confirmed' : 'Not matched'); ?>
-							</div>
+						<div class="qso-core-cell">
+							<div class="qso-core-label"><?php echo lang('gen_hamradio_mode'); ?></div>
+							<div class="qso-core-value"><?php echo htmlspecialchars($mode_display, ENT_QUOTES, 'UTF-8'); ?></div>
 						</div>
-
-						<div class="qso-qsl-tile <?php echo $clublog_confirmed ? 'is-confirmed' : ''; ?>">
-							<div class="qso-qsl-tile-name">Club Log</div>
-							<div class="qso-qsl-tile-status">
-								<?php echo $clublog_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?>
-							</div>
-							<div class="qso-qsl-tile-date">
-								<?php echo ($clublog_confirmed && $row->COL_CLUBLOG_QSO_DOWNLOAD_DATE != null) ? date($custom_date_format, strtotime($row->COL_CLUBLOG_QSO_DOWNLOAD_DATE)) : ($clublog_confirmed ? 'Confirmed' : 'Not matched'); ?>
-							</div>
+						<?php if ($this->config->item('display_freq') == true && !empty($row->COL_FREQ)) { ?>
+						<div class="qso-core-cell">
+							<div class="qso-core-label"><?php echo lang('gen_hamradio_frequency'); ?></div>
+							<div class="qso-core-value"><?php echo $this->frequency->hz_to_mhz($row->COL_FREQ); ?></div>
+						</div>
+						<?php } else { ?>
+						<div class="qso-core-cell">
+							<div class="qso-core-label"><?php echo lang('gen_hamradio_band'); ?></div>
+							<div class="qso-core-value"><?php echo qso_e($row->COL_BAND); ?></div>
+						</div>
+						<?php } ?>
+						<div class="qso-core-cell">
+							<div class="qso-core-label">RST Sent / Rcvd</div>
+							<div class="qso-core-value"><?php echo qso_e($row->COL_RST_SENT); ?> <span class="text-muted fw-normal">/</span> <?php echo qso_e($row->COL_RST_RCVD); ?></div>
 						</div>
 					</div>
 
@@ -285,9 +283,9 @@
 						<div class="qso-meta-row">
 							<span class="qso-meta-key">Gridsquare</span>
 							<span class="qso-meta-val d-flex flex-wrap align-items-center gap-2">
-								<span class="qso-grid-chip"><?php echo htmlspecialchars(strtoupper($row->COL_GRIDSQUARE), ENT_QUOTES, 'UTF-8'); ?></span>
-								<?php if ($distance !== null) { ?><span class="text-muted small"><?php echo htmlspecialchars($distance, ENT_QUOTES, 'UTF-8'); ?></span><?php } ?>
-								<a href="javascript:spawnQrbCalculator('<?php echo htmlspecialchars($row->station_gridsquare, ENT_QUOTES, 'UTF-8') . '\',\'' . htmlspecialchars($row->COL_GRIDSQUARE, ENT_QUOTES, 'UTF-8'); ?>')" class="text-primary" title="QRB Calculator"><i class="fas fa-globe"></i></a>
+								<span class="qso-grid-chip"><?php echo qso_e(strtoupper((string) $row->COL_GRIDSQUARE)); ?></span>
+								<?php if ($distance !== null) { ?><span class="text-muted small"><?php echo htmlspecialchars($distance, ENT_QUOTES, 'UTF-8'); ?><?php if ($bearing_deg !== null) { ?> &middot; <?php echo (int) $bearing_deg; ?>&deg;<?php } ?></span><?php } ?>
+								<a href="javascript:spawnQrbCalculator(<?php echo qso_js_json($row->station_gridsquare) . ',' . qso_js_json($row->COL_GRIDSQUARE); ?>)" class="text-primary" title="QRB Calculator"><i class="fas fa-globe"></i></a>
 							</span>
 						</div>
 						<?php } ?>
@@ -296,9 +294,9 @@
 						<div class="qso-meta-row">
 							<span class="qso-meta-key">Grids (Multi)</span>
 							<span class="qso-meta-val d-flex flex-wrap align-items-center gap-2">
-								<span class="qso-grid-chip"><?php echo htmlspecialchars(strtoupper($row->COL_VUCC_GRIDS), ENT_QUOTES, 'UTF-8'); ?></span>
+								<span class="qso-grid-chip"><?php echo qso_e(strtoupper((string) $row->COL_VUCC_GRIDS)); ?></span>
 								<?php if ($distance !== null && $row->COL_GRIDSQUARE == null) { ?><span class="text-muted small"><?php echo htmlspecialchars($distance, ENT_QUOTES, 'UTF-8'); ?></span><?php } ?>
-								<a href="javascript:spawnQrbCalculator('<?php echo htmlspecialchars($row->station_gridsquare, ENT_QUOTES, 'UTF-8') . '\',\'' . htmlspecialchars($row->COL_VUCC_GRIDS, ENT_QUOTES, 'UTF-8'); ?>')" class="text-primary" title="QRB Calculator"><i class="fas fa-globe"></i></a>
+								<a href="javascript:spawnQrbCalculator(<?php echo qso_js_json($row->station_gridsquare) . ',' . qso_js_json($row->COL_VUCC_GRIDS); ?>)" class="text-primary" title="QRB Calculator"><i class="fas fa-globe"></i></a>
 							</span>
 						</div>
 						<?php } ?>
@@ -307,10 +305,10 @@
 						<div class="qso-meta-row">
 							<span class="qso-meta-key"><?php echo htmlspecialchars($primary_subdivision, ENT_QUOTES, 'UTF-8'); ?></span>
 							<span class="qso-meta-val">
-								<?php echo htmlspecialchars((string)$row->COL_STATE, ENT_QUOTES, 'UTF-8'); ?>
+								<?php echo qso_e($row->COL_STATE); ?>
 								<?php if ($row->COL_CNTY != null && $row->COL_CNTY != ",") { ?>
 									<?php if ($row->COL_STATE != null) { ?> &middot; <?php } ?>
-									<span class="text-muted"><?php echo htmlspecialchars($row->COL_CNTY, ENT_QUOTES, 'UTF-8'); ?></span>
+									<span class="text-muted"><?php echo qso_e($row->COL_CNTY); ?></span>
 								<?php } ?>
 							</span>
 						</div>
@@ -321,10 +319,18 @@
 							<span class="qso-meta-key"><?php echo lang('gen_hamradio_satellite_name'); ?></span>
 							<span class="qso-meta-val">
 								<?php if ($row->COL_SAT_NAME != null) { ?>
-									<a href="https://db.satnogs.org/search/?q=<?php echo urlencode($row->COL_SAT_NAME); ?>" target="_blank" class="fw-semibold text-decoration-none"><?php echo htmlspecialchars($row->COL_SAT_NAME, ENT_QUOTES, 'UTF-8'); ?></a>
+									<a href="https://db.satnogs.org/search/?q=<?php echo urlencode($row->COL_SAT_NAME); ?>" target="_blank" class="fw-semibold text-decoration-none"><?php echo qso_e($row->COL_SAT_NAME); ?></a>
 								<?php } ?>
 								<?php if ($row->COL_SAT_MODE != null) { ?>
-									<span class="badge text-bg-secondary ms-1"><?php echo (strlen($row->COL_SAT_MODE) == 2 ? (strtoupper($row->COL_SAT_MODE[0]).'/'.strtoupper($row->COL_SAT_MODE[1])) : strtoupper($row->COL_SAT_MODE)); ?></span>
+									<?php
+									$sat_mode_disp = $row->COL_SAT_MODE;
+									if (strlen($sat_mode_disp) == 2) {
+										$sat_mode_disp = strtoupper($sat_mode_disp[0]) . '/' . strtoupper($sat_mode_disp[1]);
+									} else {
+										$sat_mode_disp = strtoupper($sat_mode_disp);
+									}
+									?>
+									<span class="badge text-bg-secondary ms-1"><?php echo qso_e($sat_mode_disp); ?></span>
 								<?php } ?>
 							</span>
 						</div>
@@ -335,10 +341,10 @@
 							<span class="qso-meta-key">Antenna Az / El</span>
 							<span class="qso-meta-val d-flex flex-wrap gap-3">
 								<?php if ($row->COL_ANT_AZ != null) { ?>
-									<span><?php echo $row->COL_ANT_AZ; ?>&deg; <span style="margin-left: 2px; display: inline-block; transform: rotate(<?php echo (-45+$row->COL_ANT_AZ); ?>deg);"><i class="fas fa-location-arrow fa-xs"></i></span></span>
+									<span><?php echo qso_e((string) (float) $row->COL_ANT_AZ); ?>&deg; <span style="margin-left: 2px; display: inline-block; transform: rotate(<?php echo (-45 + (float) $row->COL_ANT_AZ); ?>deg);"><i class="fas fa-location-arrow fa-xs"></i></span></span>
 								<?php } ?>
 								<?php if ($row->COL_ANT_EL != null) { ?>
-									<span>El <?php echo $row->COL_ANT_EL; ?>&deg; <span style="margin-left: 2px; display: inline-block; transform: rotate(<?php echo (-$row->COL_ANT_EL); ?>deg);"><i class="fas fa-arrow-right fa-xs"></i></span></span>
+									<span>El <?php echo qso_e((string) (float) $row->COL_ANT_EL); ?>&deg; <span style="margin-left: 2px; display: inline-block; transform: rotate(<?php echo (-(float) $row->COL_ANT_EL); ?>deg);"><i class="fas fa-arrow-right fa-xs"></i></span></span>
 								<?php } ?>
 							</span>
 						</div>
@@ -348,7 +354,7 @@
 						<div class="qso-meta-row">
 							<span class="qso-meta-key"><?php echo lang('contesting_contest_name'); ?></span>
 							<span class="qso-meta-val">
-								<?php if ($row->COL_CONTEST_ID != null) { ?><strong><?php echo htmlspecialchars($row->COL_CONTEST_ID, ENT_QUOTES, 'UTF-8'); ?></strong><?php } ?>
+								<?php if ($row->COL_CONTEST_ID != null) { ?><strong><?php echo qso_e($row->COL_CONTEST_ID); ?></strong><?php } ?>
 								<?php
 									$exch_parts = array();
 									if ($row->COL_STX) { $exch_parts[] = 'STX ' . sprintf("%03d", $row->COL_STX); }
@@ -368,13 +374,13 @@
 							<span class="qso-meta-key">Awards / Refs</span>
 							<span class="qso-meta-val d-flex flex-wrap gap-1">
 								<?php if ($row->COL_IOTA != null) { ?>
-									<a class="qso-ref-chip" href="https://www.iota-world.org/iotamaps/?grpref=<?php echo urlencode($row->COL_IOTA); ?>" target="_blank"><i class="fas fa-water"></i> <?php echo htmlspecialchars($row->COL_IOTA, ENT_QUOTES, 'UTF-8'); ?></a>
+									<a class="qso-ref-chip" href="https://www.iota-world.org/iotamaps/?grpref=<?php echo urlencode($row->COL_IOTA); ?>" target="_blank"><i class="fas fa-water"></i> <?php echo qso_e($row->COL_IOTA); ?></a>
 								<?php } ?>
 								<?php if ($row->COL_SOTA_REF != null) { ?>
-									<a class="qso-ref-chip" href="https://summits.sota.org.uk/summit/<?php echo urlencode($row->COL_SOTA_REF); ?>" target="_blank"><i class="fas fa-mountain"></i> <?php echo htmlspecialchars($row->COL_SOTA_REF, ENT_QUOTES, 'UTF-8'); ?></a>
+									<a class="qso-ref-chip" href="https://summits.sota.org.uk/summit/<?php echo urlencode($row->COL_SOTA_REF); ?>" target="_blank"><i class="fas fa-mountain"></i> <?php echo qso_e($row->COL_SOTA_REF); ?></a>
 								<?php } ?>
 								<?php if ($row->COL_WWFF_REF != null) { ?>
-									<a class="qso-ref-chip" href="https://www.cqgma.org/zinfo.php?ref=<?php echo urlencode($row->COL_WWFF_REF); ?>" target="_blank"><i class="fas fa-leaf"></i> <?php echo htmlspecialchars($row->COL_WWFF_REF, ENT_QUOTES, 'UTF-8'); ?></a>
+									<a class="qso-ref-chip" href="https://www.cqgma.org/zinfo.php?ref=<?php echo urlencode($row->COL_WWFF_REF); ?>" target="_blank"><i class="fas fa-leaf"></i> <?php echo qso_e($row->COL_WWFF_REF); ?></a>
 								<?php } ?>
 								<?php if ($row->COL_POTA_REF != null) {
 									$pota_refs = array_filter(array_map('trim', explode(',', $row->COL_POTA_REF)));
@@ -391,9 +397,9 @@
 										$dok_url = 'https://' . $row->COL_DARC_DOK . '.vfdb.org';
 									}
 									if ($dok_url) { ?>
-										<a class="qso-ref-chip" href="<?php echo $dok_url; ?>" target="_blank">DOK <?php echo htmlspecialchars($row->COL_DARC_DOK, ENT_QUOTES, 'UTF-8'); ?></a>
+										<a class="qso-ref-chip" href="<?php echo $dok_url; ?>" target="_blank">DOK <?php echo qso_e($row->COL_DARC_DOK); ?></a>
 									<?php } else { ?>
-										<span class="qso-ref-chip">DOK <?php echo htmlspecialchars($row->COL_DARC_DOK, ENT_QUOTES, 'UTF-8'); ?></span>
+										<span class="qso-ref-chip">DOK <?php echo qso_e($row->COL_DARC_DOK); ?></span>
 								<?php } } ?>
 								<?php if ($row->COL_SIG != null || $row->COL_SIG_INFO != null) {
 									$sig_label = trim(($row->COL_SIG ? $row->COL_SIG . ' ' : '') . ($row->COL_SIG_INFO ?? ''));
@@ -411,7 +417,7 @@
 						<?php if ($can_edit && $row->COL_COMMENT != null) { ?>
 						<div class="qso-meta-row">
 							<span class="qso-meta-key"><?php echo lang('general_word_comment'); ?></span>
-							<span class="qso-meta-val"><?php echo htmlspecialchars($row->COL_COMMENT, ENT_QUOTES, 'UTF-8'); ?></span>
+							<span class="qso-meta-val"><?php echo qso_e($row->COL_COMMENT); ?></span>
 						</div>
 						<?php } ?>
 					</div>
@@ -426,16 +432,42 @@
 
 				<!-- Right Column: Framed Map + Action Bar -->
 				<div class="col-12 col-lg-6">
-					<div class="qso-map-frame mb-3">
+						<div class="qso-map-frame mb-3">
 						<div id="mapqso" class="map-leaflet" style="width: 100%; height: 270px;"></div>
 						<?php if ($grid_for_dist !== null) { ?>
 						<div class="qso-map-pill">
-							<i class="fas fa-location-dot text-danger me-1"></i><?php echo htmlspecialchars(strtoupper($grid_for_dist), ENT_QUOTES, 'UTF-8'); ?><?php if ($distance !== null) { ?> &middot; <?php echo htmlspecialchars($distance, ENT_QUOTES, 'UTF-8'); ?><?php } ?>
+							<i class="fas fa-location-dot text-danger me-1"></i><?php echo htmlspecialchars(strtoupper($grid_for_dist), ENT_QUOTES, 'UTF-8'); ?><?php if ($distance !== null) { ?> &middot; <?php echo htmlspecialchars($distance, ENT_QUOTES, 'UTF-8'); ?><?php } ?><?php if ($bearing_deg !== null) { ?> &middot; <i class="fas fa-compass text-primary me-1"></i><?php echo (int) $bearing_deg; ?>&deg;<?php } ?>
 						</div>
 						<?php } ?>
 					</div>
 
-					<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+					<!-- Compact QSL Confirmations Strip (Secondary to QSO Data) -->
+					<div class="qso-qsl-section mb-3">
+						<div class="qso-core-label mb-1">Confirmations</div>
+						<div class="qso-qsl-strip qso-qsl-strip-compact">
+							<div class="qso-qsl-tile <?php echo $lotw_confirmed ? 'is-confirmed' : ''; ?>" title="<?php echo ($lotw_confirmed && $row->COL_LOTW_QSLRDATE != null) ? date($custom_date_format, strtotime($row->COL_LOTW_QSLRDATE)) : 'Not matched'; ?>">
+								<div class="qso-qsl-tile-name"><?php echo lang('lotw_short'); ?></div>
+								<div class="qso-qsl-tile-status"><?php echo $lotw_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?></div>
+							</div>
+
+							<div class="qso-qsl-tile <?php echo $qsl_tile_class; ?>" title="<?php echo htmlspecialchars($qsl_sub_text, ENT_QUOTES, 'UTF-8'); ?>">
+								<div class="qso-qsl-tile-name">Paper</div>
+								<div class="qso-qsl-tile-status"><?php echo $qsl_status_text; ?></div>
+							</div>
+
+							<div class="qso-qsl-tile <?php echo $eqsl_confirmed ? 'is-confirmed' : ''; ?>" title="<?php echo ($eqsl_confirmed && $row->COL_EQSL_QSLRDATE != null) ? date($custom_date_format, strtotime($row->COL_EQSL_QSLRDATE)) : 'Not matched'; ?>">
+								<div class="qso-qsl-tile-name">eQSL</div>
+								<div class="qso-qsl-tile-status"><?php echo $eqsl_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?></div>
+							</div>
+
+							<div class="qso-qsl-tile <?php echo $clublog_confirmed ? 'is-confirmed' : ''; ?>" title="<?php echo ($clublog_confirmed && $row->COL_CLUBLOG_QSO_DOWNLOAD_DATE != null) ? date($custom_date_format, strtotime($row->COL_CLUBLOG_QSO_DOWNLOAD_DATE)) : 'Not matched'; ?>">
+								<div class="qso-qsl-tile-name">Club Log</div>
+								<div class="qso-qsl-tile-status"><?php echo $clublog_confirmed ? '<i class="fas fa-check-circle me-1"></i>Confirmed' : '&mdash;'; ?></div>
+							</div>
+						</div>
+					</div>
+
+					<div class="qso-view-actions d-flex flex-wrap align-items-center justify-content-between gap-2">
 						<?php if ($can_edit) { ?>
 						<div class="d-flex flex-wrap align-items-center gap-2">
 							<span class="editButton"><a class="btn btn-sm btn-primary" href="<?php echo site_url('qso/edit'); ?>/<?php echo $row->COL_PRIMARY_KEY; ?>"><i class="fas fa-edit me-1"></i><?php echo lang('qso_btn_edit_qso'); ?></a></span>
@@ -498,31 +530,31 @@
 						<?php if ($row->COL_OPERATOR) { ?>
 						<div class="qso-meta-row">
 							<span class="qso-meta-key"><?php echo lang('gen_hamradio_operator'); ?></span>
-							<span class="qso-meta-val font-monospace fw-semibold"><?php echo htmlspecialchars($row->COL_OPERATOR, ENT_QUOTES, 'UTF-8'); ?></span>
+							<span class="qso-meta-val font-monospace fw-semibold"><?php echo qso_e($row->COL_OPERATOR); ?></span>
 						</div>
 						<?php } ?>
 						<?php if ($row->COL_TX_PWR) { ?>
 						<div class="qso-meta-row">
 							<span class="qso-meta-key"><?php echo lang('gen_hamradio_transmit_power'); ?></span>
-							<span class="qso-meta-val"><?php echo htmlspecialchars($row->COL_TX_PWR, ENT_QUOTES, 'UTF-8'); ?> W</span>
+							<span class="qso-meta-val"><?php echo qso_e($row->COL_TX_PWR); ?> W</span>
 						</div>
 						<?php } ?>
 						<?php if ($row->COL_MY_IOTA) { ?>
 						<div class="qso-meta-row">
 							<span class="qso-meta-key"><?php echo lang('gen_hamradio_iota_reference'); ?></span>
-							<span class="qso-meta-val"><span class="qso-ref-chip"><?php echo htmlspecialchars($row->COL_MY_IOTA, ENT_QUOTES, 'UTF-8'); ?></span></span>
+							<span class="qso-meta-val"><span class="qso-ref-chip"><?php echo qso_e($row->COL_MY_IOTA); ?></span></span>
 						</div>
 						<?php } ?>
 						<?php if ($row->COL_MY_SOTA_REF) { ?>
 						<div class="qso-meta-row">
 							<span class="qso-meta-key"><?php echo lang('gen_hamradio_sota_reference'); ?></span>
-							<span class="qso-meta-val"><span class="qso-ref-chip"><?php echo htmlspecialchars($row->COL_MY_SOTA_REF, ENT_QUOTES, 'UTF-8'); ?></span></span>
+							<span class="qso-meta-val"><span class="qso-ref-chip"><?php echo qso_e($row->COL_MY_SOTA_REF); ?></span></span>
 						</div>
 						<?php } ?>
 						<?php if ($row->COL_MY_WWFF_REF) { ?>
 						<div class="qso-meta-row">
 							<span class="qso-meta-key"><?php echo lang('gen_hamradio_wwff_reference'); ?></span>
-							<span class="qso-meta-val"><span class="qso-ref-chip"><?php echo htmlspecialchars($row->COL_MY_WWFF_REF, ENT_QUOTES, 'UTF-8'); ?></span></span>
+							<span class="qso-meta-val"><span class="qso-ref-chip"><?php echo qso_e($row->COL_MY_WWFF_REF); ?></span></span>
 						</div>
 						<?php } ?>
 						<?php if ($row->COL_MY_POTA_REF) { ?>
@@ -726,12 +758,15 @@
 <script>
 var lat = <?php echo $lat; ?>;
 var long = <?php echo $lng; ?>;
-var callsign = "<?php echo $row->COL_CALL; ?>";
+var callsign = <?php echo qso_script_json($row->COL_CALL); ?>;
 </script>
 	<div hidden id='lat'><?php echo $lat; ?></div>
 	<div hidden id='long'><?php echo $lng; ?></div>
-	<div hidden id='callsign'><?php echo $row->COL_CALL; ?></div>
+	<div hidden id='callsign'><?php echo qso_e($row->COL_CALL); ?></div>
 	<div hidden id='qsoid'><?php echo $row->COL_PRIMARY_KEY; ?></div>
-	<div hidden id='qso_map_grids'><?php echo !empty($row->COL_GRIDSQUARE) ? $row->COL_GRIDSQUARE : ($row->COL_VUCC_GRIDS ?? ''); ?></div>
+	<div hidden id='qso_map_grids'><?php echo qso_e(!empty($row->COL_GRIDSQUARE) ? $row->COL_GRIDSQUARE : ($row->COL_VUCC_GRIDS ?? '')); ?></div>
+	<div hidden id='station_lat'><?php echo $station_lat !== null ? $station_lat : ''; ?></div>
+	<div hidden id='station_long'><?php echo $station_lng !== null ? $station_lng : ''; ?></div>
+	<div hidden id='station_call'><?php echo htmlspecialchars((string) ($row->station_callsign ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
 
 <?php } } ?>

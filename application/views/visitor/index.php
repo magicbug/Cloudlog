@@ -1,6 +1,6 @@
 <?php
 function visitor_display_callsign($call) {
-	return str_replace('0', '&Oslash;', htmlspecialchars(strtoupper((string) $call), ENT_QUOTES, 'UTF-8'));
+	return qso_callsign_html($call);
 }
 
 function visitor_mode_category($mode, $sat_name) {
@@ -111,6 +111,10 @@ $range_end = $page_offset + $rows_count;
 		</div>
 
 		<div class="visitor-map-card position-relative">
+			<div class="card-header py-2 px-3 fw-semibold small bg-body-tertiary border-bottom">
+				<i class="fas fa-globe-europe me-1" aria-hidden="true"></i>
+				<span>Recent QSOs Map</span>
+			</div>
 			<div id="map" class="map-leaflet visitor-map" style="width: 100%; height: 340px"></div>
 		</div>
 	</div>
@@ -174,6 +178,7 @@ $range_end = $page_offset + $rows_count;
 					</div>
 				</div>
 
+				<div id="visitor-log-wrap">
 				<div class="table-responsive">
 					<table class="table table-hover align-middle mb-0 visitor-log-table">
 						<thead>
@@ -247,9 +252,10 @@ $range_end = $page_offset + $rows_count;
 							0 QSOs
 						<?php } ?>
 					</small>
-					<div class="pagination-links visitor-pagination">
+					<div class="pagination-links visitor-pagination" hx-boost="true" hx-select="#visitor-log-wrap" hx-target="#visitor-log-wrap" hx-swap="outerHTML" hx-push-url="true">
 						<?php echo $this->pagination->create_links(); ?>
 					</div>
+				</div>
 				</div>
 			</div>
 		</div>
@@ -350,26 +356,38 @@ $range_end = $page_offset + $rows_count;
 <script>
 document.addEventListener('DOMContentLoaded', function() {
 	var pills = document.querySelectorAll('#visitorModePills .visitor-filter-pill');
-	var rows = document.querySelectorAll('#visitorLogBody tr[data-vcat]');
-	var emptyRow = document.getElementById('visitorFilterEmpty');
 	if (!pills.length) return;
+
+	var activeFilter = 'all';
+
+	function applyVisitorFilter(filter) {
+		activeFilter = filter || 'all';
+		var rows = document.querySelectorAll('#visitorLogBody tr[data-vcat]');
+		var emptyRow = document.getElementById('visitorFilterEmpty');
+		var shown = 0;
+		rows.forEach(function(tr) {
+			var match = (activeFilter === 'all' || tr.getAttribute('data-vcat') === activeFilter);
+			tr.style.display = match ? '' : 'none';
+			if (match) shown++;
+		});
+		if (emptyRow) {
+			emptyRow.style.display = (rows.length > 0 && shown === 0) ? '' : 'none';
+		}
+	}
 
 	pills.forEach(function(btn) {
 		btn.addEventListener('click', function() {
 			var filter = this.getAttribute('data-vfilter');
 			pills.forEach(function(p) { p.classList.remove('is-active'); });
 			this.classList.add('is-active');
-
-			var shown = 0;
-			rows.forEach(function(tr) {
-				var match = (filter === 'all' || tr.getAttribute('data-vcat') === filter);
-				tr.style.display = match ? '' : 'none';
-				if (match) shown++;
-			});
-			if (emptyRow) {
-				emptyRow.style.display = (rows.length > 0 && shown === 0) ? '' : 'none';
-			}
+			applyVisitorFilter(filter);
 		});
+	});
+
+	document.body.addEventListener('htmx:afterSwap', function(e) {
+		if (e.detail && e.detail.target && e.detail.target.id === 'visitor-log-wrap') {
+			applyVisitorFilter(activeFilter);
+		}
 	});
 });
 </script>

@@ -226,15 +226,15 @@ $wwff = 0;
 					<th title="CW Operating Frequency">CW</th>
 					<?php if($this->session->userdata('user_type') == '99') { ?>
                     <th></th>
-                    <th></th>
 					<?php } ?>
+					<th></th>
 				</tr>
 			</thead>
 			<tbody>
 				<?php foreach ($bands as $band) { ?>
 				<tr>
                     <td class='band_<?php echo $band->id ?> band-checkbox-cell'><input type="checkbox" <?php if ($band->active == 1) {echo 'checked';}?>></td>
-					<td class="band-name"><?php echo $band->band;?></td>
+					<td class="band-name"><?php echo html_escape($band->band);?></td>
 					<td class='cq_<?php echo $band->id ?>'><input type="checkbox" <?php if ($band->cq == 1) {echo 'checked'; $cq++;}?>></td>
                     <td class='dok_<?php echo $band->id ?>'><input type="checkbox" <?php if ($band->dok == 1) {echo 'checked'; $dok++;}?>></td>
                     <td class='dxcc_<?php echo $band->id ?>'><input type="checkbox" <?php if ($band->dxcc == 1) {echo 'checked'; $dxcc++;}?>></td>
@@ -246,7 +246,7 @@ $wwff = 0;
                     <td class='vucc_<?php echo $band->id ?>'><input type="checkbox" <?php if ($band->vucc == 1) {echo 'checked'; $vucc++;}?>></td>
                     <td class='was_<?php echo $band->id ?>'><input type="checkbox" <?php if ($band->was == 1) {echo 'checked'; $was++;}?>></td>
 					<td class='wwff_<?php echo $band->id ?>'><input type="checkbox" <?php if ($band->wwff == 1) {echo 'checked'; $wwff++;}?>></td>
-					<td><?php echo $band->bandgroup;?></td>
+					<td><?php echo html_escape($band->bandgroup);?></td>
 					<td class="frequency-cell"><?php echo $band->ssb;?></td>
 					<td class="frequency-cell"><?php echo $band->data;?></td>
 					<td class="frequency-cell"><?php echo $band->cw;?></td>
@@ -254,10 +254,10 @@ $wwff = 0;
 					<td>
 						<a href="javascript:editBandDialog('<?php echo $band->bandid ?>');" class="btn btn-outline-primary btn-sm" title="Edit"><i class="fas fa-edit"></i></a>
 					</td>
-					<td>
-						<a href="javascript:deleteBand('<?php echo $band->id . '\',\'' . $band->band ?>');" class="btn btn-danger btn-sm" title="Delete"><i class="fas fa-trash-alt"></i></a>
-                    </td>
 					<?php } ?>
+					<td>
+						<a href="#" onclick="deleteBand(<?php echo (int) $band->id; ?>, <?php echo htmlspecialchars(json_encode((string) $band->band), ENT_QUOTES, 'UTF-8'); ?>); return false;" class="btn btn-danger btn-sm" title="Delete"><i class="fas fa-trash-alt"></i></a>
+                    </td>
 				</tr>
 
 				<?php } ?>
@@ -287,12 +287,14 @@ $wwff = 0;
 	</div>
   <br/>
   <p>
+		<script>
+			var lang_options_bands_delete_warning = '<?php echo lang('options_bands_delete_warning'); ?>';
+		</script>
 		<?php if($this->session->userdata('user_type') == '99') { ?>
 		<script>
 			var lang_options_bands_edit = '<?php echo lang('options_bands_edit'); ?>';
 			var lang_options_bands_create = '<?php echo lang('options_bands_create'); ?>';
 			var lang_admin_close = '<?php echo lang('admin_close'); ?>';
-			var lang_options_bands_delete_warning = '<?php echo lang('options_bands_delete_warning'); ?>';
 			var lang_options_bands_activateall_warning = '<?php echo lang('options_bands_activateall_warning'); ?>';
 			var lang_options_bands_deactivateall_warning = '<?php echo lang('options_bands_deactivateall_warning'); ?>';
 		</script>

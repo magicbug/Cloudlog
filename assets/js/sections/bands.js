@@ -292,10 +292,14 @@ function saveUpdatedBand(form) {
 	}
 }
 
+function bandDialogEscape(text) {
+	return $('<span/>').text(text).html();
+}
+
 function deleteBand(id, band) {
 	BootstrapDialog.confirm({
 		title: lang_general_word_danger,
-		message: lang_options_bands_delete_warning + band + '?',
+		message: lang_options_bands_delete_warning + bandDialogEscape(band) + '?',
 		type: BootstrapDialog.TYPE_DANGER,
 		closable: true,
 		draggable: true,

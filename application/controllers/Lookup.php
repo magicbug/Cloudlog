@@ -69,7 +69,7 @@ class Lookup extends CI_Controller {
 
 		$query = $this->logbook_model->get_callsigns($uppercase_callsign);
 		foreach ($query->result() as $row) {
-			$display = str_replace('0', 'Ø', $row->COL_CALL);
+			$display = str_replace('0', 'Ø', (string) $row->COL_CALL);
 			$seen[$display] = true;
 		}
 
@@ -87,7 +87,7 @@ class Lookup extends CI_Controller {
 				if (stripos($line, $uppercase_callsign) !== false) {
 					$call = trim($line);
 					if ($call !== '') {
-						$seen[str_replace('0', 'Ø', $call)] = true;
+						$seen[str_replace('0', 'Ø', strtoupper($call))] = true;
 					}
 				}
 			}

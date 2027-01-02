@@ -199,7 +199,7 @@ class EqslImporter
 
 			$qsos[] = array(
 				'date' => $time_on,
-				'call' => str_replace("0", "&Oslash;", $record['call']),
+				'call' => qso_callsign_html($record['call']),
 				'mode' => $record['mode'],
 				'submode' => $record['submode'] ?? null,
 				'status' => $status[0],

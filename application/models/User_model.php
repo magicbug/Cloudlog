@@ -76,6 +76,31 @@ class User_Model extends CI_Model {
 		return $r;
 	}
 
+	// Case-insensitive, accent-sensitive email lookup without requiring utf8mb4_bin on the column
+	function get_by_email_exact($email) {
+		$email = trim((string) $email);
+		if ($email === '') {
+			return $this->db->get_where($this->config->item('auth_table'), array('user_id' => 0));
+		}
+		$clean_email = $this->security->xss_clean($email);
+		$this->db->where('user_email', $clean_email);
+		$query = $this->db->get($this->config->item('auth_table'));
+		$typed_lower = mb_strtolower($email, 'UTF-8');
+		$exact_match_user_id = null;
+		foreach ($query->result() as $row) {
+			if (mb_strtolower($row->user_email, 'UTF-8') === $typed_lower) {
+				if ($exact_match_user_id !== null) {
+					return $this->db->get_where($this->config->item('auth_table'), array('user_id' => 0));
+				}
+				$exact_match_user_id = (int) $row->user_id;
+			}
+		}
+		if ($exact_match_user_id === null) {
+			return $this->db->get_where($this->config->item('auth_table'), array('user_id' => 0));
+		}
+		return $this->db->get_where($this->config->item('auth_table'), array('user_id' => $exact_match_user_id));
+	}
+
 	// FUNCTION: object get_by_callsign($callsign)
 	// Retrieve a user by callsign (case-insensitive)
 	function get_by_callsign($callsign) {
@@ -95,17 +120,63 @@ class User_Model extends CI_Model {
 	 * @param string $email
 	 */
 	function check_email_address($email) {
+		return $this->get_by_email_exact($email)->num_rows() > 0;
+	}
 
-		$clean_email = $this->security->xss_clean($email);
+	private function hash_reset_code($reset_code) {
+		return hash('sha256', (string) $reset_code);
+	}
 
-		$this->db->where('user_email', $clean_email);
-		$query = $this->db->get($this->config->item('auth_table'));
+	private function is_hashed_reset_code($stored) {
+		return (bool) preg_match('/^[a-f0-9]{64}$/i', (string) $stored);
+	}
 
-		if ($query->num_rows() > 0) {
-			return true;
-		} else {
+	private function is_legacy_reset_code($stored) {
+		$stored = (string) $stored;
+		return $stored !== '' && strlen($stored) === 50 && !$this->is_hashed_reset_code($stored);
+	}
+
+	private function reset_code_matches($stored, $submitted) {
+		$submitted = trim((string) $submitted);
+		$stored = (string) $stored;
+		if ($submitted === '' || $stored === '') {
 			return false;
 		}
+		if ($this->is_hashed_reset_code($stored)) {
+			return hash_equals($stored, $this->hash_reset_code($submitted));
+		}
+		if ($this->is_legacy_reset_code($stored)) {
+			return hash_equals($stored, $submitted);
+		}
+		return false;
+	}
+
+	private function apply_reset_code_lookup_where($submitted) {
+		$submitted = trim((string) $submitted);
+		$this->db->group_start();
+		$this->db->where('reset_password_code', $this->hash_reset_code($submitted));
+		if (!$this->is_hashed_reset_code($submitted)) {
+			$this->db->or_where('reset_password_code', $submitted);
+		}
+		$this->db->group_end();
+	}
+
+	private function find_user_by_reset_code($reset_code) {
+		$reset_code = trim((string) $reset_code);
+		if ($reset_code === '') {
+			return false;
+		}
+		$this->db->select('user_id, reset_password_code, reset_password_date');
+		$this->apply_reset_code_lookup_where($reset_code);
+		$query = $this->db->get($this->config->item('auth_table'));
+		if ($query->num_rows() !== 1) {
+			return false;
+		}
+		$row = $query->row();
+		if (!$this->reset_code_matches($row->reset_password_code, $reset_code)) {
+			return false;
+		}
+		return $row;
 	}
 
 	function get_user_email_by_id($id) {
@@ -786,12 +857,16 @@ class User_Model extends CI_Model {
 	 * @return string $reset_code
 	 */
 	function set_password_reset_code($user_email, $reset_code) {
+		$query = $this->get_by_email_exact($user_email);
+		if ($query->num_rows() !== 1) {
+			return;
+		}
 		$data = array(
-			'reset_password_code' => $reset_code,
+			'reset_password_code' => $this->hash_reset_code($reset_code),
 			'reset_password_date' => date('Y-m-d H:i:s')
 		);
 
-		$this->db->where('user_email', $user_email);
+		$this->db->where('user_id', (int) $query->row()->user_id);
 		$this->db->update('users', $data);
 	}
 
@@ -800,19 +875,10 @@ class User_Model extends CI_Model {
 	 * Expired codes are cleared so they cannot be reused.
 	 */
 	function is_password_reset_code_valid($reset_code) {
-		$reset_code = trim((string) $reset_code);
-		if ($reset_code === '') {
+		$row = $this->find_user_by_reset_code($reset_code);
+		if ($row === false) {
 			return false;
 		}
-
-		$this->db->select('user_id, reset_password_code, reset_password_date');
-		$this->db->where('reset_password_code', $reset_code);
-		$query = $this->db->get($this->config->item('auth_table'));
-		if ($query->num_rows() !== 1) {
-			return false;
-		}
-
-		$row = $query->row();
 		if ($this->password_reset_code_is_expired($row->reset_password_date)) {
 			$this->clear_password_reset_code($row->user_id);
 			return false;
@@ -828,19 +894,11 @@ class User_Model extends CI_Model {
 	 * then clears the code (single-use). Returns true on success.
 	 */
 	function reset_password($password, $reset_code) {
+		$row = $this->find_user_by_reset_code($reset_code);
+		if ($row === false) {
+			return false;
+		}
 		$reset_code = trim((string) $reset_code);
-		if ($reset_code === '') {
-			return false;
-		}
-
-		$this->db->select('user_id, reset_password_code, reset_password_date');
-		$this->db->where('reset_password_code', $reset_code);
-		$query = $this->db->get($this->config->item('auth_table'));
-		if ($query->num_rows() !== 1) {
-			return false;
-		}
-
-		$row = $query->row();
 		if ($this->password_reset_code_is_expired($row->reset_password_date)) {
 			$this->clear_password_reset_code($row->user_id);
 			return false;
@@ -858,7 +916,7 @@ class User_Model extends CI_Model {
 		);
 
 		$this->db->where('user_id', (int) $row->user_id);
-		$this->db->where('reset_password_code', $reset_code);
+		$this->apply_reset_code_lookup_where($reset_code);
 		$this->db->update($this->config->item('auth_table'), $data);
 
 		if ($this->db->affected_rows() > 0) {
